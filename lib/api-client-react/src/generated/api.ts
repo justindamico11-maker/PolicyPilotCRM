@@ -18,16 +18,26 @@ import type {
 
 import type {
   AppointmentReminder,
+  BulkSmsRequest,
+  BulkSmsResult,
+  CallResult,
+  ColumnMappingResult,
   CreateAppointmentRequest,
+  CreateLeadRequest,
   DeleteResponse,
   ErrorResponse,
   HealthStatus,
+  ImportLeadsRequest,
+  ImportResult,
   InitiateCallRequest,
-  InitiateCallResponse,
+  Lead,
+  ListLeadsParams,
   MapColumnsRequest,
-  MapColumnsResponse,
+  PipelineStats,
   SendSmsRequest,
-  SendSmsResponse,
+  SmsResult,
+  Templates,
+  UpdateLeadRequest,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -40,7 +50,6 @@ type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const getHealthCheckUrl = () => {
@@ -116,6 +125,842 @@ export function useHealthCheck<
 }
 
 /**
+ * @summary List leads with optional filtering
+ */
+export const getListLeadsUrl = (params?: ListLeadsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/leads?${stringifiedParams}`
+    : `/api/leads`;
+};
+
+export const listLeads = async (
+  params?: ListLeadsParams,
+  options?: RequestInit,
+): Promise<Lead[]> => {
+  return customFetch<Lead[]>(getListLeadsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListLeadsQueryKey = (params?: ListLeadsParams) => {
+  return [`/api/leads`, ...(params ? [params] : [])] as const;
+};
+
+export const getListLeadsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listLeads>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListLeadsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listLeads>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListLeadsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listLeads>>> = ({
+    signal,
+  }) => listLeads(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listLeads>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListLeadsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listLeads>>
+>;
+export type ListLeadsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List leads with optional filtering
+ */
+
+export function useListLeads<
+  TData = Awaited<ReturnType<typeof listLeads>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListLeadsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listLeads>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListLeadsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a new lead
+ */
+export const getCreateLeadUrl = () => {
+  return `/api/leads`;
+};
+
+export const createLead = async (
+  createLeadRequest: CreateLeadRequest,
+  options?: RequestInit,
+): Promise<Lead> => {
+  return customFetch<Lead>(getCreateLeadUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createLeadRequest),
+  });
+};
+
+export const getCreateLeadMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createLead>>,
+    TError,
+    { data: BodyType<CreateLeadRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createLead>>,
+  TError,
+  { data: BodyType<CreateLeadRequest> },
+  TContext
+> => {
+  const mutationKey = ["createLead"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createLead>>,
+    { data: BodyType<CreateLeadRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createLead(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateLeadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createLead>>
+>;
+export type CreateLeadMutationBody = BodyType<CreateLeadRequest>;
+export type CreateLeadMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a new lead
+ */
+export const useCreateLead = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createLead>>,
+    TError,
+    { data: BodyType<CreateLeadRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createLead>>,
+  TError,
+  { data: BodyType<CreateLeadRequest> },
+  TContext
+> => {
+  return useMutation(getCreateLeadMutationOptions(options));
+};
+
+/**
+ * @summary Import leads from parsed spreadsheet rows
+ */
+export const getImportLeadsUrl = () => {
+  return `/api/leads/import`;
+};
+
+export const importLeads = async (
+  importLeadsRequest: ImportLeadsRequest,
+  options?: RequestInit,
+): Promise<ImportResult> => {
+  return customFetch<ImportResult>(getImportLeadsUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(importLeadsRequest),
+  });
+};
+
+export const getImportLeadsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof importLeads>>,
+    TError,
+    { data: BodyType<ImportLeadsRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof importLeads>>,
+  TError,
+  { data: BodyType<ImportLeadsRequest> },
+  TContext
+> => {
+  const mutationKey = ["importLeads"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof importLeads>>,
+    { data: BodyType<ImportLeadsRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return importLeads(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ImportLeadsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof importLeads>>
+>;
+export type ImportLeadsMutationBody = BodyType<ImportLeadsRequest>;
+export type ImportLeadsMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Import leads from parsed spreadsheet rows
+ */
+export const useImportLeads = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof importLeads>>,
+    TError,
+    { data: BodyType<ImportLeadsRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof importLeads>>,
+  TError,
+  { data: BodyType<ImportLeadsRequest> },
+  TContext
+> => {
+  return useMutation(getImportLeadsMutationOptions(options));
+};
+
+/**
+ * @summary Send the same SMS to multiple leads
+ */
+export const getBulkSmsUrl = () => {
+  return `/api/leads/bulk-sms`;
+};
+
+export const bulkSms = async (
+  bulkSmsRequest: BulkSmsRequest,
+  options?: RequestInit,
+): Promise<BulkSmsResult> => {
+  return customFetch<BulkSmsResult>(getBulkSmsUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(bulkSmsRequest),
+  });
+};
+
+export const getBulkSmsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof bulkSms>>,
+    TError,
+    { data: BodyType<BulkSmsRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof bulkSms>>,
+  TError,
+  { data: BodyType<BulkSmsRequest> },
+  TContext
+> => {
+  const mutationKey = ["bulkSms"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof bulkSms>>,
+    { data: BodyType<BulkSmsRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return bulkSms(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type BulkSmsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof bulkSms>>
+>;
+export type BulkSmsMutationBody = BodyType<BulkSmsRequest>;
+export type BulkSmsMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Send the same SMS to multiple leads
+ */
+export const useBulkSms = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof bulkSms>>,
+    TError,
+    { data: BodyType<BulkSmsRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof bulkSms>>,
+  TError,
+  { data: BodyType<BulkSmsRequest> },
+  TContext
+> => {
+  return useMutation(getBulkSmsMutationOptions(options));
+};
+
+/**
+ * @summary Get a single lead
+ */
+export const getGetLeadUrl = (id: string) => {
+  return `/api/leads/${id}`;
+};
+
+export const getLead = async (
+  id: string,
+  options?: RequestInit,
+): Promise<Lead> => {
+  return customFetch<Lead>(getGetLeadUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetLeadQueryKey = (id: string) => {
+  return [`/api/leads/${id}`] as const;
+};
+
+export const getGetLeadQueryOptions = <
+  TData = Awaited<ReturnType<typeof getLead>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getLead>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetLeadQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getLead>>> = ({
+    signal,
+  }) => getLead(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getLead>>, TError, TData> & {
+    queryKey: QueryKey;
+  };
+};
+
+export type GetLeadQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getLead>>
+>;
+export type GetLeadQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get a single lead
+ */
+
+export function useGetLead<
+  TData = Awaited<ReturnType<typeof getLead>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getLead>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetLeadQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update a lead (including stage changes)
+ */
+export const getUpdateLeadUrl = (id: string) => {
+  return `/api/leads/${id}`;
+};
+
+export const updateLead = async (
+  id: string,
+  updateLeadRequest: UpdateLeadRequest,
+  options?: RequestInit,
+): Promise<Lead> => {
+  return customFetch<Lead>(getUpdateLeadUrl(id), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateLeadRequest),
+  });
+};
+
+export const getUpdateLeadMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateLead>>,
+    TError,
+    { id: string; data: BodyType<UpdateLeadRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateLead>>,
+  TError,
+  { id: string; data: BodyType<UpdateLeadRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateLead"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateLead>>,
+    { id: string; data: BodyType<UpdateLeadRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateLead(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateLeadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateLead>>
+>;
+export type UpdateLeadMutationBody = BodyType<UpdateLeadRequest>;
+export type UpdateLeadMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Update a lead (including stage changes)
+ */
+export const useUpdateLead = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateLead>>,
+    TError,
+    { id: string; data: BodyType<UpdateLeadRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateLead>>,
+  TError,
+  { id: string; data: BodyType<UpdateLeadRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateLeadMutationOptions(options));
+};
+
+/**
+ * @summary Delete a lead
+ */
+export const getDeleteLeadUrl = (id: string) => {
+  return `/api/leads/${id}`;
+};
+
+export const deleteLead = async (
+  id: string,
+  options?: RequestInit,
+): Promise<DeleteResponse> => {
+  return customFetch<DeleteResponse>(getDeleteLeadUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteLeadMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteLead>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteLead>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteLead"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteLead>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteLead(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteLeadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteLead>>
+>;
+
+export type DeleteLeadMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a lead
+ */
+export const useDeleteLead = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteLead>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteLead>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteLeadMutationOptions(options));
+};
+
+/**
+ * @summary Get pipeline summary statistics
+ */
+export const getGetPipelineStatsUrl = () => {
+  return `/api/stats`;
+};
+
+export const getPipelineStats = async (
+  options?: RequestInit,
+): Promise<PipelineStats> => {
+  return customFetch<PipelineStats>(getGetPipelineStatsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetPipelineStatsQueryKey = () => {
+  return [`/api/stats`] as const;
+};
+
+export const getGetPipelineStatsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPipelineStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getPipelineStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetPipelineStatsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getPipelineStats>>
+  > = ({ signal }) => getPipelineStats({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getPipelineStats>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetPipelineStatsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPipelineStats>>
+>;
+export type GetPipelineStatsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get pipeline summary statistics
+ */
+
+export function useGetPipelineStats<
+  TData = Awaited<ReturnType<typeof getPipelineStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getPipelineStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetPipelineStatsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get SMS message templates
+ */
+export const getGetTemplatesUrl = () => {
+  return `/api/templates`;
+};
+
+export const getTemplates = async (
+  options?: RequestInit,
+): Promise<Templates> => {
+  return customFetch<Templates>(getGetTemplatesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTemplatesQueryKey = () => {
+  return [`/api/templates`] as const;
+};
+
+export const getGetTemplatesQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTemplates>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getTemplates>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetTemplatesQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTemplates>>> = ({
+    signal,
+  }) => getTemplates({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTemplates>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTemplatesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTemplates>>
+>;
+export type GetTemplatesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get SMS message templates
+ */
+
+export function useGetTemplates<
+  TData = Awaited<ReturnType<typeof getTemplates>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getTemplates>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTemplatesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update SMS message templates
+ */
+export const getUpdateTemplatesUrl = () => {
+  return `/api/templates`;
+};
+
+export const updateTemplates = async (
+  templates: Templates,
+  options?: RequestInit,
+): Promise<Templates> => {
+  return customFetch<Templates>(getUpdateTemplatesUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(templates),
+  });
+};
+
+export const getUpdateTemplatesMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateTemplates>>,
+    TError,
+    { data: BodyType<Templates> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateTemplates>>,
+  TError,
+  { data: BodyType<Templates> },
+  TContext
+> => {
+  const mutationKey = ["updateTemplates"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateTemplates>>,
+    { data: BodyType<Templates> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateTemplates(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateTemplatesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateTemplates>>
+>;
+export type UpdateTemplatesMutationBody = BodyType<Templates>;
+export type UpdateTemplatesMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update SMS message templates
+ */
+export const useUpdateTemplates = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateTemplates>>,
+    TError,
+    { data: BodyType<Templates> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateTemplates>>,
+  TError,
+  { data: BodyType<Templates> },
+  TContext
+> => {
+  return useMutation(getUpdateTemplatesMutationOptions(options));
+};
+
+/**
  * @summary Send SMS to a lead
  */
 export const getSendSmsUrl = () => {
@@ -125,8 +970,8 @@ export const getSendSmsUrl = () => {
 export const sendSms = async (
   sendSmsRequest: SendSmsRequest,
   options?: RequestInit,
-): Promise<SendSmsResponse> => {
-  return customFetch<SendSmsResponse>(getSendSmsUrl(), {
+): Promise<SmsResult> => {
+  return customFetch<SmsResult>(getSendSmsUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
@@ -211,8 +1056,8 @@ export const getInitiateCallUrl = () => {
 export const initiateCall = async (
   initiateCallRequest: InitiateCallRequest,
   options?: RequestInit,
-): Promise<InitiateCallResponse> => {
-  return customFetch<InitiateCallResponse>(getInitiateCallUrl(), {
+): Promise<CallResult> => {
+  return customFetch<CallResult>(getInitiateCallUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
@@ -297,8 +1142,8 @@ export const getMapColumnsUrl = () => {
 export const mapColumns = async (
   mapColumnsRequest: MapColumnsRequest,
   options?: RequestInit,
-): Promise<MapColumnsResponse> => {
-  return customFetch<MapColumnsResponse>(getMapColumnsUrl(), {
+): Promise<ColumnMappingResult> => {
+  return customFetch<ColumnMappingResult>(getMapColumnsUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
@@ -616,4 +1461,83 @@ export const useDeleteAppointment = <
   TContext
 > => {
   return useMutation(getDeleteAppointmentMutationOptions(options));
+};
+
+/**
+ * @summary Twilio TwiML endpoint for call connection
+ */
+export const getTwilioConnectUrl = () => {
+  return `/api/twilio/connect`;
+};
+
+export const twilioConnect = async (options?: RequestInit): Promise<string> => {
+  return customFetch<string>(getTwilioConnectUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getTwilioConnectMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof twilioConnect>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof twilioConnect>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["twilioConnect"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof twilioConnect>>,
+    void
+  > = () => {
+    return twilioConnect(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type TwilioConnectMutationResult = NonNullable<
+  Awaited<ReturnType<typeof twilioConnect>>
+>;
+
+export type TwilioConnectMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Twilio TwiML endpoint for call connection
+ */
+export const useTwilioConnect = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof twilioConnect>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof twilioConnect>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getTwilioConnectMutationOptions(options));
 };

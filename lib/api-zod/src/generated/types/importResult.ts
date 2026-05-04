@@ -6,8 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface SendSmsResponse {
-  success: boolean;
-  messageSid?: string;
-  error?: string;
+export interface ImportResult {
+  imported: number;
+  failed: number;
 }

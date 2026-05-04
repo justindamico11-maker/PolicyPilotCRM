@@ -8,7 +8,6 @@
 
 export interface ColumnMapping {
   header: string;
-  /** Standard field: name, phone, address, mortgageCompany, loanAmount, or unknown */
   field: string;
   confidence?: number;
 }

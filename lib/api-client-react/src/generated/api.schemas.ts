@@ -9,47 +9,146 @@ export interface HealthStatus {
   status: string;
 }
 
-export interface SendSmsRequest {
-  /** Recipient phone number */
-  to: string;
-  /** SMS message text */
+export type LeadStage = (typeof LeadStage)[keyof typeof LeadStage];
+
+export const LeadStage = {
+  New_Lead: "New Lead",
+  Contacted: "Contacted",
+  Appt_Set: "Appt Set",
+  Presented: "Presented",
+  Closed_Won: "Closed Won",
+  Not_Interested: "Not Interested",
+} as const;
+
+export interface Lead {
+  id: string;
+  name: string;
+  phone: string;
+  address?: string;
+  mortgageCompany?: string;
+  loanAmount?: string;
+  stage: LeadStage;
+  notes?: string;
+  isContact?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type CreateLeadRequestStage =
+  (typeof CreateLeadRequestStage)[keyof typeof CreateLeadRequestStage];
+
+export const CreateLeadRequestStage = {
+  New_Lead: "New Lead",
+  Contacted: "Contacted",
+  Appt_Set: "Appt Set",
+  Presented: "Presented",
+  Closed_Won: "Closed Won",
+  Not_Interested: "Not Interested",
+} as const;
+
+export interface CreateLeadRequest {
+  name: string;
+  phone: string;
+  address?: string;
+  mortgageCompany?: string;
+  loanAmount?: string;
+  stage?: CreateLeadRequestStage;
+  notes?: string;
+  isContact?: boolean;
+}
+
+export type UpdateLeadRequestStage =
+  (typeof UpdateLeadRequestStage)[keyof typeof UpdateLeadRequestStage];
+
+export const UpdateLeadRequestStage = {
+  New_Lead: "New Lead",
+  Contacted: "Contacted",
+  Appt_Set: "Appt Set",
+  Presented: "Presented",
+  Closed_Won: "Closed Won",
+  Not_Interested: "Not Interested",
+} as const;
+
+export interface UpdateLeadRequest {
+  name?: string;
+  phone?: string;
+  address?: string;
+  mortgageCompany?: string;
+  loanAmount?: string;
+  stage?: UpdateLeadRequestStage;
+  notes?: string;
+  isContact?: boolean;
+}
+
+export interface ImportLeadsRequest {
+  leads: CreateLeadRequest[];
+}
+
+export interface ImportResult {
+  imported: number;
+  failed: number;
+}
+
+export interface BulkSmsRequest {
+  leadIds: string[];
   message: string;
-  /** Lead ID for tracking */
+}
+
+export interface BulkSmsResult {
+  sent: number;
+  failed: number;
+}
+
+export type PipelineStatsByStage = { [key: string]: number };
+
+export interface PipelineStats {
+  total: number;
+  byStage: PipelineStatsByStage;
+  contacts: number;
+  appointmentsThisWeek: number;
+}
+
+export interface Templates {
+  initialOutreach: string;
+  followUp: string;
+  appointmentReminder: string;
+  appointmentConfirmation: string;
+}
+
+export interface SendSmsRequest {
+  to: string;
+  message: string;
   leadId?: string;
 }
 
-export interface SendSmsResponse {
+export interface SmsResult {
   success: boolean;
   messageSid?: string;
   error?: string;
 }
 
 export interface InitiateCallRequest {
-  /** Lead phone number to call */
   to: string;
-  /** Lead ID for tracking */
   leadId?: string;
 }
 
-export interface InitiateCallResponse {
+export interface CallResult {
   success: boolean;
   callSid?: string;
   error?: string;
 }
 
 export interface MapColumnsRequest {
-  /** Column header names from the spreadsheet */
   headers: string[];
 }
 
 export interface ColumnMapping {
   header: string;
-  /** Standard field: name, phone, address, mortgageCompany, loanAmount, or unknown */
   field: string;
   confidence?: number;
 }
 
-export interface MapColumnsResponse {
+export interface ColumnMappingResult {
   mappings: ColumnMapping[];
 }
 
@@ -59,10 +158,8 @@ export interface CreateAppointmentRequest {
   leadName: string;
   phone: string;
   address?: string;
-  /** ISO date string of appointment */
   date: string;
   notes?: string;
-  /** Agent's real phone number for SMS reminders */
   agentPhone: string;
 }
 
@@ -87,3 +184,20 @@ export interface DeleteResponse {
 export interface ErrorResponse {
   error: string;
 }
+
+export type ListLeadsParams = {
+  stage?: ListLeadsStage;
+  search?: string;
+};
+
+export type ListLeadsStage =
+  (typeof ListLeadsStage)[keyof typeof ListLeadsStage];
+
+export const ListLeadsStage = {
+  New_Lead: "New Lead",
+  Contacted: "Contacted",
+  Appt_Set: "Appt Set",
+  Presented: "Presented",
+  Closed_Won: "Closed Won",
+  Not_Interested: "Not Interested",
+} as const;

@@ -7,6 +7,5 @@
  */
 
 export interface MapColumnsRequest {
-  /** Column header names from the spreadsheet */
   headers: string[];
 }

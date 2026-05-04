@@ -1,0 +1,308 @@
+import { useState } from "react";
+import { useParams, useLocation } from "wouter";
+import { ArrowLeft, Phone, MessageSquare, Calendar, UserCheck, Trash2, Save } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Switch } from "@/components/ui/switch";
+import { useToast } from "@/hooks/use-toast";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  useGetLead,
+  getGetLeadQueryKey,
+  useUpdateLead,
+  useDeleteLead,
+  useSendSms,
+  useInitiateCall,
+  useCreateAppointment,
+  useListAppointments,
+  getListLeadsQueryKey,
+  getGetPipelineStatsQueryKey,
+  getListAppointmentsQueryKey,
+} from "@workspace/api-client-react";
+
+const STAGES = ["New Lead", "Contacted", "Appt Set", "Presented", "Closed Won", "Not Interested"] as const;
+
+export default function LeadDetail() {
+  const { id } = useParams<{ id: string }>();
+  const [, navigate] = useLocation();
+  const { toast } = useToast();
+  const qc = useQueryClient();
+
+  const { data: lead, isLoading } = useGetLead(id!, {
+    query: { queryKey: getGetLeadQueryKey(id!), enabled: !!id },
+  });
+
+  const { data: allAppts = [] } = useListAppointments({
+    query: { queryKey: getListAppointmentsQueryKey() },
+  });
+
+  const appts = allAppts.filter(a => a.leadId === id);
+
+  const updateMut = useUpdateLead();
+  const deleteMut = useDeleteLead();
+  const smsMut = useSendSms();
+  const callMut = useInitiateCall();
+  const apptMut = useCreateAppointment();
+
+  const [notes, setNotes] = useState<string | null>(null);
+  const [smsMsg, setSmsMsg] = useState("");
+  const [smsOpen, setSmsOpen] = useState(false);
+  const [apptOpen, setApptOpen] = useState(false);
+  const [apptDate, setApptDate] = useState("");
+  const [apptNotes, setApptNotes] = useState("");
+  const [agentPhone, setAgentPhone] = useState("");
+
+  if (isLoading) return <div className="flex items-center justify-center h-64 text-muted-foreground text-sm">Loading...</div>;
+  if (!lead) return <div className="flex items-center justify-center h-64 text-muted-foreground text-sm">Lead not found</div>;
+
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: getGetLeadQueryKey(id!) });
+    qc.invalidateQueries({ queryKey: getListLeadsQueryKey() });
+    qc.invalidateQueries({ queryKey: getGetPipelineStatsQueryKey() });
+  };
+
+  const saveNotes = () => {
+    if (notes === null) return;
+    updateMut.mutate(
+      { id: id!, data: { notes } },
+      { onSuccess: invalidate, onError: () => toast({ title: "Failed to save", variant: "destructive" }) }
+    );
+  };
+
+  const changeStage = (stage: string) => {
+    updateMut.mutate(
+      { id: id!, data: { stage: stage as any } },
+      { onSuccess: invalidate }
+    );
+  };
+
+  const toggleContact = (val: boolean) => {
+    updateMut.mutate(
+      { id: id!, data: { isContact: val } },
+      { onSuccess: invalidate }
+    );
+  };
+
+  const doSms = () => {
+    smsMut.mutate(
+      { data: { to: lead.phone, message: smsMsg, leadId: id } },
+      {
+        onSuccess: () => { toast({ title: "SMS sent!" }); setSmsOpen(false); setSmsMsg(""); },
+        onError: () => toast({ title: "SMS failed", variant: "destructive" }),
+      }
+    );
+  };
+
+  const doCall = () => {
+    callMut.mutate(
+      { data: { to: lead.phone, leadId: id } },
+      {
+        onSuccess: () => toast({ title: "Call initiated!" }),
+        onError: () => toast({ title: "Call failed", variant: "destructive" }),
+      }
+    );
+  };
+
+  const scheduleAppt = () => {
+    if (!apptDate || !agentPhone) return;
+    apptMut.mutate(
+      {
+        data: {
+          id: crypto.randomUUID(),
+          leadId: id!,
+          leadName: lead.name,
+          phone: lead.phone,
+          address: lead.address ?? "",
+          date: apptDate,
+          notes: apptNotes,
+          agentPhone,
+        },
+      },
+      {
+        onSuccess: () => {
+          toast({ title: "Appointment scheduled!" });
+          qc.invalidateQueries({ queryKey: getListAppointmentsQueryKey() });
+          setApptOpen(false);
+          setApptDate(""); setApptNotes(""); setAgentPhone("");
+          changeStage("Appt Set");
+        },
+        onError: () => toast({ title: "Failed to schedule", variant: "destructive" }),
+      }
+    );
+  };
+
+  const doDelete = () => {
+    if (!confirm("Delete this lead?")) return;
+    deleteMut.mutate(
+      { id: id! },
+      {
+        onSuccess: () => {
+          invalidate();
+          navigate("/");
+        },
+      }
+    );
+  };
+
+  const currentNotes = notes !== null ? notes : (lead.notes ?? "");
+
+  return (
+    <div className="max-w-2xl mx-auto px-6 py-6">
+      {/* Back */}
+      <button onClick={() => navigate("/")} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-5 transition-colors">
+        <ArrowLeft className="w-4 h-4" />
+        Back to Pipeline
+      </button>
+
+      {/* Header */}
+      <div className="flex items-start justify-between mb-6">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">{lead.name}</h1>
+          <p className="text-muted-foreground">{lead.phone}</p>
+        </div>
+        <Button variant="destructive" size="sm" onClick={doDelete}>
+          <Trash2 className="w-4 h-4" />
+        </Button>
+      </div>
+
+      {/* Action buttons */}
+      <div className="flex gap-2 mb-6">
+        <Button onClick={doCall} disabled={callMut.isPending} className="flex-1">
+          <Phone className="w-4 h-4 mr-2" />
+          {callMut.isPending ? "Calling..." : "Call"}
+        </Button>
+        <Button variant="outline" onClick={() => setSmsOpen(true)} className="flex-1">
+          <MessageSquare className="w-4 h-4 mr-2" />
+          SMS
+        </Button>
+        <Button variant="outline" onClick={() => setApptOpen(true)} className="flex-1">
+          <Calendar className="w-4 h-4 mr-2" />
+          Schedule
+        </Button>
+      </div>
+
+      {/* Stage selector */}
+      <div className="bg-white border rounded-xl p-4 mb-4">
+        <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-2 block">Pipeline Stage</Label>
+        <Select value={lead.stage} onValueChange={changeStage}>
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {STAGES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Save as contact */}
+      <div className="bg-white border rounded-xl p-4 mb-4 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <UserCheck className="w-4 h-4 text-green-600" />
+          <div>
+            <p className="text-sm font-medium">Save as Contact</p>
+            <p className="text-xs text-muted-foreground">Mark as a confirmed policy holder</p>
+          </div>
+        </div>
+        <Switch checked={lead.isContact ?? false} onCheckedChange={toggleContact} />
+      </div>
+
+      {/* Lead info */}
+      <div className="bg-white border rounded-xl p-4 mb-4 space-y-3">
+        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Lead Info</h3>
+        {[
+          { label: "Address", value: lead.address },
+          { label: "Mortgage Company", value: lead.mortgageCompany },
+          { label: "Loan Amount", value: lead.loanAmount },
+          { label: "Added", value: new Date(lead.createdAt).toLocaleDateString() },
+        ].map(({ label, value }) => value ? (
+          <div key={label}>
+            <p className="text-xs text-muted-foreground">{label}</p>
+            <p className="text-sm text-foreground">{value}</p>
+          </div>
+        ) : null)}
+      </div>
+
+      {/* Notes */}
+      <div className="bg-white border rounded-xl p-4 mb-4">
+        <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-2 block">Notes</Label>
+        <Textarea
+          rows={4}
+          value={currentNotes}
+          onChange={e => setNotes(e.target.value)}
+          placeholder="Add notes about this lead..."
+          className="resize-none"
+        />
+        {notes !== null && notes !== lead.notes && (
+          <Button size="sm" className="mt-2" onClick={saveNotes} disabled={updateMut.isPending}>
+            <Save className="w-3 h-3 mr-1" />
+            Save Notes
+          </Button>
+        )}
+      </div>
+
+      {/* Appointments */}
+      {appts.length > 0 && (
+        <div className="bg-white border rounded-xl p-4 mb-4">
+          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Appointments</h3>
+          {appts.map(a => (
+            <div key={a.id} className="text-sm border-l-2 border-primary pl-3 mb-2">
+              <p className="font-medium">{new Date(a.date).toLocaleString()}</p>
+              {a.notes && <p className="text-muted-foreground text-xs">{a.notes}</p>}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* SMS dialog */}
+      <Dialog open={smsOpen} onOpenChange={setSmsOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Send SMS to {lead.name}</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">To: {lead.phone}</p>
+          <Textarea
+            rows={4}
+            value={smsMsg}
+            onChange={e => setSmsMsg(e.target.value)}
+            placeholder="Type your message..."
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSmsOpen(false)}>Cancel</Button>
+            <Button onClick={doSms} disabled={smsMut.isPending || !smsMsg.trim()}>
+              {smsMut.isPending ? "Sending..." : "Send"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Appointment dialog */}
+      <Dialog open={apptOpen} onOpenChange={setApptOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Schedule Appointment</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <Label className="text-xs text-muted-foreground mb-1 block">Date & Time *</Label>
+              <Input type="datetime-local" value={apptDate} onChange={e => setApptDate(e.target.value)} />
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground mb-1 block">Your Phone (for reminders) *</Label>
+              <Input placeholder="+1 555 000 0000" value={agentPhone} onChange={e => setAgentPhone(e.target.value)} />
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground mb-1 block">Notes</Label>
+              <Textarea rows={2} value={apptNotes} onChange={e => setApptNotes(e.target.value)} placeholder="Meeting notes..." />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setApptOpen(false)}>Cancel</Button>
+            <Button onClick={scheduleAppt} disabled={apptMut.isPending || !apptDate || !agentPhone}>
+              {apptMut.isPending ? "Scheduling..." : "Schedule"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

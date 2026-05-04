@@ -5,8 +5,9 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { ColumnMapping } from "./columnMapping";
 
-export interface MapColumnsResponse {
-  mappings: ColumnMapping[];
+export interface SmsResult {
+  success: boolean;
+  messageSid?: string;
+  error?: string;
 }

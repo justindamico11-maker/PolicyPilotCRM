@@ -7,10 +7,7 @@
  */
 
 export interface SendSmsRequest {
-  /** Recipient phone number */
   to: string;
-  /** SMS message text */
   message: string;
-  /** Lead ID for tracking */
   leadId?: string;
 }

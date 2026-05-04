@@ -6,8 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface InitiateCallResponse {
-  success: boolean;
-  callSid?: string;
-  error?: string;
+export interface BulkSmsResult {
+  sent: number;
+  failed: number;
 }

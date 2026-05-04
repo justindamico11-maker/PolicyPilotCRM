@@ -1,5 +1,8 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
+import leadsRouter from "./leads";
+import statsRouter from "./stats";
+import templatesRouter from "./templates";
 import smsRouter from "./sms";
 import callRouter from "./call";
 import twilioRouter from "./twilio";
@@ -9,6 +12,9 @@ import appointmentsRouter from "./appointments";
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(leadsRouter);
+router.use(statsRouter);
+router.use(templatesRouter);
 router.use(smsRouter);
 router.use(callRouter);
 router.use(twilioRouter);

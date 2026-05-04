@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: leads
+    description: Lead management
   - name: sms
     description: SMS operations via Twilio
   - name: calls
@@ -17,14 +19,18 @@ tags:
   - name: ai
     description: AI operations
   - name: appointments
-    description: Appointment reminder scheduling
+    description: Appointment scheduling
+  - name: stats
+    description: Pipeline statistics
+  - name: templates
+    description: SMS message templates
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -32,6 +38,200 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /leads:
+    get:
+      operationId: listLeads
+      tags: [leads]
+      summary: List leads with optional filtering
+      parameters:
+        - name: stage
+          in: query
+          schema:
+            type: string
+            enum: [New Lead, Contacted, Appt Set, Presented, Closed Won, Not Interested]
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of leads
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Lead"
+    post:
+      operationId: createLead
+      tags: [leads]
+      summary: Create a new lead
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateLeadRequest"
+      responses:
+        "201":
+          description: Lead created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+
+  /leads/import:
+    post:
+      operationId: importLeads
+      tags: [leads]
+      summary: Import leads from parsed spreadsheet rows
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportLeadsRequest"
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+
+  /leads/bulk-sms:
+    post:
+      operationId: bulkSms
+      tags: [leads]
+      summary: Send the same SMS to multiple leads
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkSmsRequest"
+      responses:
+        "200":
+          description: Bulk SMS results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkSmsResult"
+
+  /leads/{id}:
+    get:
+      operationId: getLead
+      tags: [leads]
+      summary: Get a single lead
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Lead
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    put:
+      operationId: updateLead
+      tags: [leads]
+      summary: Update a lead (including stage changes)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateLeadRequest"
+      responses:
+        "200":
+          description: Updated lead
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteLead
+      tags: [leads]
+      summary: Delete a lead
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteResponse"
+
+  /stats:
+    get:
+      operationId: getPipelineStats
+      tags: [stats]
+      summary: Get pipeline summary statistics
+      responses:
+        "200":
+          description: Pipeline stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PipelineStats"
+
+  /templates:
+    get:
+      operationId: getTemplates
+      tags: [templates]
+      summary: Get SMS message templates
+      responses:
+        "200":
+          description: Templates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Templates"
+    put:
+      operationId: updateTemplates
+      tags: [templates]
+      summary: Update SMS message templates
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Templates"
+      responses:
+        "200":
+          description: Updated templates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Templates"
 
   /sms:
     post:
@@ -50,7 +250,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SendSmsResponse"
+                $ref: "#/components/schemas/SmsResult"
         "400":
           description: Bad request
           content:
@@ -75,7 +275,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/InitiateCallResponse"
+                $ref: "#/components/schemas/CallResult"
         "400":
           description: Bad request
           content:
@@ -100,7 +300,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/MapColumnsResponse"
+                $ref: "#/components/schemas/ColumnMappingResult"
 
   /appointments:
     get:
@@ -153,6 +353,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeleteResponse"
 
+  /twilio/connect:
+    post:
+      operationId: twilioConnect
+      tags: [calls]
+      summary: Twilio TwiML endpoint for call connection
+      responses:
+        "200":
+          description: TwiML response
+          content:
+            text/xml:
+              schema:
+                type: string
+
 components:
   schemas:
     HealthStatus:
@@ -160,26 +373,157 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
+
+    Lead:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        mortgageCompany:
+          type: string
+        loanAmount:
+          type: string
+        stage:
+          type: string
+          enum: [New Lead, Contacted, Appt Set, Presented, Closed Won, Not Interested]
+        notes:
+          type: string
+        isContact:
+          type: boolean
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required: [id, name, phone, stage, createdAt, updatedAt]
+
+    CreateLeadRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        mortgageCompany:
+          type: string
+        loanAmount:
+          type: string
+        stage:
+          type: string
+          enum: [New Lead, Contacted, Appt Set, Presented, Closed Won, Not Interested]
+        notes:
+          type: string
+        isContact:
+          type: boolean
+      required: [name, phone]
+
+    UpdateLeadRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        mortgageCompany:
+          type: string
+        loanAmount:
+          type: string
+        stage:
+          type: string
+          enum: [New Lead, Contacted, Appt Set, Presented, Closed Won, Not Interested]
+        notes:
+          type: string
+        isContact:
+          type: boolean
+
+    ImportLeadsRequest:
+      type: object
+      properties:
+        leads:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateLeadRequest"
+      required: [leads]
+
+    ImportResult:
+      type: object
+      properties:
+        imported:
+          type: integer
+        failed:
+          type: integer
+      required: [imported, failed]
+
+    BulkSmsRequest:
+      type: object
+      properties:
+        leadIds:
+          type: array
+          items:
+            type: string
+        message:
+          type: string
+      required: [leadIds, message]
+
+    BulkSmsResult:
+      type: object
+      properties:
+        sent:
+          type: integer
+        failed:
+          type: integer
+      required: [sent, failed]
+
+    PipelineStats:
+      type: object
+      properties:
+        total:
+          type: integer
+        byStage:
+          type: object
+          additionalProperties:
+            type: integer
+        contacts:
+          type: integer
+        appointmentsThisWeek:
+          type: integer
+      required: [total, byStage, contacts, appointmentsThisWeek]
+
+    Templates:
+      type: object
+      properties:
+        initialOutreach:
+          type: string
+        followUp:
+          type: string
+        appointmentReminder:
+          type: string
+        appointmentConfirmation:
+          type: string
+      required: [initialOutreach, followUp, appointmentReminder, appointmentConfirmation]
 
     SendSmsRequest:
       type: object
       properties:
         to:
           type: string
-          description: Recipient phone number
         message:
           type: string
-          description: SMS message text
         leadId:
           type: string
-          description: Lead ID for tracking
-      required:
-        - to
-        - message
+      required: [to, message]
 
-    SendSmsResponse:
+    SmsResult:
       type: object
       properties:
         success:
@@ -188,22 +532,18 @@ components:
           type: string
         error:
           type: string
-      required:
-        - success
+      required: [success]
 
     InitiateCallRequest:
       type: object
       properties:
         to:
           type: string
-          description: Lead phone number to call
         leadId:
           type: string
-          description: Lead ID for tracking
-      required:
-        - to
+      required: [to]
 
-    InitiateCallResponse:
+    CallResult:
       type: object
       properties:
         success:
@@ -212,8 +552,7 @@ components:
           type: string
         error:
           type: string
-      required:
-        - success
+      required: [success]
 
     MapColumnsRequest:
       type: object
@@ -222,9 +561,7 @@ components:
           type: array
           items:
             type: string
-          description: Column header names from the spreadsheet
-      required:
-        - headers
+      required: [headers]
 
     ColumnMapping:
       type: object
@@ -233,22 +570,18 @@ components:
           type: string
         field:
           type: string
-          description: "Standard field: name, phone, address, mortgageCompany, loanAmount, or unknown"
         confidence:
           type: number
-      required:
-        - header
-        - field
+      required: [header, field]
 
-    MapColumnsResponse:
+    ColumnMappingResult:
       type: object
       properties:
         mappings:
           type: array
           items:
             $ref: "#/components/schemas/ColumnMapping"
-      required:
-        - mappings
+      required: [mappings]
 
     CreateAppointmentRequest:
       type: object
@@ -265,19 +598,11 @@ components:
           type: string
         date:
           type: string
-          description: ISO date string of appointment
         notes:
           type: string
         agentPhone:
           type: string
-          description: Agent's real phone number for SMS reminders
-      required:
-        - id
-        - leadId
-        - leadName
-        - phone
-        - date
-        - agentPhone
+      required: [id, leadId, leadName, phone, date, agentPhone]
 
     AppointmentReminder:
       type: object
@@ -304,29 +629,18 @@ components:
           type: boolean
         createdAt:
           type: string
-      required:
-        - id
-        - leadId
-        - leadName
-        - phone
-        - date
-        - agentPhone
-        - reminderSent24h
-        - reminderSent1h
-        - createdAt
+      required: [id, leadId, leadName, phone, date, agentPhone, reminderSent24h, reminderSent1h, createdAt]
 
     DeleteResponse:
       type: object
       properties:
         success:
           type: boolean
-      required:
-        - success
+      required: [success]
 
     ErrorResponse:
       type: object
       properties:
         error:
           type: string
-      required:
-        - error
+      required: [error]

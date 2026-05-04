@@ -8,7 +8,6 @@
 import * as zod from "zod";
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
@@ -16,12 +15,243 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
+ * @summary List leads with optional filtering
+ */
+export const ListLeadsQueryParams = zod.object({
+  stage: zod
+    .enum([
+      "New Lead",
+      "Contacted",
+      "Appt Set",
+      "Presented",
+      "Closed Won",
+      "Not Interested",
+    ])
+    .optional(),
+  search: zod.coerce.string().optional(),
+});
+
+export const ListLeadsResponseItem = zod.object({
+  id: zod.string(),
+  name: zod.string(),
+  phone: zod.string(),
+  address: zod.string().optional(),
+  mortgageCompany: zod.string().optional(),
+  loanAmount: zod.string().optional(),
+  stage: zod.enum([
+    "New Lead",
+    "Contacted",
+    "Appt Set",
+    "Presented",
+    "Closed Won",
+    "Not Interested",
+  ]),
+  notes: zod.string().optional(),
+  isContact: zod.boolean().optional(),
+  createdAt: zod.string(),
+  updatedAt: zod.string(),
+});
+export const ListLeadsResponse = zod.array(ListLeadsResponseItem);
+
+/**
+ * @summary Create a new lead
+ */
+export const CreateLeadBody = zod.object({
+  name: zod.string(),
+  phone: zod.string(),
+  address: zod.string().optional(),
+  mortgageCompany: zod.string().optional(),
+  loanAmount: zod.string().optional(),
+  stage: zod
+    .enum([
+      "New Lead",
+      "Contacted",
+      "Appt Set",
+      "Presented",
+      "Closed Won",
+      "Not Interested",
+    ])
+    .optional(),
+  notes: zod.string().optional(),
+  isContact: zod.boolean().optional(),
+});
+
+/**
+ * @summary Import leads from parsed spreadsheet rows
+ */
+export const ImportLeadsBody = zod.object({
+  leads: zod.array(
+    zod.object({
+      name: zod.string(),
+      phone: zod.string(),
+      address: zod.string().optional(),
+      mortgageCompany: zod.string().optional(),
+      loanAmount: zod.string().optional(),
+      stage: zod
+        .enum([
+          "New Lead",
+          "Contacted",
+          "Appt Set",
+          "Presented",
+          "Closed Won",
+          "Not Interested",
+        ])
+        .optional(),
+      notes: zod.string().optional(),
+      isContact: zod.boolean().optional(),
+    }),
+  ),
+});
+
+export const ImportLeadsResponse = zod.object({
+  imported: zod.number(),
+  failed: zod.number(),
+});
+
+/**
+ * @summary Send the same SMS to multiple leads
+ */
+export const BulkSmsBody = zod.object({
+  leadIds: zod.array(zod.string()),
+  message: zod.string(),
+});
+
+export const BulkSmsResponse = zod.object({
+  sent: zod.number(),
+  failed: zod.number(),
+});
+
+/**
+ * @summary Get a single lead
+ */
+export const GetLeadParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const GetLeadResponse = zod.object({
+  id: zod.string(),
+  name: zod.string(),
+  phone: zod.string(),
+  address: zod.string().optional(),
+  mortgageCompany: zod.string().optional(),
+  loanAmount: zod.string().optional(),
+  stage: zod.enum([
+    "New Lead",
+    "Contacted",
+    "Appt Set",
+    "Presented",
+    "Closed Won",
+    "Not Interested",
+  ]),
+  notes: zod.string().optional(),
+  isContact: zod.boolean().optional(),
+  createdAt: zod.string(),
+  updatedAt: zod.string(),
+});
+
+/**
+ * @summary Update a lead (including stage changes)
+ */
+export const UpdateLeadParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const UpdateLeadBody = zod.object({
+  name: zod.string().optional(),
+  phone: zod.string().optional(),
+  address: zod.string().optional(),
+  mortgageCompany: zod.string().optional(),
+  loanAmount: zod.string().optional(),
+  stage: zod
+    .enum([
+      "New Lead",
+      "Contacted",
+      "Appt Set",
+      "Presented",
+      "Closed Won",
+      "Not Interested",
+    ])
+    .optional(),
+  notes: zod.string().optional(),
+  isContact: zod.boolean().optional(),
+});
+
+export const UpdateLeadResponse = zod.object({
+  id: zod.string(),
+  name: zod.string(),
+  phone: zod.string(),
+  address: zod.string().optional(),
+  mortgageCompany: zod.string().optional(),
+  loanAmount: zod.string().optional(),
+  stage: zod.enum([
+    "New Lead",
+    "Contacted",
+    "Appt Set",
+    "Presented",
+    "Closed Won",
+    "Not Interested",
+  ]),
+  notes: zod.string().optional(),
+  isContact: zod.boolean().optional(),
+  createdAt: zod.string(),
+  updatedAt: zod.string(),
+});
+
+/**
+ * @summary Delete a lead
+ */
+export const DeleteLeadParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const DeleteLeadResponse = zod.object({
+  success: zod.boolean(),
+});
+
+/**
+ * @summary Get pipeline summary statistics
+ */
+export const GetPipelineStatsResponse = zod.object({
+  total: zod.number(),
+  byStage: zod.record(zod.string(), zod.number()),
+  contacts: zod.number(),
+  appointmentsThisWeek: zod.number(),
+});
+
+/**
+ * @summary Get SMS message templates
+ */
+export const GetTemplatesResponse = zod.object({
+  initialOutreach: zod.string(),
+  followUp: zod.string(),
+  appointmentReminder: zod.string(),
+  appointmentConfirmation: zod.string(),
+});
+
+/**
+ * @summary Update SMS message templates
+ */
+export const UpdateTemplatesBody = zod.object({
+  initialOutreach: zod.string(),
+  followUp: zod.string(),
+  appointmentReminder: zod.string(),
+  appointmentConfirmation: zod.string(),
+});
+
+export const UpdateTemplatesResponse = zod.object({
+  initialOutreach: zod.string(),
+  followUp: zod.string(),
+  appointmentReminder: zod.string(),
+  appointmentConfirmation: zod.string(),
+});
+
+/**
  * @summary Send SMS to a lead
  */
 export const SendSmsBody = zod.object({
-  to: zod.string().describe("Recipient phone number"),
-  message: zod.string().describe("SMS message text"),
-  leadId: zod.string().optional().describe("Lead ID for tracking"),
+  to: zod.string(),
+  message: zod.string(),
+  leadId: zod.string().optional(),
 });
 
 export const SendSmsResponse = zod.object({
@@ -34,8 +264,8 @@ export const SendSmsResponse = zod.object({
  * @summary Initiate outbound call to a lead
  */
 export const InitiateCallBody = zod.object({
-  to: zod.string().describe("Lead phone number to call"),
-  leadId: zod.string().optional().describe("Lead ID for tracking"),
+  to: zod.string(),
+  leadId: zod.string().optional(),
 });
 
 export const InitiateCallResponse = zod.object({
@@ -48,20 +278,14 @@ export const InitiateCallResponse = zod.object({
  * @summary Use AI to map spreadsheet column headers to standard fields
  */
 export const MapColumnsBody = zod.object({
-  headers: zod
-    .array(zod.string())
-    .describe("Column header names from the spreadsheet"),
+  headers: zod.array(zod.string()),
 });
 
 export const MapColumnsResponse = zod.object({
   mappings: zod.array(
     zod.object({
       header: zod.string(),
-      field: zod
-        .string()
-        .describe(
-          "Standard field: name, phone, address, mortgageCompany, loanAmount, or unknown",
-        ),
+      field: zod.string(),
       confidence: zod.number().optional(),
     }),
   ),
@@ -94,11 +318,9 @@ export const CreateAppointmentBody = zod.object({
   leadName: zod.string(),
   phone: zod.string(),
   address: zod.string().optional(),
-  date: zod.string().describe("ISO date string of appointment"),
+  date: zod.string(),
   notes: zod.string().optional(),
-  agentPhone: zod
-    .string()
-    .describe("Agent's real phone number for SMS reminders"),
+  agentPhone: zod.string(),
 });
 
 /**

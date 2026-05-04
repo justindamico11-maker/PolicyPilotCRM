@@ -12,9 +12,7 @@ export interface CreateAppointmentRequest {
   leadName: string;
   phone: string;
   address?: string;
-  /** ISO date string of appointment */
   date: string;
   notes?: string;
-  /** Agent's real phone number for SMS reminders */
   agentPhone: string;
 }

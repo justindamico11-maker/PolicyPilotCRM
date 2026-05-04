@@ -7,8 +7,6 @@
  */
 
 export interface InitiateCallRequest {
-  /** Lead phone number to call */
   to: string;
-  /** Lead ID for tracking */
   leadId?: string;
 }
