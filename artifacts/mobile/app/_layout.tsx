@@ -12,16 +12,16 @@ import React, { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { setBaseUrl, setAuthTokenGetter } from "@workspace/api-client-react";
+import { setBaseUrl } from "@workspace/api-client-react";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { LoginScreen } from "@/components/LoginScreen";
+import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { LeadsProvider } from "@/context/LeadsContext";
 
-// Set API base URL and internal API key for all generated hooks.
-// The key is sent as "Authorization: Bearer <key>" on every request, which
-// satisfies the internalKeyGuard middleware on cost-bearing Twilio routes.
+// Set API base URL for all generated hooks.
+// Auth token is injected dynamically by AuthContext via setAuthTokenGetter.
 setBaseUrl(`https://${process.env.EXPO_PUBLIC_DOMAIN}`);
-setAuthTokenGetter(() => process.env.EXPO_PUBLIC_INTERNAL_API_KEY ?? null);
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
@@ -34,6 +34,19 @@ function RootLayoutNav() {
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="lead/[id]" options={{ headerShown: false }} />
     </Stack>
+  );
+}
+
+function AuthenticatedApp() {
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) return null; // Splash screen covers this
+  if (!isAuthenticated) return <LoginScreen />;
+
+  return (
+    <LeadsProvider>
+      <RootLayoutNav />
+    </LeadsProvider>
   );
 }
 
@@ -59,9 +72,9 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <GestureHandlerRootView>
             <KeyboardProvider>
-              <LeadsProvider>
-                <RootLayoutNav />
-              </LeadsProvider>
+              <AuthProvider>
+                <AuthenticatedApp />
+              </AuthProvider>
             </KeyboardProvider>
           </GestureHandlerRootView>
         </QueryClientProvider>

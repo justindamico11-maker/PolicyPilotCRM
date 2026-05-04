@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import jwt from "jsonwebtoken";
 import { logger } from "../lib/logger";
 
 interface RateLimitEntry {
@@ -47,44 +48,53 @@ export function twilioRateLimit(max = 20, windowMs = 60_000) {
 }
 
 /**
- * API-key gate for Twilio routes.
+ * JWT guard for Twilio cost-bearing routes.
  *
- * Accepts the key via:
- *   - X-Internal-Key: <key>           (direct header, e.g. from web frontend)
- *   - Authorization: Bearer <key>     (standard bearer, used by mobile via setAuthTokenGetter)
+ * Verifies the Bearer JWT in the Authorization header against JWT_SECRET.
+ * The JWT is issued by POST /api/auth/token after successful agent login.
+ * The secret never leaves the server — the mobile authenticates dynamically.
  *
  * Behaviour:
- *  - INTERNAL_API_KEY set → require matching key; 401 if missing/wrong
- *  - INTERNAL_API_KEY NOT set + production → 503 (fail-closed; set the env var)
- *  - INTERNAL_API_KEY NOT set + development → allow through (dev mode)
+ *  - JWT_SECRET set + valid token → allow
+ *  - JWT_SECRET set + missing/invalid token → 401
+ *  - JWT_SECRET NOT set + production → 503 (fail-closed; set the env var)
+ *  - JWT_SECRET NOT set + development → allow through (dev mode)
  */
-export function internalKeyGuard(req: Request, res: Response, next: NextFunction) {
-  const requiredKey = process.env.INTERNAL_API_KEY;
+export function jwtGuard(req: Request, res: Response, next: NextFunction) {
+  const jwtSecret = process.env["JWT_SECRET"];
 
-  if (!requiredKey) {
-    if (process.env.NODE_ENV === "production") {
-      logger.warn({ path: req.path }, "Twilio route blocked: set INTERNAL_API_KEY in production");
+  if (!jwtSecret) {
+    if (process.env["NODE_ENV"] === "production") {
+      logger.warn({ path: req.path }, "Twilio route blocked: JWT_SECRET not set in production");
       res.status(503).json({
         error:
-          "Twilio outbound actions are disabled. Set the INTERNAL_API_KEY environment variable to enable them in production.",
+          "Authentication is not configured. Set JWT_SECRET and AGENT_PASSWORD environment variables.",
       });
       return;
     }
-    // Development: allow through without a key
+    // Development: allow through without auth
     next();
     return;
   }
 
-  const directKey = req.headers["x-internal-key"] as string | undefined;
-  const bearerKey = (req.headers["authorization"] as string | undefined)
-    ?.replace(/^Bearer\s+/i, "");
-  const provided = directKey ?? bearerKey;
+  const authHeader = req.headers["authorization"] as string | undefined;
+  const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : undefined;
 
-  if (!provided || provided !== requiredKey) {
-    logger.warn({ path: req.path }, "Rejected request: missing or invalid API key");
-    res.status(401).json({ error: "Unauthorized" });
+  if (!token) {
+    logger.warn({ path: req.path }, "Rejected request: missing Authorization header");
+    res.status(401).json({ error: "Unauthorized — login required" });
     return;
   }
 
-  next();
+  try {
+    jwt.verify(token, jwtSecret);
+    next();
+  } catch (err: unknown) {
+    const reason = err instanceof jwt.TokenExpiredError ? "token expired" : "invalid token";
+    logger.warn({ path: req.path, reason }, "Rejected request: JWT verification failed");
+    res.status(401).json({ error: `Unauthorized — ${reason}` });
+  }
 }
+
+// Keep for backward compatibility — use jwtGuard for new routes
+export { jwtGuard as internalKeyGuard };

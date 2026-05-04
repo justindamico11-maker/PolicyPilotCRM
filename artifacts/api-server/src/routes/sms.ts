@@ -1,13 +1,13 @@
 import { Router } from "express";
 import twilio from "twilio";
 import { logger } from "../lib/logger";
-import { twilioRateLimit, internalKeyGuard } from "../middleware/rateLimit";
+import { twilioRateLimit, jwtGuard } from "../middleware/rateLimit";
 
 const router = Router();
 
 router.post(
   "/sms",
-  internalKeyGuard,
+  jwtGuard,
   twilioRateLimit(30, 60_000),
   async (req, res) => {
     const { to, message, leadId } = req.body as {
@@ -28,7 +28,7 @@ router.post(
     if (!accountSid || !authToken || !fromNumber) {
       res.status(503).json({
         error:
-          "Twilio is not configured. Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_FROM_NUMBER environment variables.",
+          "Twilio is not configured. Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_FROM_NUMBER.",
       });
       return;
     }

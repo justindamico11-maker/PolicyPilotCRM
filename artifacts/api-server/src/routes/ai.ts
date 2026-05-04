@@ -4,6 +4,24 @@ import { logger } from "../lib/logger";
 
 const router = Router();
 
+function heuristicMap(headers: string[], confidence: number) {
+  return headers.map((h) => {
+    const lower = h.toLowerCase().replace(/[^a-z]/g, "");
+    let field = "unknown";
+    if (lower.includes("name") || lower.includes("first") || lower.includes("last") || lower.includes("owner"))
+      field = "name";
+    else if (lower.includes("phone") || lower.includes("ph") || lower.includes("tel") || lower.includes("mobile") || lower.includes("cell"))
+      field = "phone";
+    else if (lower.includes("addr") || lower.includes("street") || lower.includes("city") || lower.includes("prop") || lower.includes("location"))
+      field = "address";
+    else if (lower.includes("mort") || lower.includes("lend") || lower.includes("bank") || lower.includes("company") || lower.includes("servicer"))
+      field = "mortgageCompany";
+    else if (lower.includes("loan") || lower.includes("amount") || lower.includes("balance") || lower.includes("principal"))
+      field = "loanAmount";
+    return { header: h, field, confidence };
+  });
+}
+
 router.post("/ai/map-columns", async (req, res) => {
   const { headers } = req.body as { headers: string[] };
 
@@ -16,23 +34,7 @@ router.post("/ai/map-columns", async (req, res) => {
   const apiKey = process.env["AI_INTEGRATIONS_OPENAI_API_KEY"];
 
   if (!baseURL || !apiKey) {
-    // Fall back to basic heuristic mapping
-    const mappings = headers.map((h) => {
-      const lower = h.toLowerCase().replace(/[^a-z]/g, "");
-      let field = "unknown";
-      if (lower.includes("name") || lower.includes("first") || lower.includes("last") || lower.includes("owner"))
-        field = "name";
-      else if (lower.includes("phone") || lower.includes("ph") || lower.includes("tel") || lower.includes("mobile") || lower.includes("cell"))
-        field = "phone";
-      else if (lower.includes("addr") || lower.includes("street") || lower.includes("city") || lower.includes("prop") || lower.includes("location"))
-        field = "address";
-      else if (lower.includes("mort") || lower.includes("lend") || lower.includes("bank") || lower.includes("company") || lower.includes("servicer"))
-        field = "mortgageCompany";
-      else if (lower.includes("loan") || lower.includes("amount") || lower.includes("balance") || lower.includes("principal"))
-        field = "loanAmount";
-      return { header: h, field, confidence: 0.7 };
-    });
-    res.json({ mappings });
+    res.json({ mappings: heuristicMap(headers, 0.7) });
     return;
   }
 
@@ -65,29 +67,12 @@ Map every header. Use "unknown" for anything not relevant.`;
 
     const content = completion.choices[0]?.message?.content ?? "{}";
     const cleaned = content.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
-    const parsed = JSON.parse(cleaned);
+    const parsed = JSON.parse(cleaned) as { mappings: { header: string; field: string; confidence: number }[] };
 
     res.json(parsed);
-  } catch (err: any) {
-    logger.error({ err }, "AI column mapping failed");
-
-    // Fall back to heuristics
-    const mappings = headers.map((h) => {
-      const lower = h.toLowerCase().replace(/[^a-z]/g, "");
-      let field = "unknown";
-      if (lower.includes("name") || lower.includes("first") || lower.includes("last"))
-        field = "name";
-      else if (lower.includes("phone") || lower.includes("ph") || lower.includes("tel"))
-        field = "phone";
-      else if (lower.includes("addr") || lower.includes("street"))
-        field = "address";
-      else if (lower.includes("mort") || lower.includes("lend") || lower.includes("bank"))
-        field = "mortgageCompany";
-      else if (lower.includes("loan") || lower.includes("amount") || lower.includes("balance"))
-        field = "loanAmount";
-      return { header: h, field, confidence: 0.6 };
-    });
-    res.json({ mappings });
+  } catch (err: unknown) {
+    logger.error({ err }, "AI column mapping failed — falling back to heuristics");
+    res.json({ mappings: heuristicMap(headers, 0.6) });
   }
 });
 

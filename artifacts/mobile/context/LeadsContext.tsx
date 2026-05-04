@@ -14,6 +14,7 @@ import {
   LeadStage,
   Settings,
 } from "@/constants/types";
+import { authHeaders } from "@/lib/authToken";
 
 const LEADS_KEY = "@mortgageshield/leads";
 const APPOINTMENTS_KEY = "@mortgageshield/appointments";
@@ -49,11 +50,6 @@ function leadToApiBody(lead: Lead): Record<string, unknown> {
     notes: lead.notes,
     isContact: lead.savedToContacts,
   };
-}
-
-function authHeaders(): Record<string, string> {
-  const key = process.env.EXPO_PUBLIC_INTERNAL_API_KEY;
-  return key ? { Authorization: `Bearer ${key}` } : {};
 }
 
 async function apiPost(path: string, body: Record<string, unknown>): Promise<void> {

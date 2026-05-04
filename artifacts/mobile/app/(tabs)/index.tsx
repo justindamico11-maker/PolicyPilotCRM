@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
+import { authHeaders } from "@/lib/authToken";
 import React, { useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -79,12 +80,11 @@ export default function PipelineScreen() {
             // Use the server-side bulk-sms endpoint (single request, avoids per-lead rate limits)
             const templateMsg = settings.messageTemplate;
             try {
-              const internalKey = process.env.EXPO_PUBLIC_INTERNAL_API_KEY;
               const resp = await fetch(`${base}/api/leads/bulk-sms`, {
                 method: "POST",
                 headers: {
                   "Content-Type": "application/json",
-                  ...(internalKey ? { Authorization: `Bearer ${internalKey}` } : {}),
+                  ...authHeaders(),
                 },
                 body: JSON.stringify({
                   leadIds: newLeads.map((l) => l.id),

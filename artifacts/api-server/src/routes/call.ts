@@ -1,13 +1,18 @@
 import { Router } from "express";
 import twilio from "twilio";
 import { logger } from "../lib/logger";
-import { twilioRateLimit, internalKeyGuard } from "../middleware/rateLimit";
+import { twilioRateLimit, jwtGuard } from "../middleware/rateLimit";
 
 const router = Router();
 
+/**
+ * POST /api/call
+ * Initiates a bridged click-to-call: the agent's phone rings first, then connects to the lead.
+ * Requires AGENT_PHONE_NUMBER — returns 503 if not configured (no direct-to-lead fallback).
+ */
 router.post(
   "/call",
-  internalKeyGuard,
+  jwtGuard,
   twilioRateLimit(20, 60_000),
   async (req, res) => {
     const { to, leadId } = req.body as { to: string; leadId?: string };
@@ -25,7 +30,15 @@ router.post(
     if (!accountSid || !authToken || !fromNumber) {
       res.status(503).json({
         error:
-          "Twilio is not configured. Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER, and AGENT_PHONE_NUMBER environment variables.",
+          "Twilio is not configured. Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_FROM_NUMBER.",
+      });
+      return;
+    }
+
+    if (!agentPhone) {
+      res.status(503).json({
+        error:
+          "AGENT_PHONE_NUMBER is not configured. Bridged click-to-call requires the agent's phone number.",
       });
       return;
     }
@@ -36,23 +49,14 @@ router.post(
 
     try {
       const client = twilio(accountSid, authToken);
-      if (agentPhone) {
-        const call = await client.calls.create({
-          from: fromNumber,
-          to: agentPhone,
-          url: `${webhookBase}/api/twilio/connect?leadPhone=${encodeURIComponent(to)}`,
-        });
-        logger.info({ leadId, to, callSid: call.sid }, "Bridged call initiated to agent");
-        res.json({ success: true, callSid: call.sid });
-      } else {
-        const call = await client.calls.create({
-          from: fromNumber,
-          to,
-          url: `${webhookBase}/api/twilio/voice`,
-        });
-        logger.info({ leadId, to, callSid: call.sid }, "Direct call initiated");
-        res.json({ success: true, callSid: call.sid });
-      }
+      // Bridged call: agent rings first, then connects to lead via /twilio/connect webhook
+      const call = await client.calls.create({
+        from: fromNumber,
+        to: agentPhone,
+        url: `${webhookBase}/api/twilio/connect?leadPhone=${encodeURIComponent(to)}`,
+      });
+      logger.info({ leadId, to, agentPhone, callSid: call.sid }, "Bridged call initiated");
+      res.json({ success: true, callSid: call.sid });
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : "Failed to initiate call";
       logger.error({ err, leadId, to }, "Call failed");
