@@ -49,6 +49,8 @@ function leadToApiBody(lead: Lead): Record<string, unknown> {
     stage: MOBILE_TO_API_STAGE[lead.stage] ?? "New Lead",
     notes: lead.notes,
     isContact: lead.savedToContacts,
+    smsSent: lead.smsSent ?? false,
+    called: lead.called ?? false,
   };
 }
 

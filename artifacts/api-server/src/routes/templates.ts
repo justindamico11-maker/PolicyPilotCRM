@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { eq } from "drizzle-orm";
 import { db, templates } from "@workspace/db";
 
 const router = Router();
@@ -10,11 +11,13 @@ const DEFAULT_TEMPLATES = {
   appointmentConfirmation: "Hi {{name}}, your appointment is confirmed for {{date}} at {{address}}. See you then!",
 };
 
+const SINGLETON_ID = "singleton";
+
 router.get("/templates", async (req, res) => {
   try {
-    const [row] = await db.select().from(templates).where(undefined);
+    const [row] = await db.select().from(templates).where(eq(templates.id, SINGLETON_ID));
     if (!row) {
-      await db.insert(templates).values({ id: "singleton", ...DEFAULT_TEMPLATES });
+      await db.insert(templates).values({ id: SINGLETON_ID, ...DEFAULT_TEMPLATES });
       res.json(DEFAULT_TEMPLATES);
       return;
     }
@@ -33,12 +36,12 @@ router.get("/templates", async (req, res) => {
 router.put("/templates", async (req, res) => {
   try {
     const body = req.body;
-    const [existing] = await db.select().from(templates);
+    const [existing] = await db.select().from(templates).where(eq(templates.id, SINGLETON_ID));
     if (!existing) {
-      const [row] = await db.insert(templates).values({ id: "singleton", ...DEFAULT_TEMPLATES, ...body }).returning();
+      const [row] = await db.insert(templates).values({ id: SINGLETON_ID, ...DEFAULT_TEMPLATES, ...body }).returning();
       res.json({ initialOutreach: row.initialOutreach, followUp: row.followUp, appointmentReminder: row.appointmentReminder, appointmentConfirmation: row.appointmentConfirmation });
     } else {
-      const [row] = await db.update(templates).set(body).returning();
+      const [row] = await db.update(templates).set(body).where(eq(templates.id, SINGLETON_ID)).returning();
       res.json({ initialOutreach: row.initialOutreach, followUp: row.followUp, appointmentReminder: row.appointmentReminder, appointmentConfirmation: row.appointmentConfirmation });
     }
   } catch (err) {

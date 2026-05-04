@@ -150,7 +150,7 @@ export default function SettingsScreen() {
           <View style={[styles.infoBox, { backgroundColor: colors.primary + "12", borderRadius: colors.radius }]}>
             <Ionicons name="information-circle-outline" size={16} color={colors.primary} />
             <Text style={[styles.infoText, { color: colors.primary }]}>
-              Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER, and AGENT_PHONE on the server to enable SMS and calls.
+              Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER, and AGENT_PHONE_NUMBER on the server to enable SMS and calls.
             </Text>
           </View>
         </SettingSection>

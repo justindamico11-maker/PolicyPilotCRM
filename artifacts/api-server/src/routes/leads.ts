@@ -182,6 +182,8 @@ router.put("/leads/:id", async (req, res) => {
     if (body.stage !== undefined) update.stage = body.stage as LeadStage;
     if (body.notes !== undefined) update.notes = String(body.notes);
     if (body.isContact !== undefined) update.isContact = Boolean(body.isContact);
+    if (body.smsSent !== undefined) update.smsSent = Boolean(body.smsSent);
+    if (body.called !== undefined) update.called = Boolean(body.called);
 
     const [lead] = await db
       .update(leads)

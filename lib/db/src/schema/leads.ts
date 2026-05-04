@@ -23,6 +23,8 @@ export const leads = pgTable("leads", {
   stage: text("stage").$type<LeadStage>().default("New Lead").notNull(),
   notes: text("notes").default("").notNull(),
   isContact: boolean("is_contact").default(false).notNull(),
+  smsSent: boolean("sms_sent").default(false).notNull(),
+  called: boolean("called").default(false).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
