@@ -26,8 +26,7 @@ router.post(
     const fromNumber = process.env["TWILIO_FROM_NUMBER"];
 
     if (!accountSid || !authToken || !fromNumber) {
-      res.status(200).json({
-        success: false,
+      res.status(503).json({
         error:
           "Twilio is not configured. Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_FROM_NUMBER environment variables.",
       });
@@ -39,9 +38,10 @@ router.post(
       const msg = await client.messages.create({ body: message, from: fromNumber, to });
       logger.info({ leadId, to, messageSid: msg.sid }, "SMS sent");
       res.json({ success: true, messageSid: msg.sid });
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to send SMS";
       logger.error({ err, leadId, to }, "SMS failed");
-      res.status(200).json({ success: false, error: err?.message ?? "Failed to send SMS" });
+      res.status(500).json({ error: message });
     }
   },
 );

@@ -8,6 +8,7 @@ import React, {
 } from "react";
 import {
   Appointment,
+  CommEntry,
   DEFAULT_SETTINGS,
   Lead,
   LeadStage,
@@ -92,6 +93,7 @@ interface LeadsContextValue {
   addLeads: (newLeads: Lead[]) => void;
   updateLead: (id: string, updates: Partial<Lead>) => void;
   deleteLead: (id: string) => void;
+  logComm: (id: string, entry: CommEntry) => void;
   addAppointment: (appt: Appointment) => void;
   updateAppointment: (id: string, updates: Partial<Appointment>) => void;
   deleteAppointment: (id: string) => void;
@@ -189,6 +191,18 @@ export function LeadsProvider({ children }: { children: React.ReactNode }) {
     [leads, saveLeads]
   );
 
+  const logComm = useCallback(
+    (id: string, entry: CommEntry) => {
+      const next = leads.map((l) =>
+        l.id === id
+          ? { ...l, history: [...(l.history ?? []), entry], updatedAt: new Date().toISOString() }
+          : l
+      );
+      saveLeads(next);
+    },
+    [leads, saveLeads]
+  );
+
   // ── Appointment mutations ─────────────────────────────────────────────────
 
   const addAppointment = useCallback(
@@ -247,6 +261,7 @@ export function LeadsProvider({ children }: { children: React.ReactNode }) {
         addLeads,
         updateLead,
         deleteLead,
+        logComm,
         addAppointment,
         updateAppointment,
         deleteAppointment,

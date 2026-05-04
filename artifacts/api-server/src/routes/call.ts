@@ -23,8 +23,7 @@ router.post(
     const agentPhone = process.env["AGENT_PHONE_NUMBER"];
 
     if (!accountSid || !authToken || !fromNumber) {
-      res.status(200).json({
-        success: false,
+      res.status(503).json({
         error:
           "Twilio is not configured. Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER, and AGENT_PHONE_NUMBER environment variables.",
       });
@@ -54,9 +53,10 @@ router.post(
         logger.info({ leadId, to, callSid: call.sid }, "Direct call initiated");
         res.json({ success: true, callSid: call.sid });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to initiate call";
       logger.error({ err, leadId, to }, "Call failed");
-      res.status(200).json({ success: false, error: err?.message ?? "Failed to initiate call" });
+      res.status(500).json({ error: message });
     }
   },
 );

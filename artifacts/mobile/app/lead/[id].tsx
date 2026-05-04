@@ -3,6 +3,7 @@ import * as Contacts from "expo-contacts";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useState } from "react";
+import type { ComponentProps } from "react";
 import {
   Alert,
   Modal,
@@ -21,6 +22,7 @@ import { useLeads } from "@/context/LeadsContext";
 import { useColors } from "@/hooks/useColors";
 import {
   Appointment,
+  CommEntry,
   Lead,
   LeadStage,
   STAGE_COLORS,
@@ -32,6 +34,8 @@ import {
   useSendSms,
   useCreateAppointment,
 } from "@workspace/api-client-react";
+
+type IoniconsName = ComponentProps<typeof Ionicons>["name"];
 
 function genId() {
   return Date.now().toString() + Math.random().toString(36).substr(2, 9);
@@ -46,7 +50,7 @@ function ActionButton({
   done,
   testID,
 }: {
-  icon: string;
+  icon: IoniconsName;
   label: string;
   color: string;
   onPress: () => void;
@@ -65,7 +69,11 @@ function ActionButton({
       {loading ? (
         <ActivityIndicator size="small" color={color} />
       ) : (
-        <Ionicons name={done ? "checkmark" : (icon as any)} size={22} color={done ? "#10B981" : color} />
+        <Ionicons
+          name={done ? "checkmark" : icon}
+          size={22}
+          color={done ? "#10B981" : color}
+        />
       )}
       <Text style={[styles.actionLabel, { color: done ? "#10B981" : color }]}>{label}</Text>
     </TouchableOpacity>
@@ -76,7 +84,7 @@ export default function LeadDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { getLeadById, updateLead, deleteLead, addAppointment, getAppointmentsForLead, settings } =
+  const { getLeadById, updateLead, deleteLead, logComm, addAppointment, getAppointmentsForLead, settings } =
     useLeads();
 
   const lead = getLeadById(id);
@@ -88,8 +96,8 @@ export default function LeadDetailScreen() {
   const [apptDate, setApptDate] = useState("");
   const [apptTime, setApptTime] = useState("");
   const [apptNotes, setApptNotes] = useState("");
-  const [smsDone, setSmsDone] = useState(false);
-  const [callDone, setCallDone] = useState(false);
+  const [smsSending, setSmsSending] = useState(false);
+  const [callPending, setCallPending] = useState(false);
   const [contactSaved, setContactSaved] = useState(false);
 
   const sendSmsMutation = useSendSms();
@@ -116,13 +124,19 @@ export default function LeadDetailScreen() {
       .replace("{address}", lead.address)
       .replace("{mortgage_company}", lead.mortgageCompany);
 
+    setSmsSending(true);
+    const entry: CommEntry = { type: "sms", timestamp: new Date().toISOString(), success: false };
     try {
       await sendSmsMutation.mutateAsync({ to: lead.phone, message: msg, leadId: lead.id });
-      updateLead(lead.id, { smsSent: true });
-      setSmsDone(true);
+      entry.success = true;
+      updateLead(lead.id, { smsSent: true, stage: lead.stage === "new" ? "contacted" : lead.stage });
       if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch (e: any) {
-      Alert.alert("SMS Error", e?.message ?? "Failed to send SMS. Check your Twilio settings.");
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Failed to send SMS. Check your Twilio settings.";
+      Alert.alert("SMS Error", msg);
+    } finally {
+      setSmsSending(false);
+      logComm(lead.id, entry);
     }
   };
 
@@ -131,13 +145,19 @@ export default function LeadDetailScreen() {
       Alert.alert("No phone number", "This lead doesn't have a phone number.");
       return;
     }
+    setCallPending(true);
+    const entry: CommEntry = { type: "call", timestamp: new Date().toISOString(), success: false };
     try {
       await callMutation.mutateAsync({ to: lead.phone, leadId: lead.id });
-      updateLead(lead.id, { called: true });
-      setCallDone(true);
+      entry.success = true;
+      updateLead(lead.id, { called: true, stage: lead.stage === "new" ? "contacted" : lead.stage });
       if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch (e: any) {
-      Alert.alert("Call Error", e?.message ?? "Failed to initiate call. Check your Twilio settings.");
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Failed to initiate call. Check your Twilio settings.";
+      Alert.alert("Call Error", msg);
+    } finally {
+      setCallPending(false);
+      logComm(lead.id, entry);
     }
   };
 
@@ -151,15 +171,22 @@ export default function LeadDetailScreen() {
       Alert.alert("Permission denied", "Please allow contacts access in Settings.");
       return;
     }
-    await Contacts.addContactAsync({
-      [Contacts.Fields.FirstName]: lead.name.split(" ")[0],
-      [Contacts.Fields.LastName]: lead.name.split(" ").slice(1).join(" "),
-      [Contacts.Fields.PhoneNumbers]: [{ number: lead.phone, label: "mobile" }],
-      [Contacts.Fields.Addresses]: lead.address
-        ? [{ street: lead.address, label: "home" }]
-        : undefined,
-      [Contacts.Fields.Company]: lead.mortgageCompany,
-    } as any);
+    const nameParts = lead.name.trim().split(/\s+/);
+    const contact: Contacts.Contact = {
+      id: "",
+      contactType: Contacts.ContactTypes.Person,
+      name: lead.name,
+      firstName: nameParts[0] ?? lead.name,
+      lastName: nameParts.slice(1).join(" "),
+      phoneNumbers: lead.phone
+        ? [{ id: "0", label: "mobile", number: lead.phone, isPrimary: true, digits: lead.phone.replace(/\D/g, ""), countryCode: "" }]
+        : [],
+      addresses: lead.address
+        ? [{ id: "0", label: "home", street: lead.address }]
+        : [],
+      company: lead.mortgageCompany,
+    };
+    await Contacts.addContactAsync(contact);
     updateLead(lead.id, { savedToContacts: true });
     setContactSaved(true);
     if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -208,7 +235,10 @@ export default function LeadDetailScreen() {
     setApptTime("");
     setApptNotes("");
     if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    Alert.alert("Appointment scheduled", `Set for ${parsed.toLocaleDateString()} at ${parsed.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`);
+    Alert.alert(
+      "Appointment scheduled",
+      `Set for ${parsed.toLocaleDateString()} at ${parsed.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+    );
   };
 
   const handleDelete = () => {
@@ -231,6 +261,7 @@ export default function LeadDetailScreen() {
   };
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
+  const history = [...(lead.history ?? [])].reverse();
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -276,14 +307,14 @@ export default function LeadDetailScreen() {
         {/* Lead info card */}
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius }]}>
           {[
-            { icon: "call-outline", label: "Phone", value: lead.phone },
-            { icon: "location-outline", label: "Address", value: lead.address },
-            { icon: "business-outline", label: "Lender", value: lead.mortgageCompany },
-            { icon: "cash-outline", label: "Loan Amount", value: lead.loanAmount },
+            { icon: "call-outline" as IoniconsName, label: "Phone", value: lead.phone },
+            { icon: "location-outline" as IoniconsName, label: "Address", value: lead.address },
+            { icon: "business-outline" as IoniconsName, label: "Lender", value: lead.mortgageCompany },
+            { icon: "cash-outline" as IoniconsName, label: "Loan Amount", value: lead.loanAmount },
           ].map(({ icon, label, value }) =>
             value ? (
               <View key={label} style={styles.infoRow}>
-                <Ionicons name={icon as any} size={15} color={colors.mutedForeground} />
+                <Ionicons name={icon} size={15} color={colors.mutedForeground} />
                 <View style={styles.infoBlock}>
                   <Text style={[styles.infoLabel, { color: colors.mutedForeground }]}>{label}</Text>
                   <Text style={[styles.infoValue, { color: colors.foreground }]}>{value}</Text>
@@ -300,8 +331,8 @@ export default function LeadDetailScreen() {
             label="Send SMS"
             color={colors.accent}
             onPress={handleSendSms}
-            loading={sendSmsMutation.isPending}
-            done={smsDone || lead.smsSent}
+            loading={smsSending}
+            done={lead.smsSent}
             testID="send-sms"
           />
           <ActionButton
@@ -309,8 +340,8 @@ export default function LeadDetailScreen() {
             label="Call"
             color={colors.primary}
             onPress={handleCall}
-            loading={callMutation.isPending}
-            done={callDone || lead.called}
+            loading={callPending}
+            done={lead.called}
             testID="call-lead"
           />
           <ActionButton
@@ -348,7 +379,7 @@ export default function LeadDetailScreen() {
 
         {/* Appointments */}
         {appointments.length > 0 && (
-          <View style={[styles.apptSection, { borderRadius: colors.radius }]}>
+          <View style={[styles.section, { borderRadius: colors.radius }]}>
             <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>APPOINTMENTS</Text>
             {appointments.map((a) => (
               <View
@@ -360,6 +391,46 @@ export default function LeadDetailScreen() {
                   {new Date(a.date).toLocaleDateString()} at{" "}
                   {new Date(a.date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                 </Text>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {/* Communication History */}
+        {history.length > 0 && (
+          <View style={[styles.section, { borderRadius: colors.radius }]}>
+            <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>COMMUNICATION HISTORY</Text>
+            {history.map((entry, i) => (
+              <View
+                key={i}
+                style={[
+                  styles.historyItem,
+                  { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius },
+                ]}
+              >
+                <View style={[styles.historyIcon, { backgroundColor: (entry.type === "sms" ? colors.accent : colors.primary) + "20" }]}>
+                  <Ionicons
+                    name={entry.type === "sms" ? "chatbubble-outline" : "call-outline"}
+                    size={14}
+                    color={entry.type === "sms" ? colors.accent : colors.primary}
+                  />
+                </View>
+                <View style={styles.historyBody}>
+                  <Text style={[styles.historyTitle, { color: colors.foreground }]}>
+                    {entry.type === "sms" ? "SMS" : "Call"}{" "}
+                    <Text style={{ color: entry.success ? "#10B981" : colors.destructive }}>
+                      {entry.success ? "sent" : "failed"}
+                    </Text>
+                  </Text>
+                  <Text style={[styles.historyTime, { color: colors.mutedForeground }]}>
+                    {new Date(entry.timestamp).toLocaleString([], {
+                      month: "short",
+                      day: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </Text>
+                </View>
               </View>
             ))}
           </View>
@@ -609,7 +680,7 @@ const styles = StyleSheet.create({
   stageBtnLabel: { fontSize: 13, fontFamily: "Inter_500Medium" },
   stageBtnRight: { flexDirection: "row", alignItems: "center", gap: 8 },
   stageBtnValue: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
-  apptSection: { gap: 8 },
+  section: { gap: 8 },
   sectionLabel: { fontSize: 11, fontFamily: "Inter_600SemiBold", letterSpacing: 0.8 },
   apptItem: {
     flexDirection: "row",
@@ -619,6 +690,23 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   apptText: { fontSize: 13, fontFamily: "Inter_400Regular" },
+  historyItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderWidth: 1,
+    padding: 10,
+  },
+  historyIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  historyBody: { flex: 1, gap: 2 },
+  historyTitle: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  historyTime: { fontSize: 11, fontFamily: "Inter_400Regular" },
   notesCard: { borderWidth: 1, padding: 14, gap: 10 },
   notesInput: {
     fontSize: 14,
@@ -633,39 +721,34 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   modalScrollWrap: { flex: 1 },
-  modalScrollContent: { flexGrow: 1, justifyContent: "flex-end" },
+  modalScrollContent: { justifyContent: "flex-end", flexGrow: 1 },
   modalSheet: {
     padding: 20,
-    paddingBottom: 40,
-    gap: 6,
+    paddingBottom: 36,
+    gap: 12,
   },
   modalHandle: {
-    width: 36,
+    width: 40,
     height: 4,
     borderRadius: 2,
     alignSelf: "center",
-    marginBottom: 12,
+    marginBottom: 4,
   },
-  modalTitle: { fontSize: 20, fontFamily: "Inter_700Bold" },
-  modalSubtitle: { fontSize: 13, fontFamily: "Inter_400Regular", marginBottom: 8 },
-  stageOption: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 13,
-    paddingHorizontal: 12,
-    gap: 12,
-    marginVertical: 2,
-  },
-  stageOptionText: { fontSize: 15, fontFamily: "Inter_500Medium", flex: 1 },
+  modalTitle: { fontSize: 18, fontFamily: "Inter_700Bold" },
+  modalSubtitle: { fontSize: 14, fontFamily: "Inter_400Regular", marginTop: -4 },
   apptForm: { gap: 12 },
   apptRow: { flexDirection: "row", gap: 12 },
   apptField: { flex: 1, gap: 6 },
   apptFieldLabel: { fontSize: 12, fontFamily: "Inter_500Medium" },
-  apptInput: { fontSize: 14, fontFamily: "Inter_400Regular", padding: 10 },
-  apptNotesInput: {
+  apptInput: {
+    padding: 10,
     fontSize: 14,
     fontFamily: "Inter_400Regular",
+  },
+  apptNotesInput: {
     padding: 10,
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
     minHeight: 60,
     textAlignVertical: "top",
   },
@@ -675,14 +758,25 @@ const styles = StyleSheet.create({
     gap: 8,
     padding: 10,
   },
-  reminderNoteText: { fontSize: 12, fontFamily: "Inter_400Regular", flex: 1, lineHeight: 17 },
+  reminderNoteText: { flex: 1, fontSize: 12, fontFamily: "Inter_400Regular", lineHeight: 17 },
   scheduleBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 14,
     gap: 8,
-    marginTop: 4,
+    paddingVertical: 14,
   },
-  scheduleBtnText: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: "#fff" },
+  scheduleBtnText: {
+    color: "#fff",
+    fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
+  },
+  stageOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+  },
+  stageOptionText: { flex: 1, fontSize: 15, fontFamily: "Inter_500Medium" },
 });

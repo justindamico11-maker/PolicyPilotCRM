@@ -1,3 +1,10 @@
+export interface CommEntry {
+  type: "sms" | "call";
+  timestamp: string;
+  success: boolean;
+  note?: string;
+}
+
 export type LeadStage =
   | "new"
   | "contacted"
@@ -18,6 +25,7 @@ export interface Lead {
   smsSent: boolean;
   called: boolean;
   savedToContacts: boolean;
+  history?: CommEntry[];
   createdAt: string;
   updatedAt: string;
 }

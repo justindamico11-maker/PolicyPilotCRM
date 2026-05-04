@@ -1,10 +1,34 @@
 import { Router } from "express";
+import twilio from "twilio";
 import { logger } from "../lib/logger";
 
 const router = Router();
 
+/**
+ * Validates that an inbound request genuinely came from Twilio.
+ * Returns true when the TWILIO_AUTH_TOKEN is not configured (dev mode / no Twilio).
+ * In production (TWILIO_AUTH_TOKEN is set), it verifies the X-Twilio-Signature header.
+ */
+function validateTwilioRequest(req: Parameters<typeof twilio.validateExpressRequest>[1]): boolean {
+  const authToken = process.env["TWILIO_AUTH_TOKEN"];
+  if (!authToken) return true; // Not configured — allow (dev / local testing)
+
+  const webhookBase = process.env["REPLIT_DEV_DOMAIN"]
+    ? `https://${process.env["REPLIT_DEV_DOMAIN"]}`
+    : `http://localhost:${process.env["PORT"] ?? 3000}`;
+
+  const fullUrl = `${webhookBase}${req.originalUrl}`;
+  return twilio.validateExpressRequest(req, authToken, { url: fullUrl });
+}
+
 // Inbound call webhook — forward to agent's real phone
 router.post("/twilio/voice", (req, res) => {
+  if (!validateTwilioRequest(req)) {
+    logger.warn({ path: req.path }, "Rejected Twilio webhook: invalid signature");
+    res.status(403).send("Forbidden");
+    return;
+  }
+
   const agentPhone = process.env["AGENT_PHONE_NUMBER"];
 
   if (!agentPhone) {
@@ -29,6 +53,12 @@ router.post("/twilio/voice", (req, res) => {
 
 // Bridged call connect — agent answered, now connect to lead
 router.post("/twilio/connect", (req, res) => {
+  if (!validateTwilioRequest(req)) {
+    logger.warn({ path: req.path }, "Rejected Twilio webhook: invalid signature");
+    res.status(403).send("Forbidden");
+    return;
+  }
+
   const leadPhone = req.query["leadPhone"] as string;
 
   if (!leadPhone) {

@@ -3,6 +3,8 @@ import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import React, { useMemo, useState } from "react";
 import {
+  ActivityIndicator,
+  Alert,
   FlatList,
   Platform,
   ScrollView,
@@ -17,19 +19,24 @@ import { LeadCard } from "@/components/LeadCard";
 import { useLeads } from "@/context/LeadsContext";
 import { useColors } from "@/hooks/useColors";
 import {
-  Lead,
   LeadStage,
   STAGE_COLORS,
   STAGE_LABELS,
   STAGE_ORDER,
 } from "@/constants/types";
 
+function getApiBase(): string {
+  const domain = process.env.EXPO_PUBLIC_DOMAIN;
+  return domain ? `https://${domain}` : "";
+}
+
 export default function PipelineScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { leads } = useLeads();
+  const { leads, settings, updateLead } = useLeads();
   const [selectedStage, setSelectedStage] = useState<LeadStage | "all">("all");
   const [search, setSearch] = useState("");
+  const [bulkSending, setBulkSending] = useState(false);
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
 
@@ -55,6 +62,60 @@ export default function PipelineScreen() {
     return counts;
   }, [leads]);
 
+  const newLeads = useMemo(() => leads.filter((l) => l.stage === "new" && l.phone), [leads]);
+
+  const handleBulkSms = () => {
+    if (newLeads.length === 0) return;
+    Alert.alert(
+      "Bulk SMS",
+      `Send your intro message to ${newLeads.length} New Lead${newLeads.length > 1 ? "s" : ""}?`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: `Send to ${newLeads.length}`,
+          onPress: async () => {
+            setBulkSending(true);
+            const base = getApiBase();
+            let sent = 0;
+            let failed = 0;
+            for (const lead of newLeads) {
+              const msg = settings.messageTemplate
+                .replace("{name}", lead.name)
+                .replace("{address}", lead.address)
+                .replace("{mortgage_company}", lead.mortgageCompany);
+              try {
+                const resp = await fetch(`${base}/api/sms`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ to: lead.phone, message: msg, leadId: lead.id }),
+                });
+                if (resp.ok) {
+                  updateLead(lead.id, {
+                    smsSent: true,
+                    stage: "contacted",
+                  });
+                  sent++;
+                } else {
+                  failed++;
+                }
+              } catch {
+                failed++;
+              }
+            }
+            setBulkSending(false);
+            if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            Alert.alert(
+              "Bulk SMS Complete",
+              sent > 0
+                ? `Sent to ${sent} lead${sent > 1 ? "s" : ""}${failed > 0 ? `, ${failed} failed` : ""}.`
+                : `Failed to send to all ${failed} leads. Check your Twilio settings.`
+            );
+          },
+        },
+      ]
+    );
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Header */}
@@ -66,13 +127,36 @@ export default function PipelineScreen() {
               {leads.length} total leads
             </Text>
           </View>
-          <TouchableOpacity
-            onPress={() => router.push("/upload")}
-            style={[styles.importBtn, { backgroundColor: colors.primary + "18", borderRadius: colors.radius }]}
-            testID="go-to-upload"
-          >
-            <Ionicons name="cloud-upload-outline" size={18} color={colors.primary} />
-          </TouchableOpacity>
+          <View style={styles.headerActions}>
+            {/* Bulk SMS button — always visible when New leads exist */}
+            {newLeads.length > 0 && (
+              <TouchableOpacity
+                onPress={handleBulkSms}
+                disabled={bulkSending}
+                style={[
+                  styles.bulkBtn,
+                  { backgroundColor: colors.accent + "18", borderRadius: colors.radius },
+                ]}
+                testID="bulk-sms-btn"
+              >
+                {bulkSending ? (
+                  <ActivityIndicator size="small" color={colors.accent} />
+                ) : (
+                  <Ionicons name="chatbubble-ellipses-outline" size={16} color={colors.accent} />
+                )}
+                <Text style={[styles.bulkBtnText, { color: colors.accent }]}>
+                  {bulkSending ? "Sending…" : `SMS ${newLeads.length} New`}
+                </Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity
+              onPress={() => router.push("/upload")}
+              style={[styles.importBtn, { backgroundColor: colors.primary + "18", borderRadius: colors.radius }]}
+              testID="go-to-upload"
+            >
+              <Ionicons name="cloud-upload-outline" size={18} color={colors.primary} />
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Search */}
@@ -212,8 +296,17 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     justifyContent: "space-between",
   },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: 8 },
   title: { fontSize: 26, fontFamily: "Inter_700Bold" },
   subtitle: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
+  bulkBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  bulkBtnText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
   importBtn: {
     width: 40,
     height: 40,
