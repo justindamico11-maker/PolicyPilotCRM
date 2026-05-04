@@ -98,7 +98,7 @@ export default function UploadScreen() {
       setRawRows(rows);
 
       try {
-        const resp = await mapColumnsMutation.mutateAsync({ headers });
+        const resp = await mapColumnsMutation.mutateAsync({ data: { headers } });
         const m = resp.mappings.map((item) => ({
           header: item.header,
           field: item.field || "unknown",

@@ -142,7 +142,7 @@ export default function LeadDetailScreen() {
     setSmsSending(true);
     const entry: CommEntry = { type: "sms", timestamp: new Date().toISOString(), success: false };
     try {
-      await sendSmsMutation.mutateAsync({ to: lead.phone, message: msg, leadId: lead.id });
+      await sendSmsMutation.mutateAsync({ data: { to: lead.phone, message: msg, leadId: lead.id } });
       entry.success = true;
       updateLead(lead.id, { smsSent: true, stage: lead.stage === "new" ? "contacted" : lead.stage });
       if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -178,7 +178,7 @@ export default function LeadDetailScreen() {
     setCallPending(true);
     const entry: CommEntry = { type: "call", timestamp: new Date().toISOString(), success: false };
     try {
-      await callMutation.mutateAsync({ to: lead.phone, leadId: lead.id });
+      await callMutation.mutateAsync({ data: { to: lead.phone, leadId: lead.id } });
       entry.success = true;
       updateLead(lead.id, { called: true, stage: lead.stage === "new" ? "contacted" : lead.stage });
       if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -203,7 +203,6 @@ export default function LeadDetailScreen() {
     }
     const nameParts = lead.name.trim().split(/\s+/);
     const contact: Contacts.Contact = {
-      id: "",
       contactType: Contacts.ContactTypes.Person,
       name: lead.name,
       firstName: nameParts[0] ?? lead.name,
@@ -219,7 +218,8 @@ export default function LeadDetailScreen() {
     await Contacts.addContactAsync(contact);
     updateLead(lead.id, { savedToContacts: true });
     setContactSaved(true);
-    if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    // Platform.OS is already narrowed to non-web here (guarded above)
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   };
 
   const handleScheduleAppointment = async () => {
@@ -252,8 +252,10 @@ export default function LeadDetailScreen() {
     if (settings.agentPhone) {
       try {
         await createApptMutation.mutateAsync({
-          ...appt,
-          agentPhone: settings.agentPhone,
+          data: {
+            ...appt,
+            agentPhone: settings.agentPhone,
+          },
         });
       } catch {
         // non-fatal — appointment saved locally
