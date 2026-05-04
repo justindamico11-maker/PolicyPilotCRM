@@ -1,0 +1,688 @@
+import { Ionicons } from "@expo/vector-icons";
+import * as Contacts from "expo-contacts";
+import * as Haptics from "expo-haptics";
+import { router, useLocalSearchParams } from "expo-router";
+import React, { useState } from "react";
+import {
+  Alert,
+  Modal,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+  ActivityIndicator,
+} from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useLeads } from "@/context/LeadsContext";
+import { useColors } from "@/hooks/useColors";
+import {
+  Appointment,
+  Lead,
+  LeadStage,
+  STAGE_COLORS,
+  STAGE_LABELS,
+  STAGE_ORDER,
+} from "@/constants/types";
+import {
+  useInitiateCall,
+  useSendSms,
+  useCreateAppointment,
+} from "@workspace/api-client-react";
+
+function genId() {
+  return Date.now().toString() + Math.random().toString(36).substr(2, 9);
+}
+
+function ActionButton({
+  icon,
+  label,
+  color,
+  onPress,
+  loading,
+  done,
+  testID,
+}: {
+  icon: string;
+  label: string;
+  color: string;
+  onPress: () => void;
+  loading?: boolean;
+  done?: boolean;
+  testID?: string;
+}) {
+  const colors = useColors();
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      disabled={loading}
+      style={[styles.actionBtn, { backgroundColor: color + "18", borderRadius: colors.radius }]}
+      testID={testID}
+    >
+      {loading ? (
+        <ActivityIndicator size="small" color={color} />
+      ) : (
+        <Ionicons name={done ? "checkmark" : (icon as any)} size={22} color={done ? "#10B981" : color} />
+      )}
+      <Text style={[styles.actionLabel, { color: done ? "#10B981" : color }]}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+export default function LeadDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const { getLeadById, updateLead, deleteLead, addAppointment, getAppointmentsForLead, settings } =
+    useLeads();
+
+  const lead = getLeadById(id);
+  const appointments = getAppointmentsForLead(id);
+
+  const [notes, setNotes] = useState(lead?.notes ?? "");
+  const [stageModal, setStageModal] = useState(false);
+  const [apptModal, setApptModal] = useState(false);
+  const [apptDate, setApptDate] = useState("");
+  const [apptTime, setApptTime] = useState("");
+  const [apptNotes, setApptNotes] = useState("");
+  const [smsDone, setSmsDone] = useState(false);
+  const [callDone, setCallDone] = useState(false);
+  const [contactSaved, setContactSaved] = useState(false);
+
+  const sendSmsMutation = useSendSms();
+  const callMutation = useInitiateCall();
+  const createApptMutation = useCreateAppointment();
+
+  if (!lead) {
+    return (
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        <Text style={{ color: colors.mutedForeground }}>Lead not found</Text>
+      </View>
+    );
+  }
+
+  const stageColor = STAGE_COLORS[lead.stage];
+
+  const handleSendSms = async () => {
+    if (!lead.phone) {
+      Alert.alert("No phone number", "This lead doesn't have a phone number.");
+      return;
+    }
+    const msg = settings.messageTemplate
+      .replace("{name}", lead.name)
+      .replace("{address}", lead.address)
+      .replace("{mortgage_company}", lead.mortgageCompany);
+
+    try {
+      await sendSmsMutation.mutateAsync({ to: lead.phone, message: msg, leadId: lead.id });
+      updateLead(lead.id, { smsSent: true });
+      setSmsDone(true);
+      if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (e: any) {
+      Alert.alert("SMS Error", e?.message ?? "Failed to send SMS. Check your Twilio settings.");
+    }
+  };
+
+  const handleCall = async () => {
+    if (!lead.phone) {
+      Alert.alert("No phone number", "This lead doesn't have a phone number.");
+      return;
+    }
+    try {
+      await callMutation.mutateAsync({ to: lead.phone, leadId: lead.id });
+      updateLead(lead.id, { called: true });
+      setCallDone(true);
+      if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (e: any) {
+      Alert.alert("Call Error", e?.message ?? "Failed to initiate call. Check your Twilio settings.");
+    }
+  };
+
+  const handleSaveContact = async () => {
+    if (Platform.OS === "web") {
+      Alert.alert("Not supported", "Saving contacts is only available on mobile.");
+      return;
+    }
+    const { status } = await Contacts.requestPermissionsAsync();
+    if (status !== "granted") {
+      Alert.alert("Permission denied", "Please allow contacts access in Settings.");
+      return;
+    }
+    await Contacts.addContactAsync({
+      [Contacts.Fields.FirstName]: lead.name.split(" ")[0],
+      [Contacts.Fields.LastName]: lead.name.split(" ").slice(1).join(" "),
+      [Contacts.Fields.PhoneNumbers]: [{ number: lead.phone, label: "mobile" }],
+      [Contacts.Fields.Addresses]: lead.address
+        ? [{ street: lead.address, label: "home" }]
+        : undefined,
+      [Contacts.Fields.Company]: lead.mortgageCompany,
+    } as any);
+    updateLead(lead.id, { savedToContacts: true });
+    setContactSaved(true);
+    if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  };
+
+  const handleScheduleAppointment = async () => {
+    if (!apptDate || !apptTime) {
+      Alert.alert("Missing info", "Please enter a date and time.");
+      return;
+    }
+    const parsed = new Date(`${apptDate}T${apptTime}`);
+    if (isNaN(parsed.getTime())) {
+      Alert.alert("Invalid date", "Use format YYYY-MM-DD and HH:MM (24h)");
+      return;
+    }
+
+    const appt: Appointment = {
+      id: genId(),
+      leadId: lead.id,
+      leadName: lead.name,
+      phone: lead.phone,
+      address: lead.address,
+      date: parsed.toISOString(),
+      notes: apptNotes,
+      reminderSent24h: false,
+      reminderSent1h: false,
+      createdAt: new Date().toISOString(),
+    };
+
+    addAppointment(appt);
+    updateLead(lead.id, { stage: "appointment_set" });
+
+    if (settings.agentPhone) {
+      try {
+        await createApptMutation.mutateAsync({
+          ...appt,
+          agentPhone: settings.agentPhone,
+        });
+      } catch {
+        // non-fatal — appointment saved locally
+      }
+    }
+
+    setApptModal(false);
+    setApptDate("");
+    setApptTime("");
+    setApptNotes("");
+    if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    Alert.alert("Appointment scheduled", `Set for ${parsed.toLocaleDateString()} at ${parsed.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`);
+  };
+
+  const handleDelete = () => {
+    Alert.alert("Delete Lead", `Are you sure you want to delete ${lead.name}?`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: () => {
+          deleteLead(lead.id);
+          router.back();
+        },
+      },
+    ]);
+  };
+
+  const handleSaveNotes = () => {
+    updateLead(lead.id, { notes });
+    if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
+  const topPad = Platform.OS === "web" ? 67 : insets.top;
+
+  return (
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      {/* Header */}
+      <View
+        style={[
+          styles.header,
+          {
+            paddingTop: topPad + 4,
+            backgroundColor: colors.background,
+            borderBottomColor: colors.border,
+          },
+        ]}
+      >
+        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} testID="back-btn">
+          <Ionicons name="arrow-back" size={22} color={colors.foreground} />
+        </TouchableOpacity>
+        <View style={styles.headerCenter}>
+          <Text style={[styles.headerName, { color: colors.foreground }]} numberOfLines={1}>
+            {lead.name}
+          </Text>
+          <View style={[styles.stageBadge, { backgroundColor: stageColor + "1A" }]}>
+            <View style={[styles.stageDot, { backgroundColor: stageColor }]} />
+            <Text style={[styles.stageBadgeText, { color: stageColor }]}>
+              {STAGE_LABELS[lead.stage]}
+            </Text>
+          </View>
+        </View>
+        <TouchableOpacity onPress={handleDelete} style={styles.deleteBtn} testID="delete-lead">
+          <Ionicons name="trash-outline" size={20} color={colors.destructive} />
+        </TouchableOpacity>
+      </View>
+
+      <KeyboardAwareScrollView
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: (Platform.OS === "web" ? 34 : insets.bottom) + 24 },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        bottomOffset={20}
+      >
+        {/* Lead info card */}
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius }]}>
+          {[
+            { icon: "call-outline", label: "Phone", value: lead.phone },
+            { icon: "location-outline", label: "Address", value: lead.address },
+            { icon: "business-outline", label: "Lender", value: lead.mortgageCompany },
+            { icon: "cash-outline", label: "Loan Amount", value: lead.loanAmount },
+          ].map(({ icon, label, value }) =>
+            value ? (
+              <View key={label} style={styles.infoRow}>
+                <Ionicons name={icon as any} size={15} color={colors.mutedForeground} />
+                <View style={styles.infoBlock}>
+                  <Text style={[styles.infoLabel, { color: colors.mutedForeground }]}>{label}</Text>
+                  <Text style={[styles.infoValue, { color: colors.foreground }]}>{value}</Text>
+                </View>
+              </View>
+            ) : null
+          )}
+        </View>
+
+        {/* Action buttons */}
+        <View style={styles.actions}>
+          <ActionButton
+            icon="chatbubble-outline"
+            label="Send SMS"
+            color={colors.accent}
+            onPress={handleSendSms}
+            loading={sendSmsMutation.isPending}
+            done={smsDone || lead.smsSent}
+            testID="send-sms"
+          />
+          <ActionButton
+            icon="call-outline"
+            label="Call"
+            color={colors.primary}
+            onPress={handleCall}
+            loading={callMutation.isPending}
+            done={callDone || lead.called}
+            testID="call-lead"
+          />
+          <ActionButton
+            icon="person-add-outline"
+            label="Save Contact"
+            color="#10B981"
+            onPress={handleSaveContact}
+            done={contactSaved || lead.savedToContacts}
+            testID="save-contact"
+          />
+          <ActionButton
+            icon="calendar-outline"
+            label="Schedule"
+            color="#8B5CF6"
+            onPress={() => setApptModal(true)}
+            testID="schedule-appt"
+          />
+        </View>
+
+        {/* Change Stage */}
+        <TouchableOpacity
+          onPress={() => setStageModal(true)}
+          style={[styles.stageBtn, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius }]}
+          testID="change-stage"
+        >
+          <Text style={[styles.stageBtnLabel, { color: colors.mutedForeground }]}>Stage</Text>
+          <View style={styles.stageBtnRight}>
+            <View style={[styles.stageDot, { backgroundColor: stageColor }]} />
+            <Text style={[styles.stageBtnValue, { color: colors.foreground }]}>
+              {STAGE_LABELS[lead.stage]}
+            </Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.mutedForeground} />
+          </View>
+        </TouchableOpacity>
+
+        {/* Appointments */}
+        {appointments.length > 0 && (
+          <View style={[styles.apptSection, { borderRadius: colors.radius }]}>
+            <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>APPOINTMENTS</Text>
+            {appointments.map((a) => (
+              <View
+                key={a.id}
+                style={[styles.apptItem, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius }]}
+              >
+                <Ionicons name="calendar" size={14} color="#8B5CF6" />
+                <Text style={[styles.apptText, { color: colors.foreground }]}>
+                  {new Date(a.date).toLocaleDateString()} at{" "}
+                  {new Date(a.date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {/* Notes */}
+        <View style={[styles.notesCard, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius }]}>
+          <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>NOTES</Text>
+          <TextInput
+            value={notes}
+            onChangeText={setNotes}
+            onBlur={handleSaveNotes}
+            multiline
+            placeholder="Add notes about this lead..."
+            placeholderTextColor={colors.mutedForeground}
+            style={[styles.notesInput, { color: colors.foreground }]}
+            testID="notes-input"
+          />
+        </View>
+      </KeyboardAwareScrollView>
+
+      {/* Stage Modal */}
+      <Modal visible={stageModal} transparent animationType="slide">
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          onPress={() => setStageModal(false)}
+          activeOpacity={1}
+        >
+          <View
+            style={[
+              styles.modalSheet,
+              { backgroundColor: colors.card, borderRadius: colors.radius * 2 },
+            ]}
+          >
+            <View style={[styles.modalHandle, { backgroundColor: colors.border }]} />
+            <Text style={[styles.modalTitle, { color: colors.foreground }]}>Change Stage</Text>
+            {STAGE_ORDER.map((s) => (
+              <TouchableOpacity
+                key={s}
+                onPress={() => {
+                  updateLead(lead.id, { stage: s });
+                  if (Platform.OS !== "web")
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setStageModal(false);
+                }}
+                style={[
+                  styles.stageOption,
+                  {
+                    backgroundColor:
+                      lead.stage === s ? STAGE_COLORS[s] + "18" : "transparent",
+                    borderRadius: colors.radius,
+                  },
+                ]}
+                testID={`stage-option-${s}`}
+              >
+                <View style={[styles.stageDot, { backgroundColor: STAGE_COLORS[s] }]} />
+                <Text
+                  style={[
+                    styles.stageOptionText,
+                    { color: lead.stage === s ? STAGE_COLORS[s] : colors.foreground },
+                  ]}
+                >
+                  {STAGE_LABELS[s]}
+                </Text>
+                {lead.stage === s && (
+                  <Ionicons name="checkmark" size={16} color={STAGE_COLORS[s]} />
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* Appointment Modal */}
+      <Modal visible={apptModal} transparent animationType="slide">
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          onPress={() => setApptModal(false)}
+          activeOpacity={1}
+        >
+          <KeyboardAwareScrollView
+            style={styles.modalScrollWrap}
+            contentContainerStyle={styles.modalScrollContent}
+            keyboardShouldPersistTaps="handled"
+            bottomOffset={20}
+          >
+            <View
+              style={[
+                styles.modalSheet,
+                { backgroundColor: colors.card, borderRadius: colors.radius * 2 },
+              ]}
+            >
+              <View style={[styles.modalHandle, { backgroundColor: colors.border }]} />
+              <Text style={[styles.modalTitle, { color: colors.foreground }]}>
+                Schedule Appointment
+              </Text>
+              <Text style={[styles.modalSubtitle, { color: colors.mutedForeground }]}>
+                with {lead.name}
+              </Text>
+
+              <View style={styles.apptForm}>
+                <View style={styles.apptRow}>
+                  <View style={styles.apptField}>
+                    <Text style={[styles.apptFieldLabel, { color: colors.mutedForeground }]}>Date</Text>
+                    <TextInput
+                      value={apptDate}
+                      onChangeText={setApptDate}
+                      placeholder="YYYY-MM-DD"
+                      placeholderTextColor={colors.mutedForeground}
+                      style={[
+                        styles.apptInput,
+                        { backgroundColor: colors.secondary, color: colors.foreground, borderRadius: colors.radius / 2 },
+                      ]}
+                      testID="appt-date"
+                    />
+                  </View>
+                  <View style={styles.apptField}>
+                    <Text style={[styles.apptFieldLabel, { color: colors.mutedForeground }]}>Time</Text>
+                    <TextInput
+                      value={apptTime}
+                      onChangeText={setApptTime}
+                      placeholder="14:30"
+                      placeholderTextColor={colors.mutedForeground}
+                      style={[
+                        styles.apptInput,
+                        { backgroundColor: colors.secondary, color: colors.foreground, borderRadius: colors.radius / 2 },
+                      ]}
+                      testID="appt-time"
+                    />
+                  </View>
+                </View>
+                <Text style={[styles.apptFieldLabel, { color: colors.mutedForeground }]}>Notes (optional)</Text>
+                <TextInput
+                  value={apptNotes}
+                  onChangeText={setApptNotes}
+                  multiline
+                  placeholder="E.g. Zoom call, kitchen table..."
+                  placeholderTextColor={colors.mutedForeground}
+                  style={[
+                    styles.apptNotesInput,
+                    { backgroundColor: colors.secondary, color: colors.foreground, borderRadius: colors.radius / 2 },
+                  ]}
+                  testID="appt-notes"
+                />
+                {settings.agentPhone ? (
+                  <View style={[styles.reminderNote, { backgroundColor: "#F59E0B12", borderRadius: 8 }]}>
+                    <Ionicons name="notifications-outline" size={14} color="#F59E0B" />
+                    <Text style={[styles.reminderNoteText, { color: "#F59E0B" }]}>
+                      SMS reminders will be sent 24h and 1h before to {settings.agentPhone}
+                    </Text>
+                  </View>
+                ) : (
+                  <View style={[styles.reminderNote, { backgroundColor: colors.destructive + "12", borderRadius: 8 }]}>
+                    <Ionicons name="warning-outline" size={14} color={colors.destructive} />
+                    <Text style={[styles.reminderNoteText, { color: colors.destructive }]}>
+                      Add your phone number in Settings to receive SMS reminders
+                    </Text>
+                  </View>
+                )}
+                <TouchableOpacity
+                  onPress={handleScheduleAppointment}
+                  disabled={createApptMutation.isPending}
+                  style={[
+                    styles.scheduleBtn,
+                    { backgroundColor: "#8B5CF6", borderRadius: colors.radius },
+                  ]}
+                  testID="confirm-schedule"
+                >
+                  {createApptMutation.isPending ? (
+                    <ActivityIndicator color="#fff" size="small" />
+                  ) : (
+                    <>
+                      <Ionicons name="calendar" size={18} color="#fff" />
+                      <Text style={styles.scheduleBtnText}>Confirm Appointment</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </View>
+          </KeyboardAwareScrollView>
+        </TouchableOpacity>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center" },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    gap: 12,
+  },
+  backBtn: { padding: 4 },
+  headerCenter: { flex: 1, gap: 4 },
+  headerName: { fontSize: 18, fontFamily: "Inter_700Bold" },
+  stageBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 20,
+    alignSelf: "flex-start",
+  },
+  stageDot: { width: 7, height: 7, borderRadius: 4 },
+  stageBadgeText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  deleteBtn: { padding: 4 },
+  scroll: { flex: 1 },
+  scrollContent: { padding: 16, gap: 12 },
+  card: {
+    borderWidth: 1,
+    padding: 16,
+    gap: 14,
+  },
+  infoRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+  infoBlock: { flex: 1, gap: 1 },
+  infoLabel: { fontSize: 11, fontFamily: "Inter_500Medium" },
+  infoValue: { fontSize: 14, fontFamily: "Inter_400Regular" },
+  actions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  actionBtn: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    gap: 6,
+    flex: 1,
+    minWidth: "44%",
+  },
+  actionLabel: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  stageBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  stageBtnLabel: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  stageBtnRight: { flexDirection: "row", alignItems: "center", gap: 8 },
+  stageBtnValue: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  apptSection: { gap: 8 },
+  sectionLabel: { fontSize: 11, fontFamily: "Inter_600SemiBold", letterSpacing: 0.8 },
+  apptItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: 1,
+    padding: 10,
+  },
+  apptText: { fontSize: 13, fontFamily: "Inter_400Regular" },
+  notesCard: { borderWidth: 1, padding: 14, gap: 10 },
+  notesInput: {
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    minHeight: 80,
+    lineHeight: 22,
+    textAlignVertical: "top",
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    justifyContent: "flex-end",
+  },
+  modalScrollWrap: { flex: 1 },
+  modalScrollContent: { flexGrow: 1, justifyContent: "flex-end" },
+  modalSheet: {
+    padding: 20,
+    paddingBottom: 40,
+    gap: 6,
+  },
+  modalHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: "center",
+    marginBottom: 12,
+  },
+  modalTitle: { fontSize: 20, fontFamily: "Inter_700Bold" },
+  modalSubtitle: { fontSize: 13, fontFamily: "Inter_400Regular", marginBottom: 8 },
+  stageOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 13,
+    paddingHorizontal: 12,
+    gap: 12,
+    marginVertical: 2,
+  },
+  stageOptionText: { fontSize: 15, fontFamily: "Inter_500Medium", flex: 1 },
+  apptForm: { gap: 12 },
+  apptRow: { flexDirection: "row", gap: 12 },
+  apptField: { flex: 1, gap: 6 },
+  apptFieldLabel: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  apptInput: { fontSize: 14, fontFamily: "Inter_400Regular", padding: 10 },
+  apptNotesInput: {
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    padding: 10,
+    minHeight: 60,
+    textAlignVertical: "top",
+  },
+  reminderNote: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    padding: 10,
+  },
+  reminderNoteText: { fontSize: 12, fontFamily: "Inter_400Regular", flex: 1, lineHeight: 17 },
+  scheduleBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 14,
+    gap: 8,
+    marginTop: 4,
+  },
+  scheduleBtnText: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: "#fff" },
+});

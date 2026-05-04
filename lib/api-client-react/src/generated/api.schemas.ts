@@ -8,3 +8,82 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface SendSmsRequest {
+  /** Recipient phone number */
+  to: string;
+  /** SMS message text */
+  message: string;
+  /** Lead ID for tracking */
+  leadId?: string;
+}
+
+export interface SendSmsResponse {
+  success: boolean;
+  messageSid?: string;
+  error?: string;
+}
+
+export interface InitiateCallRequest {
+  /** Lead phone number to call */
+  to: string;
+  /** Lead ID for tracking */
+  leadId?: string;
+}
+
+export interface InitiateCallResponse {
+  success: boolean;
+  callSid?: string;
+  error?: string;
+}
+
+export interface MapColumnsRequest {
+  /** Column header names from the spreadsheet */
+  headers: string[];
+}
+
+export interface ColumnMapping {
+  header: string;
+  /** Standard field: name, phone, address, mortgageCompany, loanAmount, or unknown */
+  field: string;
+  confidence?: number;
+}
+
+export interface MapColumnsResponse {
+  mappings: ColumnMapping[];
+}
+
+export interface CreateAppointmentRequest {
+  id: string;
+  leadId: string;
+  leadName: string;
+  phone: string;
+  address?: string;
+  /** ISO date string of appointment */
+  date: string;
+  notes?: string;
+  /** Agent's real phone number for SMS reminders */
+  agentPhone: string;
+}
+
+export interface AppointmentReminder {
+  id: string;
+  leadId: string;
+  leadName: string;
+  phone: string;
+  address?: string;
+  date: string;
+  notes?: string;
+  agentPhone: string;
+  reminderSent24h: boolean;
+  reminderSent1h: boolean;
+  createdAt: string;
+}
+
+export interface DeleteResponse {
+  success: boolean;
+}
+
+export interface ErrorResponse {
+  error: string;
+}

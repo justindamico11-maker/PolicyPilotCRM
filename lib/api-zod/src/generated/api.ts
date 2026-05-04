@@ -14,3 +14,100 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * @summary Send SMS to a lead
+ */
+export const SendSmsBody = zod.object({
+  to: zod.string().describe("Recipient phone number"),
+  message: zod.string().describe("SMS message text"),
+  leadId: zod.string().optional().describe("Lead ID for tracking"),
+});
+
+export const SendSmsResponse = zod.object({
+  success: zod.boolean(),
+  messageSid: zod.string().optional(),
+  error: zod.string().optional(),
+});
+
+/**
+ * @summary Initiate outbound call to a lead
+ */
+export const InitiateCallBody = zod.object({
+  to: zod.string().describe("Lead phone number to call"),
+  leadId: zod.string().optional().describe("Lead ID for tracking"),
+});
+
+export const InitiateCallResponse = zod.object({
+  success: zod.boolean(),
+  callSid: zod.string().optional(),
+  error: zod.string().optional(),
+});
+
+/**
+ * @summary Use AI to map spreadsheet column headers to standard fields
+ */
+export const MapColumnsBody = zod.object({
+  headers: zod
+    .array(zod.string())
+    .describe("Column header names from the spreadsheet"),
+});
+
+export const MapColumnsResponse = zod.object({
+  mappings: zod.array(
+    zod.object({
+      header: zod.string(),
+      field: zod
+        .string()
+        .describe(
+          "Standard field: name, phone, address, mortgageCompany, loanAmount, or unknown",
+        ),
+      confidence: zod.number().optional(),
+    }),
+  ),
+});
+
+/**
+ * @summary List all scheduled appointments
+ */
+export const ListAppointmentsResponseItem = zod.object({
+  id: zod.string(),
+  leadId: zod.string(),
+  leadName: zod.string(),
+  phone: zod.string(),
+  address: zod.string().optional(),
+  date: zod.string(),
+  notes: zod.string().optional(),
+  agentPhone: zod.string(),
+  reminderSent24h: zod.boolean(),
+  reminderSent1h: zod.boolean(),
+  createdAt: zod.string(),
+});
+export const ListAppointmentsResponse = zod.array(ListAppointmentsResponseItem);
+
+/**
+ * @summary Register appointment for SMS reminder scheduling
+ */
+export const CreateAppointmentBody = zod.object({
+  id: zod.string(),
+  leadId: zod.string(),
+  leadName: zod.string(),
+  phone: zod.string(),
+  address: zod.string().optional(),
+  date: zod.string().describe("ISO date string of appointment"),
+  notes: zod.string().optional(),
+  agentPhone: zod
+    .string()
+    .describe("Agent's real phone number for SMS reminders"),
+});
+
+/**
+ * @summary Cancel appointment reminder
+ */
+export const DeleteAppointmentParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const DeleteAppointmentResponse = zod.object({
+  success: zod.boolean(),
+});

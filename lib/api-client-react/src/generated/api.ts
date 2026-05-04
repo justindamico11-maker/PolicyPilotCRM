@@ -5,18 +5,33 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
+  MutationFunction,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { HealthStatus } from "./api.schemas";
+import type {
+  AppointmentReminder,
+  CreateAppointmentRequest,
+  DeleteResponse,
+  ErrorResponse,
+  HealthStatus,
+  InitiateCallRequest,
+  InitiateCallResponse,
+  MapColumnsRequest,
+  MapColumnsResponse,
+  SendSmsRequest,
+  SendSmsResponse,
+} from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
-import type { ErrorType } from "../custom-fetch";
+import type { ErrorType, BodyType } from "../custom-fetch";
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -99,3 +114,506 @@ export function useHealthCheck<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Send SMS to a lead
+ */
+export const getSendSmsUrl = () => {
+  return `/api/sms`;
+};
+
+export const sendSms = async (
+  sendSmsRequest: SendSmsRequest,
+  options?: RequestInit,
+): Promise<SendSmsResponse> => {
+  return customFetch<SendSmsResponse>(getSendSmsUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(sendSmsRequest),
+  });
+};
+
+export const getSendSmsMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendSms>>,
+    TError,
+    { data: BodyType<SendSmsRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendSms>>,
+  TError,
+  { data: BodyType<SendSmsRequest> },
+  TContext
+> => {
+  const mutationKey = ["sendSms"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendSms>>,
+    { data: BodyType<SendSmsRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return sendSms(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendSmsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendSms>>
+>;
+export type SendSmsMutationBody = BodyType<SendSmsRequest>;
+export type SendSmsMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Send SMS to a lead
+ */
+export const useSendSms = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendSms>>,
+    TError,
+    { data: BodyType<SendSmsRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sendSms>>,
+  TError,
+  { data: BodyType<SendSmsRequest> },
+  TContext
+> => {
+  return useMutation(getSendSmsMutationOptions(options));
+};
+
+/**
+ * @summary Initiate outbound call to a lead
+ */
+export const getInitiateCallUrl = () => {
+  return `/api/call`;
+};
+
+export const initiateCall = async (
+  initiateCallRequest: InitiateCallRequest,
+  options?: RequestInit,
+): Promise<InitiateCallResponse> => {
+  return customFetch<InitiateCallResponse>(getInitiateCallUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(initiateCallRequest),
+  });
+};
+
+export const getInitiateCallMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof initiateCall>>,
+    TError,
+    { data: BodyType<InitiateCallRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof initiateCall>>,
+  TError,
+  { data: BodyType<InitiateCallRequest> },
+  TContext
+> => {
+  const mutationKey = ["initiateCall"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof initiateCall>>,
+    { data: BodyType<InitiateCallRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return initiateCall(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type InitiateCallMutationResult = NonNullable<
+  Awaited<ReturnType<typeof initiateCall>>
+>;
+export type InitiateCallMutationBody = BodyType<InitiateCallRequest>;
+export type InitiateCallMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Initiate outbound call to a lead
+ */
+export const useInitiateCall = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof initiateCall>>,
+    TError,
+    { data: BodyType<InitiateCallRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof initiateCall>>,
+  TError,
+  { data: BodyType<InitiateCallRequest> },
+  TContext
+> => {
+  return useMutation(getInitiateCallMutationOptions(options));
+};
+
+/**
+ * @summary Use AI to map spreadsheet column headers to standard fields
+ */
+export const getMapColumnsUrl = () => {
+  return `/api/ai/map-columns`;
+};
+
+export const mapColumns = async (
+  mapColumnsRequest: MapColumnsRequest,
+  options?: RequestInit,
+): Promise<MapColumnsResponse> => {
+  return customFetch<MapColumnsResponse>(getMapColumnsUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(mapColumnsRequest),
+  });
+};
+
+export const getMapColumnsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof mapColumns>>,
+    TError,
+    { data: BodyType<MapColumnsRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof mapColumns>>,
+  TError,
+  { data: BodyType<MapColumnsRequest> },
+  TContext
+> => {
+  const mutationKey = ["mapColumns"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof mapColumns>>,
+    { data: BodyType<MapColumnsRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return mapColumns(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type MapColumnsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof mapColumns>>
+>;
+export type MapColumnsMutationBody = BodyType<MapColumnsRequest>;
+export type MapColumnsMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Use AI to map spreadsheet column headers to standard fields
+ */
+export const useMapColumns = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof mapColumns>>,
+    TError,
+    { data: BodyType<MapColumnsRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof mapColumns>>,
+  TError,
+  { data: BodyType<MapColumnsRequest> },
+  TContext
+> => {
+  return useMutation(getMapColumnsMutationOptions(options));
+};
+
+/**
+ * @summary List all scheduled appointments
+ */
+export const getListAppointmentsUrl = () => {
+  return `/api/appointments`;
+};
+
+export const listAppointments = async (
+  options?: RequestInit,
+): Promise<AppointmentReminder[]> => {
+  return customFetch<AppointmentReminder[]>(getListAppointmentsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListAppointmentsQueryKey = () => {
+  return [`/api/appointments`] as const;
+};
+
+export const getListAppointmentsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAppointments>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAppointments>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListAppointmentsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listAppointments>>
+  > = ({ signal }) => listAppointments({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAppointments>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAppointmentsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAppointments>>
+>;
+export type ListAppointmentsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all scheduled appointments
+ */
+
+export function useListAppointments<
+  TData = Awaited<ReturnType<typeof listAppointments>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAppointments>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAppointmentsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Register appointment for SMS reminder scheduling
+ */
+export const getCreateAppointmentUrl = () => {
+  return `/api/appointments`;
+};
+
+export const createAppointment = async (
+  createAppointmentRequest: CreateAppointmentRequest,
+  options?: RequestInit,
+): Promise<AppointmentReminder> => {
+  return customFetch<AppointmentReminder>(getCreateAppointmentUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createAppointmentRequest),
+  });
+};
+
+export const getCreateAppointmentMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAppointment>>,
+    TError,
+    { data: BodyType<CreateAppointmentRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createAppointment>>,
+  TError,
+  { data: BodyType<CreateAppointmentRequest> },
+  TContext
+> => {
+  const mutationKey = ["createAppointment"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createAppointment>>,
+    { data: BodyType<CreateAppointmentRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createAppointment(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateAppointmentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createAppointment>>
+>;
+export type CreateAppointmentMutationBody = BodyType<CreateAppointmentRequest>;
+export type CreateAppointmentMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Register appointment for SMS reminder scheduling
+ */
+export const useCreateAppointment = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAppointment>>,
+    TError,
+    { data: BodyType<CreateAppointmentRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createAppointment>>,
+  TError,
+  { data: BodyType<CreateAppointmentRequest> },
+  TContext
+> => {
+  return useMutation(getCreateAppointmentMutationOptions(options));
+};
+
+/**
+ * @summary Cancel appointment reminder
+ */
+export const getDeleteAppointmentUrl = (id: string) => {
+  return `/api/appointments/${id}`;
+};
+
+export const deleteAppointment = async (
+  id: string,
+  options?: RequestInit,
+): Promise<DeleteResponse> => {
+  return customFetch<DeleteResponse>(getDeleteAppointmentUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteAppointmentMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAppointment>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteAppointment>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteAppointment"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteAppointment>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteAppointment(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteAppointmentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteAppointment>>
+>;
+
+export type DeleteAppointmentMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Cancel appointment reminder
+ */
+export const useDeleteAppointment = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAppointment>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteAppointment>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteAppointmentMutationOptions(options));
+};

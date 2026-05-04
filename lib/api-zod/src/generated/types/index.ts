@@ -6,4 +6,15 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./appointmentReminder";
+export * from "./columnMapping";
+export * from "./createAppointmentRequest";
+export * from "./deleteResponse";
+export * from "./errorResponse";
 export * from "./healthStatus";
+export * from "./initiateCallRequest";
+export * from "./initiateCallResponse";
+export * from "./mapColumnsRequest";
+export * from "./mapColumnsResponse";
+export * from "./sendSmsRequest";
+export * from "./sendSmsResponse";

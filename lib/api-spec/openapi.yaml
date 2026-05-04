@@ -10,6 +10,14 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: sms
+    description: SMS operations via Twilio
+  - name: calls
+    description: Voice call operations via Twilio
+  - name: ai
+    description: AI operations
+  - name: appointments
+    description: Appointment reminder scheduling
 paths:
   /healthz:
     get:
@@ -24,6 +32,127 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /sms:
+    post:
+      operationId: sendSms
+      tags: [sms]
+      summary: Send SMS to a lead
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendSmsRequest"
+      responses:
+        "200":
+          description: SMS sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SendSmsResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /call:
+    post:
+      operationId: initiateCall
+      tags: [calls]
+      summary: Initiate outbound call to a lead
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InitiateCallRequest"
+      responses:
+        "200":
+          description: Call initiated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InitiateCallResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /ai/map-columns:
+    post:
+      operationId: mapColumns
+      tags: [ai]
+      summary: Use AI to map spreadsheet column headers to standard fields
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MapColumnsRequest"
+      responses:
+        "200":
+          description: Column mapping result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MapColumnsResponse"
+
+  /appointments:
+    get:
+      operationId: listAppointments
+      tags: [appointments]
+      summary: List all scheduled appointments
+      responses:
+        "200":
+          description: List of appointments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AppointmentReminder"
+    post:
+      operationId: createAppointment
+      tags: [appointments]
+      summary: Register appointment for SMS reminder scheduling
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAppointmentRequest"
+      responses:
+        "201":
+          description: Appointment registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppointmentReminder"
+
+  /appointments/{id}:
+    delete:
+      operationId: deleteAppointment
+      tags: [appointments]
+      summary: Cancel appointment reminder
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Appointment deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +163,170 @@ components:
       required:
         - status
 
+    SendSmsRequest:
+      type: object
+      properties:
+        to:
+          type: string
+          description: Recipient phone number
+        message:
+          type: string
+          description: SMS message text
+        leadId:
+          type: string
+          description: Lead ID for tracking
+      required:
+        - to
+        - message
+
+    SendSmsResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        messageSid:
+          type: string
+        error:
+          type: string
+      required:
+        - success
+
+    InitiateCallRequest:
+      type: object
+      properties:
+        to:
+          type: string
+          description: Lead phone number to call
+        leadId:
+          type: string
+          description: Lead ID for tracking
+      required:
+        - to
+
+    InitiateCallResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        callSid:
+          type: string
+        error:
+          type: string
+      required:
+        - success
+
+    MapColumnsRequest:
+      type: object
+      properties:
+        headers:
+          type: array
+          items:
+            type: string
+          description: Column header names from the spreadsheet
+      required:
+        - headers
+
+    ColumnMapping:
+      type: object
+      properties:
+        header:
+          type: string
+        field:
+          type: string
+          description: "Standard field: name, phone, address, mortgageCompany, loanAmount, or unknown"
+        confidence:
+          type: number
+      required:
+        - header
+        - field
+
+    MapColumnsResponse:
+      type: object
+      properties:
+        mappings:
+          type: array
+          items:
+            $ref: "#/components/schemas/ColumnMapping"
+      required:
+        - mappings
+
+    CreateAppointmentRequest:
+      type: object
+      properties:
+        id:
+          type: string
+        leadId:
+          type: string
+        leadName:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        date:
+          type: string
+          description: ISO date string of appointment
+        notes:
+          type: string
+        agentPhone:
+          type: string
+          description: Agent's real phone number for SMS reminders
+      required:
+        - id
+        - leadId
+        - leadName
+        - phone
+        - date
+        - agentPhone
+
+    AppointmentReminder:
+      type: object
+      properties:
+        id:
+          type: string
+        leadId:
+          type: string
+        leadName:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        date:
+          type: string
+        notes:
+          type: string
+        agentPhone:
+          type: string
+        reminderSent24h:
+          type: boolean
+        reminderSent1h:
+          type: boolean
+        createdAt:
+          type: string
+      required:
+        - id
+        - leadId
+        - leadName
+        - phone
+        - date
+        - agentPhone
+        - reminderSent24h
+        - reminderSent1h
+        - createdAt
+
+    DeleteResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+      required:
+        - success
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
