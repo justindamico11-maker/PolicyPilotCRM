@@ -53,8 +53,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           {NAV.map(({ href, label, icon: Icon }) => {
             const active = href === "/" ? location === "/" : location.startsWith(href);
             return (
-              <Link key={href} href={href}>
-                <a className={cn(
+              <Link key={href} href={href} className={cn(
                   "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
                   active
                     ? "bg-sidebar-primary text-sidebar-primary-foreground"
@@ -62,7 +61,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 )}>
                   <Icon className="w-4 h-4 flex-shrink-0" />
                   {label}
-                </a>
               </Link>
             );
           })}
