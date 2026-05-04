@@ -4,6 +4,7 @@ import { db, leads, LEAD_STAGES } from "@workspace/db";
 import type { LeadStage } from "@workspace/db";
 import { randomUUID } from "crypto";
 import { logger } from "../lib/logger";
+import { internalKeyGuard } from "../middleware/rateLimit";
 
 const router = Router();
 
@@ -110,7 +111,7 @@ router.post("/leads/import", async (req, res) => {
   }
 });
 
-router.post("/leads/bulk-sms", async (req, res) => {
+router.post("/leads/bulk-sms", internalKeyGuard, async (req, res) => {
   try {
     const { leadIds, message } = req.body as { leadIds: string[]; message: string };
     if (!Array.isArray(leadIds) || leadIds.length === 0 || !message) {

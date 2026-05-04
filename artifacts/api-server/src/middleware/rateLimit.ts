@@ -18,7 +18,6 @@ setInterval(() => {
 
 /**
  * Per-IP rate limiter for sensitive Twilio-backed routes.
- * Limits to `max` requests per `windowMs` per IP.
  */
 export function twilioRateLimit(max = 20, windowMs = 60_000) {
   return (req: Request, res: Response, next: NextFunction) => {
@@ -50,18 +49,19 @@ export function twilioRateLimit(max = 20, windowMs = 60_000) {
 /**
  * API-key gate for Twilio routes.
  *
+ * Accepts the key via:
+ *   - X-Internal-Key: <key>           (direct header, e.g. from web frontend)
+ *   - Authorization: Bearer <key>     (standard bearer, used by mobile via setAuthTokenGetter)
+ *
  * Behaviour:
- *  - When INTERNAL_API_KEY is set: requests must include X-Internal-Key: <key> header.
- *  - When INTERNAL_API_KEY is NOT set and NODE_ENV === "production": reject all requests
- *    (fail-closed — set the env var to enable Twilio in prod).
- *  - When INTERNAL_API_KEY is NOT set and NODE_ENV !== "production": allow through
- *    (open dev mode).
+ *  - INTERNAL_API_KEY set → require matching key; 401 if missing/wrong
+ *  - INTERNAL_API_KEY NOT set + production → 503 (fail-closed; set the env var)
+ *  - INTERNAL_API_KEY NOT set + development → allow through (dev mode)
  */
 export function internalKeyGuard(req: Request, res: Response, next: NextFunction) {
   const requiredKey = process.env.INTERNAL_API_KEY;
 
   if (!requiredKey) {
-    // Fail-closed in production when key is not configured
     if (process.env.NODE_ENV === "production") {
       logger.warn({ path: req.path }, "Twilio route blocked: set INTERNAL_API_KEY in production");
       res.status(503).json({
@@ -75,9 +75,13 @@ export function internalKeyGuard(req: Request, res: Response, next: NextFunction
     return;
   }
 
-  const provided = req.headers["x-internal-key"] as string | undefined;
+  const directKey = req.headers["x-internal-key"] as string | undefined;
+  const bearerKey = (req.headers["authorization"] as string | undefined)
+    ?.replace(/^Bearer\s+/i, "");
+  const provided = directKey ?? bearerKey;
+
   if (!provided || provided !== requiredKey) {
-    logger.warn({ path: req.path }, "Rejected request: missing or invalid X-Internal-Key");
+    logger.warn({ path: req.path }, "Rejected request: missing or invalid API key");
     res.status(401).json({ error: "Unauthorized" });
     return;
   }

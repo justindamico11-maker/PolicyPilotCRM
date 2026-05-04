@@ -1,15 +1,16 @@
 import { Router } from "express";
+import type { Request } from "express";
 import twilio from "twilio";
 import { logger } from "../lib/logger";
 
 const router = Router();
 
 /**
- * Validates that an inbound request genuinely came from Twilio.
- * Returns true when the TWILIO_AUTH_TOKEN is not configured (dev mode / no Twilio).
- * In production (TWILIO_AUTH_TOKEN is set), it verifies the X-Twilio-Signature header.
+ * Validates that an inbound webhook request genuinely came from Twilio.
+ * Returns true in dev (no TWILIO_AUTH_TOKEN set).
+ * In production, verifies the X-Twilio-Signature header using the Twilio SDK.
  */
-function validateTwilioRequest(req: Parameters<typeof twilio.validateExpressRequest>[1]): boolean {
+function validateTwilioRequest(req: Request): boolean {
   const authToken = process.env["TWILIO_AUTH_TOKEN"];
   if (!authToken) return true; // Not configured — allow (dev / local testing)
 
@@ -42,9 +43,10 @@ router.post("/twilio/voice", (req, res) => {
   }
 
   logger.info({ from: req.body?.From }, "Inbound call — forwarding to agent");
+  const fromNumber = req.body?.To ?? process.env["TWILIO_FROM_NUMBER"] ?? "";
   const twiml = `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Dial timeout="30" callerId="${req.body?.To ?? process.env["TWILIO_FROM_NUMBER"] ?? ""}">
+  <Dial timeout="30" callerId="${fromNumber}">
     <Number>${agentPhone}</Number>
   </Dial>
 </Response>`;

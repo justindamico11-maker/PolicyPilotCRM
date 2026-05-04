@@ -12,13 +12,16 @@ import React, { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { setBaseUrl } from "@workspace/api-client-react";
+import { setBaseUrl, setAuthTokenGetter } from "@workspace/api-client-react";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LeadsProvider } from "@/context/LeadsContext";
 
-// Set API base URL for all generated hooks
+// Set API base URL and internal API key for all generated hooks.
+// The key is sent as "Authorization: Bearer <key>" on every request, which
+// satisfies the internalKeyGuard middleware on cost-bearing Twilio routes.
 setBaseUrl(`https://${process.env.EXPO_PUBLIC_DOMAIN}`);
+setAuthTokenGetter(() => process.env.EXPO_PUBLIC_INTERNAL_API_KEY ?? null);
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();

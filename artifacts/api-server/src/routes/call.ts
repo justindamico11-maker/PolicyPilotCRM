@@ -1,12 +1,13 @@
 import { Router } from "express";
 import twilio from "twilio";
 import { logger } from "../lib/logger";
-import { twilioRateLimit } from "../middleware/rateLimit";
+import { twilioRateLimit, internalKeyGuard } from "../middleware/rateLimit";
 
 const router = Router();
 
 router.post(
   "/call",
+  internalKeyGuard,
   twilioRateLimit(20, 60_000),
   async (req, res) => {
     const { to, leadId } = req.body as { to: string; leadId?: string };

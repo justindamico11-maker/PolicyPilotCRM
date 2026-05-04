@@ -79,9 +79,13 @@ export default function PipelineScreen() {
             // Use the server-side bulk-sms endpoint (single request, avoids per-lead rate limits)
             const templateMsg = settings.messageTemplate;
             try {
+              const internalKey = process.env.EXPO_PUBLIC_INTERNAL_API_KEY;
               const resp = await fetch(`${base}/api/leads/bulk-sms`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: {
+                  "Content-Type": "application/json",
+                  ...(internalKey ? { Authorization: `Bearer ${internalKey}` } : {}),
+                },
                 body: JSON.stringify({
                   leadIds: newLeads.map((l) => l.id),
                   message: templateMsg,

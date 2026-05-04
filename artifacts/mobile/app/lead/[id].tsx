@@ -119,6 +119,21 @@ export default function LeadDetailScreen() {
       Alert.alert("No phone number", "This lead doesn't have a phone number.");
       return;
     }
+
+    if (lead.smsSent) {
+      const sendAgain = await new Promise<boolean>((resolve) => {
+        Alert.alert(
+          "Already Messaged",
+          "An SMS was already sent to this lead. Send another?",
+          [
+            { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
+            { text: "Send Again", style: "destructive", onPress: () => resolve(true) },
+          ]
+        );
+      });
+      if (!sendAgain) return;
+    }
+
     const msg = settings.messageTemplate
       .replace("{name}", lead.name)
       .replace("{address}", lead.address)
@@ -145,6 +160,21 @@ export default function LeadDetailScreen() {
       Alert.alert("No phone number", "This lead doesn't have a phone number.");
       return;
     }
+
+    if (lead.called) {
+      const confirmed = await new Promise<boolean>((resolve) => {
+        Alert.alert(
+          "Already Called",
+          "This lead has already been called. Call again?",
+          [
+            { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
+            { text: "Call Again", style: "destructive", onPress: () => resolve(true) },
+          ]
+        );
+      });
+      if (!confirmed) return;
+    }
+
     setCallPending(true);
     const entry: CommEntry = { type: "call", timestamp: new Date().toISOString(), success: false };
     try {

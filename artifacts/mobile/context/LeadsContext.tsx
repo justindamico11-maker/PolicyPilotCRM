@@ -51,13 +51,18 @@ function leadToApiBody(lead: Lead): Record<string, unknown> {
   };
 }
 
+function authHeaders(): Record<string, string> {
+  const key = process.env.EXPO_PUBLIC_INTERNAL_API_KEY;
+  return key ? { Authorization: `Bearer ${key}` } : {};
+}
+
 async function apiPost(path: string, body: Record<string, unknown>): Promise<void> {
   const base = getApiBase();
   if (!base) return;
   try {
     await fetch(`${base}${path}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...authHeaders() },
       body: JSON.stringify(body),
     });
   } catch { /* non-fatal */ }
@@ -69,7 +74,7 @@ async function apiPut(path: string, body: Record<string, unknown>): Promise<void
   try {
     await fetch(`${base}${path}`, {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...authHeaders() },
       body: JSON.stringify(body),
     });
   } catch { /* non-fatal */ }
@@ -79,7 +84,7 @@ async function apiDelete(path: string): Promise<void> {
   const base = getApiBase();
   if (!base) return;
   try {
-    await fetch(`${base}${path}`, { method: "DELETE" });
+    await fetch(`${base}${path}`, { method: "DELETE", headers: authHeaders() });
   } catch { /* non-fatal */ }
 }
 
