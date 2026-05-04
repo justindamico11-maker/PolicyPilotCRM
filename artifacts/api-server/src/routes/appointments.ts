@@ -1,10 +1,12 @@
 import { Router } from "express";
 import { db, appointments } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, gte } from "drizzle-orm";
 import twilio from "twilio";
 import { logger } from "../lib/logger";
 
 const router = Router();
+
+// ─── HTTP handlers ───────────────────────────────────────────────────────────
 
 router.get("/appointments", async (_req, res) => {
   try {
@@ -35,8 +37,7 @@ router.post("/appointments", async (req, res) => {
       reminderSent24h: false,
       reminderSent1h: false,
     }).returning();
-    logger.info({ id: appt.id, leadName: appt.leadName }, "Appointment registered");
-    scheduleReminders(appt);
+    logger.info({ id: appt.id, leadName: appt.leadName }, "Appointment created");
     res.status(201).json(serialize(appt));
   } catch (err) {
     logger.error({ err }, "Failed to create appointment");
@@ -58,32 +59,81 @@ function serialize(a: typeof appointments.$inferSelect) {
   return { ...a, createdAt: a.createdAt.toISOString() };
 }
 
-function scheduleReminders(appt: typeof appointments.$inferSelect) {
+// ─── Reminder SMS ─────────────────────────────────────────────────────────────
+
+async function sendReminderSms(to: string, message: string): Promise<void> {
   const SID = process.env.TWILIO_ACCOUNT_SID;
   const TOKEN = process.env.TWILIO_AUTH_TOKEN;
   const FROM = process.env.TWILIO_FROM_NUMBER;
-  if (!SID || !TOKEN || !FROM) return;
-
-  const apptMs = new Date(appt.date).getTime();
-  const now = Date.now();
-
-  const sendAt = (msFromNow: number, msg: string, field: "reminderSent24h" | "reminderSent1h") => {
-    if (msFromNow <= 0) return;
-    setTimeout(async () => {
-      try {
-        const client = twilio(SID, TOKEN);
-        await client.messages.create({ body: msg, to: appt.phone, from: FROM });
-        await db.update(appointments).set({ [field]: true }).where(eq(appointments.id, appt.id));
-        logger.info({ id: appt.id, field }, "Reminder sent");
-      } catch (err) {
-        logger.error({ err }, "Reminder failed");
-      }
-    }, msFromNow);
-  };
-
-  const t = new Date(appt.date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  sendAt(apptMs - 24 * 3600_000 - now, `Reminder: appointment tomorrow at ${t} with ${appt.leadName}${appt.address ? ` at ${appt.address}` : ""}`, "reminderSent24h");
-  sendAt(apptMs - 3600_000 - now, `Reminder: appointment in 1 hour at ${t} with ${appt.leadName}${appt.address ? ` at ${appt.address}` : ""}. Phone: ${appt.phone}`, "reminderSent1h");
+  if (!SID || !TOKEN || !FROM) {
+    logger.warn("Twilio not configured — skipping reminder");
+    return;
+  }
+  const client = twilio(SID, TOKEN);
+  await client.messages.create({ body: message, from: FROM, to });
 }
+
+// ─── Cron job: poll every 15 minutes ─────────────────────────────────────────
+
+async function checkReminders(): Promise<void> {
+  try {
+    const now = new Date();
+    const nowMs = now.getTime();
+
+    // Only load appointments that are in the future (by date string comparison)
+    const upcoming = await db
+      .select()
+      .from(appointments)
+      .where(gte(appointments.date, now.toISOString().split("T")[0]));
+
+    for (const appt of upcoming) {
+      const apptMs = new Date(appt.date).getTime();
+      if (apptMs < nowMs) continue; // already past
+
+      const hoursUntil = (apptMs - nowMs) / 3_600_000;
+      const apptTime = new Date(appt.date).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      const locationNote = appt.address ? ` at ${appt.address}` : "";
+
+      // 24-hour window: between 23.5h and 24.5h before appointment
+      if (!appt.reminderSent24h && hoursUntil >= 23.5 && hoursUntil <= 24.5) {
+        const msg = `Reminder: Appointment tomorrow at ${apptTime} with ${appt.leadName}${locationNote}. Lead phone: ${appt.phone}`;
+        try {
+          await sendReminderSms(appt.agentPhone, msg);
+          await db
+            .update(appointments)
+            .set({ reminderSent24h: true })
+            .where(eq(appointments.id, appt.id));
+          logger.info({ id: appt.id, leadName: appt.leadName }, "24h reminder sent to agent");
+        } catch (err) {
+          logger.error({ err, id: appt.id }, "24h reminder failed");
+        }
+      }
+
+      // 1-hour window: between 0.75h and 1.25h before appointment
+      if (!appt.reminderSent1h && hoursUntil >= 0.75 && hoursUntil <= 1.25) {
+        const msg = `Reminder: Appointment in 1 hour at ${apptTime} with ${appt.leadName}${locationNote}. Lead phone: ${appt.phone}`;
+        try {
+          await sendReminderSms(appt.agentPhone, msg);
+          await db
+            .update(appointments)
+            .set({ reminderSent1h: true })
+            .where(eq(appointments.id, appt.id));
+          logger.info({ id: appt.id, leadName: appt.leadName }, "1h reminder sent to agent");
+        } catch (err) {
+          logger.error({ err, id: appt.id }, "1h reminder failed");
+        }
+      }
+    }
+  } catch (err) {
+    logger.error({ err }, "Reminder check failed");
+  }
+}
+
+// Run immediately on startup to recover any missed reminders, then every 15 min
+checkReminders();
+setInterval(checkReminders, 15 * 60 * 1000);
 
 export default router;

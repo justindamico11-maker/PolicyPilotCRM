@@ -18,6 +18,72 @@ const LEADS_KEY = "@mortgageshield/leads";
 const APPOINTMENTS_KEY = "@mortgageshield/appointments";
 const SETTINGS_KEY = "@mortgageshield/settings";
 
+// ─── Stage mapping (mobile → backend) ────────────────────────────────────────
+
+const MOBILE_TO_API_STAGE: Record<LeadStage, string> = {
+  new: "New Lead",
+  contacted: "Contacted",
+  appointment_set: "Appt Set",
+  presentation_done: "Presented",
+  closed: "Closed Won",
+  not_interested: "Not Interested",
+};
+
+// ─── API sync helpers (fire-and-forget, never throw) ─────────────────────────
+
+function getApiBase(): string {
+  const domain = process.env.EXPO_PUBLIC_DOMAIN;
+  return domain ? `https://${domain}` : "";
+}
+
+function leadToApiBody(lead: Lead): Record<string, unknown> {
+  return {
+    id: lead.id,
+    name: lead.name,
+    phone: lead.phone,
+    address: lead.address,
+    mortgageCompany: lead.mortgageCompany,
+    loanAmount: lead.loanAmount,
+    stage: MOBILE_TO_API_STAGE[lead.stage] ?? "New Lead",
+    notes: lead.notes,
+    isContact: lead.savedToContacts,
+  };
+}
+
+async function apiPost(path: string, body: Record<string, unknown>): Promise<void> {
+  const base = getApiBase();
+  if (!base) return;
+  try {
+    await fetch(`${base}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch { /* non-fatal */ }
+}
+
+async function apiPut(path: string, body: Record<string, unknown>): Promise<void> {
+  const base = getApiBase();
+  if (!base) return;
+  try {
+    await fetch(`${base}${path}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch { /* non-fatal */ }
+}
+
+async function apiDelete(path: string): Promise<void> {
+  const base = getApiBase();
+  if (!base) return;
+  try {
+    await fetch(`${base}${path}`, { method: "DELETE" });
+  } catch { /* non-fatal */ }
+}
+
+// ─── Context types ────────────────────────────────────────────────────────────
+
 interface LeadsContextValue {
   leads: Lead[];
   appointments: Appointment[];
@@ -35,6 +101,8 @@ interface LeadsContextValue {
 }
 
 const LeadsContext = createContext<LeadsContextValue | null>(null);
+
+// ─── Provider ─────────────────────────────────────────────────────────────────
 
 export function LeadsProvider({ children }: { children: React.ReactNode }) {
   const [leads, setLeads] = useState<Lead[]>([]);
@@ -72,6 +140,8 @@ export function LeadsProvider({ children }: { children: React.ReactNode }) {
     await AsyncStorage.setItem(APPOINTMENTS_KEY, JSON.stringify(next));
   }, []);
 
+  // ── Lead mutations with backend sync ─────────────────────────────────────
+
   const addLeads = useCallback(
     (newLeads: Lead[]) => {
       const existing = new Set(leads.map((l) => l.phone.replace(/\D/g, "")));
@@ -79,17 +149,34 @@ export function LeadsProvider({ children }: { children: React.ReactNode }) {
         (l) => !existing.has(l.phone.replace(/\D/g, ""))
       );
       saveLeads([...leads, ...deduped]);
+      // Sync each new lead to the backend (fire and forget)
+      for (const lead of deduped) {
+        apiPost("/api/leads", leadToApiBody(lead));
+      }
     },
     [leads, saveLeads]
   );
 
   const updateLead = useCallback(
     (id: string, updates: Partial<Lead>) => {
-      saveLeads(
-        leads.map((l) =>
-          l.id === id ? { ...l, ...updates, updatedAt: new Date().toISOString() } : l
-        )
+      const next = leads.map((l) =>
+        l.id === id ? { ...l, ...updates, updatedAt: new Date().toISOString() } : l
       );
+      saveLeads(next);
+      // Sync the updated lead to the backend
+      const updated = next.find((l) => l.id === id);
+      if (updated) {
+        apiPut(`/api/leads/${id}`, {
+          stage: MOBILE_TO_API_STAGE[updated.stage] ?? "New Lead",
+          notes: updated.notes,
+          isContact: updated.savedToContacts,
+          name: updated.name,
+          phone: updated.phone,
+          address: updated.address,
+          mortgageCompany: updated.mortgageCompany,
+          loanAmount: updated.loanAmount,
+        });
+      }
     },
     [leads, saveLeads]
   );
@@ -97,9 +184,12 @@ export function LeadsProvider({ children }: { children: React.ReactNode }) {
   const deleteLead = useCallback(
     (id: string) => {
       saveLeads(leads.filter((l) => l.id !== id));
+      apiDelete(`/api/leads/${id}`);
     },
     [leads, saveLeads]
   );
+
+  // ── Appointment mutations ─────────────────────────────────────────────────
 
   const addAppointment = useCallback(
     (appt: Appointment) => {
@@ -124,6 +214,8 @@ export function LeadsProvider({ children }: { children: React.ReactNode }) {
     [appointments, saveAppointments]
   );
 
+  // ── Settings ──────────────────────────────────────────────────────────────
+
   const updateSettings = useCallback(
     async (updates: Partial<Settings>) => {
       const next = { ...settings, ...updates };
@@ -132,6 +224,8 @@ export function LeadsProvider({ children }: { children: React.ReactNode }) {
     },
     [settings]
   );
+
+  // ── Selectors ─────────────────────────────────────────────────────────────
 
   const getLeadById = useCallback(
     (id: string) => leads.find((l) => l.id === id),

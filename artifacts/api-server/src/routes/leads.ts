@@ -1,19 +1,36 @@
 import { Router } from "express";
 import { eq, ilike, or, and } from "drizzle-orm";
-import { db, leads } from "@workspace/db";
+import { db, leads, LEAD_STAGES } from "@workspace/db";
+import type { LeadStage } from "@workspace/db";
 import { randomUUID } from "crypto";
 import { logger } from "../lib/logger";
 
 const router = Router();
 
+function validateStage(stage: unknown): stage is LeadStage {
+  return typeof stage === "string" && (LEAD_STAGES as readonly string[]).includes(stage);
+}
+
 router.get("/leads", async (req, res) => {
   try {
     const { stage, search } = req.query as { stage?: string; search?: string };
+
+    if (stage && !validateStage(stage)) {
+      res.status(400).json({ error: `Invalid stage: ${stage}` });
+      return;
+    }
+
     let query = db.select().from(leads).$dynamic();
     const conditions = [];
-    if (stage) conditions.push(eq(leads.stage, stage as any));
+    if (stage) conditions.push(eq(leads.stage, stage as LeadStage));
     if (search) {
-      conditions.push(or(ilike(leads.name, `%${search}%`), ilike(leads.phone, `%${search}%`), ilike(leads.address, `%${search}%`)));
+      conditions.push(
+        or(
+          ilike(leads.name, `%${search}%`),
+          ilike(leads.phone, `%${search}%`),
+          ilike(leads.address, `%${search}%`),
+        ),
+      );
     }
     if (conditions.length > 0) query = query.where(and(...conditions));
     const result = await query.orderBy(leads.createdAt);
@@ -31,16 +48,21 @@ router.post("/leads", async (req, res) => {
       res.status(400).json({ error: "name and phone are required" });
       return;
     }
+    const stage: LeadStage = validateStage(body.stage) ? body.stage : "New Lead";
+    // Accept a caller-provided id (e.g. from mobile) or generate one
+    const id = body.id && typeof body.id === "string" && body.id.length > 0
+      ? body.id
+      : randomUUID();
     const [lead] = await db.insert(leads).values({
-      id: randomUUID(),
-      name: body.name,
-      phone: body.phone,
-      address: body.address ?? "",
-      mortgageCompany: body.mortgageCompany ?? "",
-      loanAmount: body.loanAmount ?? "",
-      stage: body.stage ?? "New Lead",
-      notes: body.notes ?? "",
-      isContact: body.isContact ?? false,
+      id,
+      name: String(body.name),
+      phone: String(body.phone),
+      address: body.address ? String(body.address) : "",
+      mortgageCompany: body.mortgageCompany ? String(body.mortgageCompany) : "",
+      loanAmount: body.loanAmount ? String(body.loanAmount) : "",
+      stage,
+      notes: body.notes ? String(body.notes) : "",
+      isContact: Boolean(body.isContact ?? false),
     }).returning();
     res.status(201).json(serializeLead(lead));
   } catch (err) {
@@ -51,7 +73,7 @@ router.post("/leads", async (req, res) => {
 
 router.post("/leads/import", async (req, res) => {
   try {
-    const { leads: rows } = req.body as { leads: any[] };
+    const { leads: rows } = req.body as { leads: unknown[] };
     if (!Array.isArray(rows)) {
       res.status(400).json({ error: "leads array is required" });
       return;
@@ -59,21 +81,26 @@ router.post("/leads/import", async (req, res) => {
     let imported = 0;
     let failed = 0;
     for (const row of rows) {
+      if (!row || typeof row !== "object") { failed++; continue; }
+      const r = row as Record<string, unknown>;
+      if (!r.name || !r.phone) { failed++; continue; }
       try {
-        if (!row.name || !row.phone) { failed++; continue; }
+        const stage: LeadStage = validateStage(r.stage) ? r.stage : "New Lead";
         await db.insert(leads).values({
           id: randomUUID(),
-          name: row.name,
-          phone: row.phone,
-          address: row.address ?? "",
-          mortgageCompany: row.mortgageCompany ?? "",
-          loanAmount: row.loanAmount ?? "",
-          stage: row.stage ?? "New Lead",
-          notes: row.notes ?? "",
-          isContact: row.isContact ?? false,
+          name: String(r.name),
+          phone: String(r.phone),
+          address: r.address ? String(r.address) : "",
+          mortgageCompany: r.mortgageCompany ? String(r.mortgageCompany) : "",
+          loanAmount: r.loanAmount ? String(r.loanAmount) : "",
+          stage,
+          notes: r.notes ? String(r.notes) : "",
+          isContact: Boolean(r.isContact ?? false),
         });
         imported++;
-      } catch { failed++; }
+      } catch {
+        failed++;
+      }
     }
     logger.info({ imported, failed }, "Lead import completed");
     res.json({ imported, failed });
@@ -86,8 +113,12 @@ router.post("/leads/import", async (req, res) => {
 router.post("/leads/bulk-sms", async (req, res) => {
   try {
     const { leadIds, message } = req.body as { leadIds: string[]; message: string };
-    if (!Array.isArray(leadIds) || !message) {
+    if (!Array.isArray(leadIds) || leadIds.length === 0 || !message) {
       res.status(400).json({ error: "leadIds and message are required" });
+      return;
+    }
+    if (leadIds.length > 500) {
+      res.status(400).json({ error: "Cannot send to more than 500 leads at once" });
       return;
     }
     const TWILIO_ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID;
@@ -99,15 +130,19 @@ router.post("/leads/bulk-sms", async (req, res) => {
     }
     const twilio = (await import("twilio")).default;
     const client = twilio(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN);
-    let sent = 0; let failed = 0;
+    let sent = 0;
+    let failed = 0;
     for (const leadId of leadIds) {
       try {
         const [lead] = await db.select().from(leads).where(eq(leads.id, leadId));
         if (!lead) { failed++; continue; }
         await client.messages.create({ body: message, to: lead.phone, from: TWILIO_FROM_NUMBER });
         sent++;
-      } catch { failed++; }
+      } catch {
+        failed++;
+      }
     }
+    logger.info({ sent, failed }, "Bulk SMS completed");
     res.json({ sent, failed });
   } catch (err) {
     req.log.error({ err }, "Failed bulk SMS");
@@ -129,17 +164,27 @@ router.get("/leads/:id", async (req, res) => {
 router.put("/leads/:id", async (req, res) => {
   try {
     const body = req.body;
-    const [lead] = await db.update(leads).set({
-      ...(body.name !== undefined && { name: body.name }),
-      ...(body.phone !== undefined && { phone: body.phone }),
-      ...(body.address !== undefined && { address: body.address }),
-      ...(body.mortgageCompany !== undefined && { mortgageCompany: body.mortgageCompany }),
-      ...(body.loanAmount !== undefined && { loanAmount: body.loanAmount }),
-      ...(body.stage !== undefined && { stage: body.stage }),
-      ...(body.notes !== undefined && { notes: body.notes }),
-      ...(body.isContact !== undefined && { isContact: body.isContact }),
+    if (body.stage !== undefined && !validateStage(body.stage)) {
+      res.status(400).json({ error: `Invalid stage: ${body.stage}` });
+      return;
+    }
+    const update: Partial<typeof leads.$inferInsert> & { updatedAt: Date } = {
       updatedAt: new Date(),
-    }).where(eq(leads.id, req.params.id)).returning();
+    };
+    if (body.name !== undefined) update.name = String(body.name);
+    if (body.phone !== undefined) update.phone = String(body.phone);
+    if (body.address !== undefined) update.address = String(body.address);
+    if (body.mortgageCompany !== undefined) update.mortgageCompany = String(body.mortgageCompany);
+    if (body.loanAmount !== undefined) update.loanAmount = String(body.loanAmount);
+    if (body.stage !== undefined) update.stage = body.stage as LeadStage;
+    if (body.notes !== undefined) update.notes = String(body.notes);
+    if (body.isContact !== undefined) update.isContact = Boolean(body.isContact);
+
+    const [lead] = await db
+      .update(leads)
+      .set(update)
+      .where(eq(leads.id, req.params.id))
+      .returning();
     if (!lead) { res.status(404).json({ error: "Lead not found" }); return; }
     res.json(serializeLead(lead));
   } catch (err) {
