@@ -1,8 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import React from "react";
+import React, { useState } from "react";
 import {
+  ActivityIndicator,
+  Alert,
   Platform,
   StyleSheet,
   Text,
@@ -11,6 +13,7 @@ import {
 } from "react-native";
 import { Appointment } from "@/constants/types";
 import { useColors } from "@/hooks/useColors";
+import { useInitiateCall } from "@workspace/api-client-react";
 
 interface AppointmentCardProps {
   appointment: Appointment;
@@ -41,12 +44,38 @@ function formatDateTime(dateStr: string): { date: string; time: string; isToday:
 export function AppointmentCard({ appointment, onDelete }: AppointmentCardProps) {
   const colors = useColors();
   const { date, time, isToday, isPast } = formatDateTime(appointment.date);
+  const [calling, setCalling] = useState(false);
 
   const accentColor = isPast ? colors.mutedForeground : isToday ? "#F59E0B" : colors.primary;
 
-  const handleCallPress = () => {
+  const callMutation = useInitiateCall();
+
+  const handleCallPress = async () => {
+    if (!appointment.phone) {
+      // No phone on appointment — fall back to lead detail screen
+      if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      router.push(`/lead/${appointment.leadId}`);
+      return;
+    }
+
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    router.push(`/lead/${appointment.leadId}`);
+    setCalling(true);
+    try {
+      await callMutation.mutateAsync({ data: { to: appointment.phone, leadId: appointment.leadId } });
+      if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to initiate call.";
+      Alert.alert(
+        "Call Failed",
+        `${msg}\n\nOpen lead detail to try again?`,
+        [
+          { text: "Dismiss", style: "cancel" },
+          { text: "Open Lead", onPress: () => router.push(`/lead/${appointment.leadId}`) },
+        ]
+      );
+    } finally {
+      setCalling(false);
+    }
   };
 
   return (
@@ -71,10 +100,15 @@ export function AppointmentCard({ appointment, onDelete }: AppointmentCardProps)
           <View style={styles.actions}>
             <TouchableOpacity
               onPress={handleCallPress}
+              disabled={calling}
               style={[styles.callBtn, { backgroundColor: colors.primary + "18" }]}
               testID={`appt-call-${appointment.id}`}
             >
-              <Ionicons name="call" size={16} color={colors.primary} />
+              {calling ? (
+                <ActivityIndicator size="small" color={colors.primary} />
+              ) : (
+                <Ionicons name="call" size={16} color={colors.primary} />
+              )}
             </TouchableOpacity>
             {onDelete && (
               <TouchableOpacity
