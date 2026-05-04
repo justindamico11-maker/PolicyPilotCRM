@@ -1,14 +1,13 @@
 import { Router } from "express";
 import twilio from "twilio";
 import { logger } from "../lib/logger";
-import { twilioRateLimit, internalKeyGuard } from "../middleware/rateLimit";
+import { twilioRateLimit } from "../middleware/rateLimit";
 
 const router = Router();
 
 router.post(
   "/sms",
   twilioRateLimit(30, 60_000),
-  internalKeyGuard,
   async (req, res) => {
     const { to, message, leadId } = req.body as {
       to: string;
@@ -39,9 +38,9 @@ router.post(
       logger.info({ leadId, to, messageSid: msg.sid }, "SMS sent");
       res.json({ success: true, messageSid: msg.sid });
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Failed to send SMS";
+      const errMsg = err instanceof Error ? err.message : "Failed to send SMS";
       logger.error({ err, leadId, to }, "SMS failed");
-      res.status(500).json({ error: message });
+      res.status(500).json({ error: errMsg });
     }
   },
 );

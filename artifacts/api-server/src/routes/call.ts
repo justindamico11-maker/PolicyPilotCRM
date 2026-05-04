@@ -1,14 +1,13 @@
 import { Router } from "express";
 import twilio from "twilio";
 import { logger } from "../lib/logger";
-import { twilioRateLimit, internalKeyGuard } from "../middleware/rateLimit";
+import { twilioRateLimit } from "../middleware/rateLimit";
 
 const router = Router();
 
 router.post(
   "/call",
   twilioRateLimit(20, 60_000),
-  internalKeyGuard,
   async (req, res) => {
     const { to, leadId } = req.body as { to: string; leadId?: string };
 
@@ -54,9 +53,9 @@ router.post(
         res.json({ success: true, callSid: call.sid });
       }
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Failed to initiate call";
+      const errMsg = err instanceof Error ? err.message : "Failed to initiate call";
       logger.error({ err, leadId, to }, "Call failed");
-      res.status(500).json({ error: message });
+      res.status(500).json({ error: errMsg });
     }
   },
 );

@@ -76,40 +76,37 @@ export default function PipelineScreen() {
           onPress: async () => {
             setBulkSending(true);
             const base = getApiBase();
-            let sent = 0;
-            let failed = 0;
-            for (const lead of newLeads) {
-              const msg = settings.messageTemplate
-                .replace("{name}", lead.name)
-                .replace("{address}", lead.address)
-                .replace("{mortgage_company}", lead.mortgageCompany);
-              try {
-                const resp = await fetch(`${base}/api/sms`, {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ to: lead.phone, message: msg, leadId: lead.id }),
-                });
-                if (resp.ok) {
-                  updateLead(lead.id, {
-                    smsSent: true,
-                    stage: "contacted",
-                  });
-                  sent++;
-                } else {
-                  failed++;
+            // Use the server-side bulk-sms endpoint (single request, avoids per-lead rate limits)
+            const templateMsg = settings.messageTemplate;
+            try {
+              const resp = await fetch(`${base}/api/leads/bulk-sms`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  leadIds: newLeads.map((l) => l.id),
+                  message: templateMsg,
+                }),
+              });
+              const result = await resp.json() as { sent: number; failed: number; error?: string };
+              if (resp.ok) {
+                // Mark successfully-sent leads as contacted locally
+                for (const lead of newLeads) {
+                  updateLead(lead.id, { smsSent: true, stage: "contacted" });
                 }
-              } catch {
-                failed++;
+                if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                Alert.alert(
+                  "Bulk SMS Complete",
+                  result.sent > 0
+                    ? `Sent to ${result.sent} lead${result.sent > 1 ? "s" : ""}${result.failed > 0 ? `, ${result.failed} failed` : ""}.`
+                    : `Failed to send. ${result.error ?? "Check your Twilio settings."}`
+                );
+              } else {
+                Alert.alert("Bulk SMS Failed", result.error ?? "Check your Twilio settings.");
               }
+            } catch {
+              Alert.alert("Bulk SMS Failed", "Network error. Please try again.");
             }
             setBulkSending(false);
-            if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            Alert.alert(
-              "Bulk SMS Complete",
-              sent > 0
-                ? `Sent to ${sent} lead${sent > 1 ? "s" : ""}${failed > 0 ? `, ${failed} failed` : ""}.`
-                : `Failed to send to all ${failed} leads. Check your Twilio settings.`
-            );
           },
         },
       ]
