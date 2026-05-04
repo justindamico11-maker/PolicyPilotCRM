@@ -1,7 +1,7 @@
 import { useState, useRef } from "react";
-import { Upload, Wand2, Check, AlertCircle } from "lucide-react";
+import { Upload, Wand2, Check, AlertCircle, Sheet, Link as LinkIcon, ExternalLink } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
@@ -24,45 +24,27 @@ const FIELD_LABELS: Record<FieldName, string> = {
   skip: "Skip this column",
 };
 
+type Source = "file" | "sheets";
+
 export default function ImportPage() {
   const { toast } = useToast();
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
 
+  const [source, setSource] = useState<Source>("file");
   const [step, setStep] = useState<"upload" | "mapping" | "preview" | "done">("upload");
   const [headers, setHeaders] = useState<string[]>([]);
   const [rows, setRows] = useState<string[][]>([]);
   const [mapping, setMapping] = useState<Record<string, FieldName>>({});
   const [imported, setImported] = useState(0);
+  const [sheetsUrl, setSheetsUrl] = useState("");
+  const [sheetsFetching, setSheetsFetching] = useState(false);
+  const [totalRows, setTotalRows] = useState(0);
 
   const mapMut = useMapColumns();
   const importMut = useImportLeads();
 
-  const parseFile = async (file: File) => {
-    if (file.name.endsWith(".csv")) {
-      const text = await file.text();
-      const lines = text.trim().split("\n");
-      const hdrs = lines[0].split(",").map(h => h.trim().replace(/^"|"$/g, ""));
-      const dataRows = lines.slice(1).map(l => l.split(",").map(c => c.trim().replace(/^"|"$/g, "")));
-      setHeaders(hdrs);
-      setRows(dataRows.slice(0, 100));
-      return hdrs;
-    } else {
-      const XLSX = await import("xlsx");
-      const buf = await file.arrayBuffer();
-      const wb = XLSX.read(buf);
-      const ws = wb.Sheets[wb.SheetNames[0]];
-      const data = XLSX.utils.sheet_to_json<string[]>(ws, { header: 1 }) as string[][];
-      const hdrs = data[0].map(String);
-      setHeaders(hdrs);
-      setRows(data.slice(1, 101) as string[][]);
-      return hdrs;
-    }
-  };
-
-  const handleFile = async (file: File) => {
-    const hdrs = await parseFile(file);
-    // AI map columns
+  const runAiMapping = (hdrs: string[]) => {
     mapMut.mutate(
       { data: { headers: hdrs } },
       {
@@ -82,6 +64,62 @@ export default function ImportPage() {
         },
       }
     );
+  };
+
+  const parseFile = async (file: File) => {
+    if (file.name.endsWith(".csv")) {
+      const text = await file.text();
+      const lines = text.trim().split("\n");
+      const hdrs = lines[0].split(",").map(h => h.trim().replace(/^"|"$/g, ""));
+      const dataRows = lines.slice(1).map(l => l.split(",").map(c => c.trim().replace(/^"|"$/g, "")));
+      setHeaders(hdrs);
+      const sliced = dataRows.slice(0, 500);
+      setRows(sliced);
+      setTotalRows(dataRows.length);
+      return hdrs;
+    } else {
+      const XLSX = await import("xlsx");
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf);
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const data = XLSX.utils.sheet_to_json<string[]>(ws, { header: 1 }) as string[][];
+      const hdrs = data[0].map(String);
+      setHeaders(hdrs);
+      const sliced = data.slice(1, 501) as string[][];
+      setRows(sliced);
+      setTotalRows(data.length - 1);
+      return hdrs;
+    }
+  };
+
+  const handleFile = async (file: File) => {
+    const hdrs = await parseFile(file);
+    runAiMapping(hdrs);
+  };
+
+  const handleSheetsImport = async () => {
+    if (!sheetsUrl.trim()) return;
+    setSheetsFetching(true);
+    try {
+      const resp = await fetch("/api/import/sheets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: sheetsUrl.trim() }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        toast({ title: data.error ?? "Failed to fetch sheet", variant: "destructive" });
+        return;
+      }
+      setHeaders(data.headers);
+      setRows(data.rows);
+      setTotalRows(data.total);
+      runAiMapping(data.headers);
+    } catch {
+      toast({ title: "Network error fetching sheet", variant: "destructive" });
+    } finally {
+      setSheetsFetching(false);
+    }
   };
 
   const doImport = () => {
@@ -112,6 +150,15 @@ export default function ImportPage() {
     );
   };
 
+  const resetUpload = () => {
+    setStep("upload");
+    setHeaders([]);
+    setRows([]);
+    setMapping({});
+    setSheetsUrl("");
+    setTotalRows(0);
+  };
+
   const previewLeads = rows.slice(0, 5).map(row => {
     const lead: Record<string, string> = {};
     headers.forEach((h, i) => {
@@ -121,21 +168,34 @@ export default function ImportPage() {
     return lead;
   });
 
+  const validCount = rows.filter(row => {
+    const lead: Record<string, string> = {};
+    headers.forEach((h, i) => {
+      const field = mapping[h];
+      if (field && field !== "skip" && row[i]) lead[field] = row[i];
+    });
+    return lead.name && lead.phone;
+  }).length;
+
   return (
     <div className="max-w-3xl mx-auto px-6 py-6">
       <div className="mb-6">
         <h1 className="text-xl font-bold text-foreground">Import Leads</h1>
-        <p className="text-sm text-muted-foreground">Upload an Excel or CSV file — AI will map your columns automatically</p>
+        <p className="text-sm text-muted-foreground">Upload a file or paste a Google Sheets link — AI maps your columns automatically</p>
       </div>
 
       {/* Steps */}
       <div className="flex items-center gap-2 mb-8">
         {(["upload", "mapping", "preview", "done"] as const).map((s, i) => (
           <div key={s} className="flex items-center gap-2">
-            <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
-              step === s ? "bg-primary text-white" : s < step ? "bg-green-500 text-white" : "bg-muted text-muted-foreground"
+            <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${
+              step === s
+                ? "bg-primary text-white"
+                : ["upload","mapping","preview","done"].indexOf(s) < ["upload","mapping","preview","done"].indexOf(step)
+                  ? "bg-green-500 text-white"
+                  : "bg-muted text-muted-foreground"
             }`}>
-              {["upload", "mapping", "preview"].indexOf(s) < ["upload", "mapping", "preview", "done"].indexOf(step) ? "✓" : i + 1}
+              {["upload","mapping","preview","done"].indexOf(s) < ["upload","mapping","preview","done"].indexOf(step) ? "✓" : i + 1}
             </div>
             <span className="text-sm capitalize text-muted-foreground hidden sm:block">{s}</span>
             {i < 3 && <div className="w-8 h-px bg-border" />}
@@ -145,27 +205,113 @@ export default function ImportPage() {
 
       {/* Step: Upload */}
       {step === "upload" && (
-        <div
-          className="border-2 border-dashed border-border rounded-xl p-12 flex flex-col items-center gap-4 cursor-pointer hover:border-primary/50 transition-colors"
-          onClick={() => fileRef.current?.click()}
-          onDragOver={e => e.preventDefault()}
-          onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) handleFile(f); }}
-        >
-          {mapMut.isPending ? (
-            <>
-              <Wand2 className="w-10 h-10 text-primary animate-pulse" />
-              <p className="text-sm text-muted-foreground">AI is mapping your columns...</p>
-            </>
-          ) : (
-            <>
-              <Upload className="w-10 h-10 text-muted-foreground" />
-              <div className="text-center">
-                <p className="font-medium text-foreground">Drop your file here or click to browse</p>
-                <p className="text-sm text-muted-foreground mt-1">Supports Excel (.xlsx) and CSV files</p>
-              </div>
-            </>
+        <div className="space-y-4">
+          {/* Source toggle */}
+          <div className="flex rounded-lg border bg-muted/30 p-1 gap-1">
+            <button
+              onClick={() => setSource("file")}
+              className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm font-medium transition-colors ${
+                source === "file" ? "bg-white shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Upload className="w-4 h-4" />
+              Upload File
+            </button>
+            <button
+              onClick={() => setSource("sheets")}
+              className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm font-medium transition-colors ${
+                source === "sheets" ? "bg-white shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Sheet className="w-4 h-4" />
+              Google Sheets
+            </button>
+          </div>
+
+          {/* File upload */}
+          {source === "file" && (
+            <div
+              className="border-2 border-dashed border-border rounded-xl p-12 flex flex-col items-center gap-4 cursor-pointer hover:border-primary/50 transition-colors"
+              onClick={() => fileRef.current?.click()}
+              onDragOver={e => e.preventDefault()}
+              onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) handleFile(f); }}
+            >
+              {mapMut.isPending ? (
+                <>
+                  <Wand2 className="w-10 h-10 text-primary animate-pulse" />
+                  <p className="text-sm text-muted-foreground">AI is mapping your columns...</p>
+                </>
+              ) : (
+                <>
+                  <Upload className="w-10 h-10 text-muted-foreground" />
+                  <div className="text-center">
+                    <p className="font-medium text-foreground">Drop your file here or click to browse</p>
+                    <p className="text-sm text-muted-foreground mt-1">Supports Excel (.xlsx) and CSV files</p>
+                  </div>
+                </>
+              )}
+              <input ref={fileRef} type="file" className="hidden" accept=".xlsx,.xls,.csv" onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f); }} />
+            </div>
           )}
-          <input ref={fileRef} type="file" className="hidden" accept=".xlsx,.xls,.csv" onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f); }} />
+
+          {/* Google Sheets */}
+          {source === "sheets" && (
+            <div className="space-y-4">
+              <div className="bg-green-50 border border-green-200 rounded-lg px-4 py-3 text-sm text-green-800">
+                <p className="font-medium mb-1">How to share your Google Sheet:</p>
+                <ol className="list-decimal list-inside space-y-1 text-green-700">
+                  <li>Open your Google Sheet</li>
+                  <li>Click <strong>Share</strong> → <strong>Change to anyone with the link</strong></li>
+                  <li>Set permission to <strong>Viewer</strong>, then copy the link</li>
+                  <li>Paste it below</li>
+                </ol>
+              </div>
+
+              <div className="bg-white border rounded-xl p-5 space-y-4">
+                <div>
+                  <label className="text-sm font-medium text-foreground block mb-1.5">Google Sheets URL</label>
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <LinkIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                      <Input
+                        className="pl-9"
+                        placeholder="https://docs.google.com/spreadsheets/d/..."
+                        value={sheetsUrl}
+                        onChange={e => setSheetsUrl(e.target.value)}
+                        onKeyDown={e => e.key === "Enter" && handleSheetsImport()}
+                      />
+                    </div>
+                    <Button
+                      onClick={handleSheetsImport}
+                      disabled={sheetsFetching || mapMut.isPending || !sheetsUrl.trim()}
+                    >
+                      {sheetsFetching || mapMut.isPending ? (
+                        <><Wand2 className="w-4 h-4 mr-2 animate-pulse" />{sheetsFetching ? "Fetching..." : "Mapping..."}</>
+                      ) : (
+                        "Fetch Sheet"
+                      )}
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="border-t pt-3">
+                  <p className="text-xs text-muted-foreground">
+                    Your sheet should have columns for name, phone number, address, mortgage company, and loan amount (in any order — AI will figure it out).
+                  </p>
+                </div>
+              </div>
+
+              <a
+                href="https://docs.google.com/spreadsheets/create"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <ExternalLink className="w-3 h-3" />
+                Create a new Google Sheet
+              </a>
+            </div>
+          )}
         </div>
       )}
 
@@ -174,7 +320,11 @@ export default function ImportPage() {
         <div>
           <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 mb-4 flex items-start gap-2">
             <Wand2 className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" />
-            <p className="text-sm text-blue-700">AI has mapped your columns. Review and adjust if needed.</p>
+            <p className="text-sm text-blue-700">
+              AI has mapped your columns from{" "}
+              {source === "sheets" ? "Google Sheets" : "your file"}.
+              Review and adjust if needed.
+            </p>
           </div>
           <div className="bg-white border rounded-xl divide-y mb-4">
             {headers.map(h => (
@@ -192,7 +342,7 @@ export default function ImportPage() {
             ))}
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setStep("upload")}>Back</Button>
+            <Button variant="outline" onClick={resetUpload}>Back</Button>
             <Button onClick={() => setStep("preview")} className="flex-1">Preview Import</Button>
           </div>
         </div>
@@ -202,7 +352,8 @@ export default function ImportPage() {
       {step === "preview" && (
         <div>
           <p className="text-sm text-muted-foreground mb-4">
-            Showing first 5 of {rows.length} rows · {rows.filter(r => r.some(c => c)).length} total leads will be imported
+            Showing first 5 rows · <strong>{validCount}</strong> of {totalRows} leads will be imported
+            {totalRows > 500 && <span className="text-amber-600"> (capped at 500 rows)</span>}
           </p>
           <div className="bg-white border rounded-xl overflow-hidden mb-4">
             <table className="w-full text-sm">
@@ -234,8 +385,8 @@ export default function ImportPage() {
           )}
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setStep("mapping")}>Back</Button>
-            <Button onClick={doImport} disabled={importMut.isPending} className="flex-1">
-              {importMut.isPending ? "Importing..." : `Import ${rows.filter(r => r.some(c => c)).length} Leads`}
+            <Button onClick={doImport} disabled={importMut.isPending || validCount === 0} className="flex-1">
+              {importMut.isPending ? "Importing..." : `Import ${validCount} Leads`}
             </Button>
           </div>
         </div>
@@ -250,8 +401,8 @@ export default function ImportPage() {
           <h2 className="text-xl font-bold text-foreground mb-2">Import Complete!</h2>
           <p className="text-muted-foreground mb-6">{imported} leads imported successfully</p>
           <div className="flex gap-2 justify-center">
-            <Button variant="outline" onClick={() => { setStep("upload"); setHeaders([]); setRows([]); setMapping({}); }}>
-              Import Another File
+            <Button variant="outline" onClick={resetUpload}>
+              Import Another
             </Button>
             <Button onClick={() => window.location.href = "/"}>View Pipeline</Button>
           </div>
