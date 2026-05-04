@@ -91,11 +91,14 @@ export default function PipelineScreen() {
                   message: templateMsg,
                 }),
               });
-              const result = await resp.json() as { sent: number; failed: number; error?: string };
+              const result = await resp.json() as { sent: number; failed: number; sentLeadIds?: string[]; error?: string };
               if (resp.ok) {
-                // Mark successfully-sent leads as contacted locally
+                // Only mark leads that the server confirmed as successfully sent
+                const successSet = new Set(result.sentLeadIds ?? []);
                 for (const lead of newLeads) {
-                  updateLead(lead.id, { smsSent: true, stage: "contacted" });
+                  if (successSet.has(lead.id)) {
+                    updateLead(lead.id, { smsSent: true, stage: "contacted" });
+                  }
                 }
                 if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                 Alert.alert(

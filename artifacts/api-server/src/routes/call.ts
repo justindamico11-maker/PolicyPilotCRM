@@ -6,9 +6,25 @@ import { twilioRateLimit, jwtGuard } from "../middleware/rateLimit";
 const router = Router();
 
 /**
+ * Returns the public base URL for Twilio webhook callbacks.
+ * Uses PUBLIC_API_BASE_URL (explicit, recommended for production), then
+ * falls back to REPLIT_DEV_DOMAIN (Replit dev environment).
+ * Returns null if neither is set, causing a 503 in production.
+ */
+function getWebhookBase(): string | null {
+  if (process.env["PUBLIC_API_BASE_URL"]) {
+    return process.env["PUBLIC_API_BASE_URL"];
+  }
+  if (process.env["REPLIT_DEV_DOMAIN"]) {
+    return `https://${process.env["REPLIT_DEV_DOMAIN"]}`;
+  }
+  return null;
+}
+
+/**
  * POST /api/call
- * Initiates a bridged click-to-call: the agent's phone rings first, then connects to the lead.
- * Requires AGENT_PHONE_NUMBER — returns 503 if not configured (no direct-to-lead fallback).
+ * Initiates a bridged click-to-call: agent's phone rings first, then connects to the lead.
+ * Requires AGENT_PHONE_NUMBER — returns 503 if missing (no direct-to-lead fallback).
  */
 router.post(
   "/call",
@@ -29,27 +45,28 @@ router.post(
 
     if (!accountSid || !authToken || !fromNumber) {
       res.status(503).json({
-        error:
-          "Twilio is not configured. Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_FROM_NUMBER.",
+        error: "Twilio is not configured. Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_FROM_NUMBER.",
       });
       return;
     }
 
     if (!agentPhone) {
       res.status(503).json({
-        error:
-          "AGENT_PHONE_NUMBER is not configured. Bridged click-to-call requires the agent's phone number.",
+        error: "AGENT_PHONE_NUMBER is not configured. Bridged click-to-call requires the agent's phone number.",
       });
       return;
     }
 
-    const webhookBase = process.env["REPLIT_DEV_DOMAIN"]
-      ? `https://${process.env["REPLIT_DEV_DOMAIN"]}`
-      : `http://localhost:${process.env["PORT"] ?? 3000}`;
+    const webhookBase = getWebhookBase();
+    if (!webhookBase) {
+      res.status(503).json({
+        error: "Webhook base URL is not configured. Set PUBLIC_API_BASE_URL or REPLIT_DEV_DOMAIN.",
+      });
+      return;
+    }
 
     try {
       const client = twilio(accountSid, authToken);
-      // Bridged call: agent rings first, then connects to lead via /twilio/connect webhook
       const call = await client.calls.create({
         from: fromNumber,
         to: agentPhone,

@@ -133,18 +133,20 @@ router.post("/leads/bulk-sms", jwtGuard, async (req, res) => {
     const client = twilio(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN);
     let sent = 0;
     let failed = 0;
+    const sentLeadIds: string[] = [];
     for (const leadId of leadIds) {
       try {
         const [lead] = await db.select().from(leads).where(eq(leads.id, leadId));
         if (!lead) { failed++; continue; }
         await client.messages.create({ body: message, to: lead.phone, from: TWILIO_FROM_NUMBER });
         sent++;
+        sentLeadIds.push(leadId);
       } catch {
         failed++;
       }
     }
     logger.info({ sent, failed }, "Bulk SMS completed");
-    res.json({ sent, failed });
+    res.json({ sent, failed, sentLeadIds });
   } catch (err) {
     req.log.error({ err }, "Failed bulk SMS");
     res.status(500).json({ error: "Failed bulk SMS" });

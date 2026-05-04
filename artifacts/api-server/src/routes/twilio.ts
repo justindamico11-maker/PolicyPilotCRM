@@ -6,18 +6,29 @@ import { logger } from "../lib/logger";
 const router = Router();
 
 /**
+ * Returns the public base URL for Twilio webhook signature verification.
+ * Uses PUBLIC_API_BASE_URL (explicit env), then REPLIT_DEV_DOMAIN (dev).
+ */
+function getWebhookBase(): string {
+  if (process.env["PUBLIC_API_BASE_URL"]) {
+    return process.env["PUBLIC_API_BASE_URL"];
+  }
+  if (process.env["REPLIT_DEV_DOMAIN"]) {
+    return `https://${process.env["REPLIT_DEV_DOMAIN"]}`;
+  }
+  // Fall back to localhost — only valid in local dev, not reachable by Twilio
+  return `http://localhost:${process.env["PORT"] ?? 3000}`;
+}
+
+/**
  * Validates that an inbound webhook request genuinely came from Twilio.
  * Returns true in dev (no TWILIO_AUTH_TOKEN set).
- * In production, verifies the X-Twilio-Signature header using the Twilio SDK.
  */
 function validateTwilioRequest(req: Request): boolean {
   const authToken = process.env["TWILIO_AUTH_TOKEN"];
-  if (!authToken) return true; // Not configured — allow (dev / local testing)
+  if (!authToken) return true;
 
-  const webhookBase = process.env["REPLIT_DEV_DOMAIN"]
-    ? `https://${process.env["REPLIT_DEV_DOMAIN"]}`
-    : `http://localhost:${process.env["PORT"] ?? 3000}`;
-
+  const webhookBase = getWebhookBase();
   const fullUrl = `${webhookBase}${req.originalUrl}`;
   return twilio.validateExpressRequest(req, authToken, { url: fullUrl });
 }
