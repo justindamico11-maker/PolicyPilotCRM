@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import {
   ArrowLeft,
@@ -106,9 +106,19 @@ export default function Email() {
     staleTime: 30_000,
   });
 
-  const list = useQuery<{ messages: GmailMessage[] }>({
+  const list = useInfiniteQuery<
+    { messages: GmailMessage[]; nextPageToken: string | null },
+    Error
+  >({
     queryKey: ["gmail", "messages"],
-    queryFn: () => customFetch<{ messages: GmailMessage[] }>("/api/gmail/messages"),
+    initialPageParam: "",
+    queryFn: ({ pageParam }) => {
+      const qs = pageParam ? `?pageToken=${encodeURIComponent(String(pageParam))}` : "";
+      return customFetch<{ messages: GmailMessage[]; nextPageToken: string | null }>(
+        `/api/gmail/messages${qs}`,
+      );
+    },
+    getNextPageParam: (last) => last.nextPageToken ?? undefined,
     enabled: status.data?.connected === true,
     refetchInterval: 60_000,
     staleTime: 30_000,
@@ -206,7 +216,7 @@ export default function Email() {
     );
   }
 
-  const allMessages = list.data?.messages ?? [];
+  const allMessages = (list.data?.pages ?? []).flatMap((p) => p.messages);
   const q = search.trim().toLowerCase();
   const messages = q
     ? allMessages.filter(
@@ -496,6 +506,19 @@ export default function Email() {
             </div>
           )}
           </div>
+          {!q && list.hasNextPage && (
+            <div className="flex justify-center py-4">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => list.fetchNextPage()}
+                disabled={list.isFetchingNextPage}
+                data-testid="gmail-load-more"
+              >
+                {list.isFetchingNextPage ? "Loading…" : "Load more"}
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </div>

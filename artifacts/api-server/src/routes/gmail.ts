@@ -166,10 +166,16 @@ router.get("/gmail/messages", async (req, res) => {
       res.status(401).json({ error: "not_connected" });
       return;
     }
-    const max = Math.min(Number(req.query["limit"] ?? 20), 50);
-    const list = await gmailFetch<{ messages?: { id: string }[] }>(
+    // Default to 50 per page (was 20). Cap at 100 — fetching message
+    // metadata is one HTTP call per id, so anything bigger turns into
+    // a long fan-out and Gmail starts rate-limiting.
+    const max = Math.min(Math.max(Number(req.query["limit"] ?? 50), 1), 100);
+    const pageToken = typeof req.query["pageToken"] === "string" ? req.query["pageToken"] : "";
+    const params = new URLSearchParams({ maxResults: String(max), labelIds: "INBOX" });
+    if (pageToken) params.set("pageToken", pageToken);
+    const list = await gmailFetch<{ messages?: { id: string }[]; nextPageToken?: string }>(
       token,
-      `/gmail/v1/users/me/messages?maxResults=${max}&labelIds=INBOX`,
+      `/gmail/v1/users/me/messages?${params.toString()}`,
     );
     const ids = (list.messages ?? []).map((m) => m.id);
     const messages = await Promise.all(
@@ -192,7 +198,7 @@ router.get("/gmail/messages", async (req, res) => {
         };
       }),
     );
-    res.json({ messages });
+    res.json({ messages, nextPageToken: list.nextPageToken ?? null });
   } catch (err) {
     logger.error({ err }, "Failed to list Gmail messages");
     res.status(502).json({ error: "list_failed" });
