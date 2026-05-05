@@ -211,10 +211,10 @@ export default function Email() {
   const composeUrl = "https://mail.google.com/mail/?view=cm&fs=1";
 
   return (
-    <div className="flex flex-col h-full bg-[#F6F8FC]">
+    <div className="flex flex-col h-full bg-background">
       {/* Gmail-style top bar: brand on the left, fat search in the
           middle, account/actions on the right. */}
-      <div className="border-b border-border bg-card px-4 py-3 flex items-center gap-3">
+      <div className="border-b border-border bg-background px-4 py-3 flex items-center gap-3">
         <div className="flex items-center gap-2 w-56 flex-shrink-0">
           {openId ? (
             <Button variant="ghost" size="icon" className="h-9 w-9" onClick={() => setOpenId(null)}>
@@ -235,7 +235,7 @@ export default function Email() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search mail"
-              className="pl-9 pr-9 h-11 bg-[#EAF1FB] border-transparent focus-visible:bg-white focus-visible:border-primary/40 rounded-full"
+              className="pl-9 pr-9 h-11 bg-muted border-transparent focus-visible:bg-background focus-visible:border-primary/40 rounded-full"
               data-testid="gmail-search"
             />
             {search && (
@@ -274,7 +274,7 @@ export default function Email() {
       {/* Compose row — sits flush under the search bar like the
           left-rail Compose button in real Gmail. */}
       {!openId && (
-        <div className="px-4 pt-4">
+        <div className="px-4 pt-4 bg-background">
           <a
             href={composeUrl}
             target="_blank"
