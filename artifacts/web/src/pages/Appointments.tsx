@@ -72,6 +72,50 @@ export default function AppointmentsPage() {
   // affordances (phone editor, "Open lead", "Text in CRM").
   const isTask = (a: Pick<Appt, "leadId">) => !a.leadId;
 
+  // Color-code appointments by category, mirroring the user's
+  // Google-Calendar color scheme. We detect the category from the
+  // event title (case-insensitive keyword match). Order matters —
+  // "unsold follow up" must win over plain "unsold". Falls back to
+  // "client" for lead-linked appts, "task" for everything else.
+  type CategoryKey =
+    | "no_show"        // grape / purple
+    | "unsold_followup" // flamingo / pink
+    | "sold"           // yellow / banana
+    | "not_interested" // orange / tangerine
+    | "unsold"         // tomato / red
+    | "business"       // blue / blueberry
+    | "personal"       // granite / gray
+    | "client"         // default for lead appts
+    | "task";          // default for non-lead events
+  type CategoryStyle = {
+    label: string;
+    chip: string;     // calendar-grid pill bg + text + border
+    badge: string;    // small pill badge (list row + dialog)
+    swatch: string;   // legend dot bg color
+  };
+  const CATEGORY_STYLES: Record<CategoryKey, CategoryStyle> = {
+    no_show:         { label: "No show",         chip: "bg-purple-200 text-purple-900 border-purple-500 dark:bg-purple-950/60 dark:text-purple-200",        badge: "bg-purple-100 text-purple-800 dark:bg-purple-950/40 dark:text-purple-300",        swatch: "bg-purple-500" },
+    unsold_followup: { label: "Unsold follow-up",chip: "bg-pink-200 text-pink-900 border-pink-500 dark:bg-pink-950/60 dark:text-pink-200",                 badge: "bg-pink-100 text-pink-800 dark:bg-pink-950/40 dark:text-pink-300",                 swatch: "bg-pink-400" },
+    sold:            { label: "Sold",             chip: "bg-yellow-200 text-yellow-900 border-yellow-500 dark:bg-yellow-950/60 dark:text-yellow-200",       badge: "bg-yellow-100 text-yellow-800 dark:bg-yellow-950/40 dark:text-yellow-300",         swatch: "bg-yellow-400" },
+    not_interested:  { label: "Not interested",  chip: "bg-orange-200 text-orange-900 border-orange-500 dark:bg-orange-950/60 dark:text-orange-200",       badge: "bg-orange-100 text-orange-800 dark:bg-orange-950/40 dark:text-orange-300",         swatch: "bg-orange-500" },
+    unsold:          { label: "Unsold",           chip: "bg-red-200 text-red-900 border-red-500 dark:bg-red-950/60 dark:text-red-200",                     badge: "bg-red-100 text-red-800 dark:bg-red-950/40 dark:text-red-300",                     swatch: "bg-red-500" },
+    business:        { label: "Business meeting",chip: "bg-blue-200 text-blue-900 border-blue-500 dark:bg-blue-950/60 dark:text-blue-200",                 badge: "bg-blue-100 text-blue-800 dark:bg-blue-950/40 dark:text-blue-300",                 swatch: "bg-blue-500" },
+    personal:        { label: "Personal time",   chip: "bg-slate-300 text-slate-900 border-slate-500 dark:bg-slate-800 dark:text-slate-200",               badge: "bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-300",                swatch: "bg-slate-500" },
+    client:          { label: "Client",           chip: "bg-primary text-primary-foreground border-primary",                                                 badge: "bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300",                     swatch: "bg-primary" },
+    task:            { label: "Task",             chip: "bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200 border-amber-500",            badge: "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300",             swatch: "bg-amber-400" },
+  };
+  const categorize = (a: Pick<Appt, "leadId" | "leadName" | "notes">): CategoryKey => {
+    const hay = `${a.leadName ?? ""} ${a.notes ?? ""}`.toLowerCase();
+    if (/\bno[\s-]?show\b/.test(hay)) return "no_show";
+    if (/\bunsold\b.*\b(follow[\s-]?up|f\/u|fu)\b/.test(hay)) return "unsold_followup";
+    if (/\bnot[\s-]?interested\b/.test(hay)) return "not_interested";
+    if (/\bsold\b/.test(hay)) return "sold";
+    if (/\bunsold\b/.test(hay)) return "unsold";
+    if (/\bpersonal\b|\bbreak\b|\blunch\b|\bpto\b|\boff\b/.test(hay)) return "personal";
+    if (/\bmeeting\b|\bhuddle\b|\btraining\b|\bbusiness\b|\bteam\b|\bdial(ing)?\b/.test(hay)) return "business";
+    return isTask(a) ? "task" : "client";
+  };
+
   // Detail dialog: clicking an appointment (in either the calendar
   // grid or the side list) opens a read-only summary with quick
   // actions (call / text / open lead / edit / mark done / cancel).
@@ -389,18 +433,18 @@ export default function AppointmentsPage() {
             >
               {a.leadName || "Unnamed lead"}
             </p>
-            {isTask(a) ? (
-              <span
-                className="text-[10px] bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 px-1.5 py-0.5 rounded"
-                title="Calendar task (not linked to a CRM lead)"
-              >
-                Task
-              </span>
-            ) : (
-              <span className="text-[10px] bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300 px-1.5 py-0.5 rounded">
-                Client
-              </span>
-            )}
+            {(() => {
+              const cat = categorize(a);
+              const s = CATEGORY_STYLES[cat];
+              return (
+                <span
+                  className={cn("text-[10px] px-1.5 py-0.5 rounded", s.badge)}
+                  title={isTask(a) ? "Calendar task" : "Client appointment"}
+                >
+                  {s.label}
+                </span>
+              );
+            })()}
             {done && (
               <span className="text-[10px] bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded">
                 Done
@@ -589,18 +633,17 @@ export default function AppointmentsPage() {
                 </Button>
               </div>
             </div>
-            {/* Color legend so the user can decode the chips at a glance:
-                blue = client appointment, amber = task pulled from
-                Google Calendar (no linked lead), green = completed. */}
-            <div className="px-3 pb-2 flex items-center gap-3 text-[11px] text-muted-foreground">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block w-2.5 h-2.5 rounded-sm bg-primary" />
-                Client
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block w-2.5 h-2.5 rounded-sm bg-amber-400" />
-                Task
-              </span>
+            {/* Color legend — categories are detected from the event
+                title (e.g. "SOLD", "NO SHOW", "Unsold Follow Up") so
+                the user can simply name their Google Calendar events
+                and pick up the right swatch automatically. */}
+            <div className="px-3 pb-2 flex items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground flex-wrap">
+              {(["sold","unsold","unsold_followup","not_interested","no_show","business","personal"] as CategoryKey[]).map((k) => (
+                <span key={k} className="inline-flex items-center gap-1.5">
+                  <span className={cn("inline-block w-2.5 h-2.5 rounded-sm", CATEGORY_STYLES[k].swatch)} />
+                  {CATEGORY_STYLES[k].label}
+                </span>
+              ))}
               <span className="inline-flex items-center gap-1.5">
                 <span className="inline-block w-2.5 h-2.5 rounded-sm bg-emerald-300" />
                 Done
@@ -670,7 +713,8 @@ export default function AppointmentsPage() {
                       {dayAppts.slice(0, 3).map((a) => {
                         const past = new Date(a.date) < now;
                         const done = !!a.completedAt;
-                        const task = isTask(a);
+                        const cat = categorize(a);
+                        const catChip = CATEGORY_STYLES[cat].chip;
                         return (
                           <button
                             type="button"
@@ -683,16 +727,14 @@ export default function AppointmentsPage() {
                               e.stopPropagation();
                               setViewing(a);
                             }}
-                            title={`${format(new Date(a.date), "h:mm a")} ${a.leadName || "Lead"}${task ? " (task)" : ""} — click to view`}
+                            title={`${format(new Date(a.date), "h:mm a")} ${a.leadName || "Lead"} · ${CATEGORY_STYLES[cat].label} — click to view`}
                             className={cn(
                               "text-[10px] leading-tight rounded-sm px-1.5 py-[2px] truncate flex items-center gap-1 text-left hover:ring-1 hover:ring-emerald-400/60 transition-shadow border-l-2",
                               done
                                 ? "bg-emerald-100 text-emerald-700 line-through border-emerald-400"
                                 : past
-                                  ? "bg-muted text-muted-foreground border-muted-foreground/40"
-                                  : task
-                                    ? "bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200 border-amber-500"
-                                    : "bg-primary text-primary-foreground border-primary",
+                                  ? cn(catChip, "opacity-60")
+                                  : catChip,
                             )}
                             data-testid={`cal-appt-${a.id}`}
                           >
@@ -916,15 +958,14 @@ export default function AppointmentsPage() {
                     {format(d, "EEEE, MMM d · h:mm a")}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {task ? (
-                      <span className="text-[11px] bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 px-2 py-0.5 rounded-full">
-                        Task
-                      </span>
-                    ) : (
-                      <span className="text-[11px] bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300 px-2 py-0.5 rounded-full">
-                        Client appointment
-                      </span>
-                    )}
+                    {(() => {
+                      const cat = categorize(v);
+                      return (
+                        <span className={cn("text-[11px] px-2 py-0.5 rounded-full", CATEGORY_STYLES[cat].badge)}>
+                          {CATEGORY_STYLES[cat].label}
+                        </span>
+                      );
+                    })()}
                     {done && (
                       <span className="text-[11px] bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 px-2 py-0.5 rounded-full">
                         Completed
