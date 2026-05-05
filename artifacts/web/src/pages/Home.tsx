@@ -6,7 +6,6 @@ import {
   TrendingUp,
   TrendingDown,
   DollarSign,
-  Wallet,
   Trophy,
   CalendarDays,
   ChevronRight,
@@ -412,19 +411,23 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Your Cut — same layout as the panel on the left so the two
-              big numbers line up visually. We stop click propagation on
-              the inner button so its own dialog opens instead of the
-              outer "net" one. */}
+          {/* Your Cut — same layout as the panel on the left so the
+              two big numbers line up visually. The commission editor
+              now lives inline under the headline so the agent can
+              tweak their cut without leaving the dashboard. While
+              editing, the outer click-to-open-dialog is suppressed so
+              the inputs behave normally. */}
           <div
             className="md:border-l md:pl-6"
-            role="button"
-            tabIndex={0}
+            role={editingPct ? undefined : "button"}
+            tabIndex={editingPct ? undefined : 0}
             onClick={(e) => {
+              if (editingPct) return;
               e.stopPropagation();
               setSalesDialog("yourCut");
             }}
             onKeyDown={(e) => {
+              if (editingPct) return;
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
                 e.stopPropagation();
@@ -433,7 +436,7 @@ export default function HomePage() {
             }}
             data-testid="tile-cut"
           >
-            <div className="flex items-center justify-between mb-1">
+            <div className="flex items-center justify-between mb-1 gap-2">
               <div className="flex items-center gap-2">
                 <Trophy className="w-4 h-4 text-amber-600" />
                 <h2 className="text-sm font-semibold text-foreground">
@@ -453,6 +456,93 @@ export default function HomePage() {
             >
               {isLoading ? "—" : fmtMoney(summary.yourCut)}
             </div>
+
+            {/* Inline commission editor. Sits right under the headline
+                so it's directly attached to the percentage shown
+                above. All buttons stopPropagation so clicks here do
+                not open the breakdown dialog. */}
+            <div
+              className="mt-4 rounded-lg border bg-muted/30 p-3"
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between mb-2">
+                <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                  Commission rate
+                </div>
+                {!editingPct && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setEditingPct(true);
+                    }}
+                    data-testid="commission-edit"
+                  >
+                    <Pencil className="w-3 h-3 mr-1" /> Edit
+                  </Button>
+                )}
+              </div>
+              {editingPct ? (
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step={0.5}
+                      value={pctDraft}
+                      onChange={(e) => setPctDraft(e.target.value)}
+                      disabled={savingPct}
+                      className="pr-8 h-8"
+                      data-testid="commission-input"
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground pointer-events-none">
+                      %
+                    </span>
+                  </div>
+                  <Button
+                    size="sm"
+                    className="h-8"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      savePct();
+                    }}
+                    disabled={savingPct}
+                    data-testid="commission-save"
+                  >
+                    <Check className="w-4 h-4" />
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setEditingPct(false);
+                      setPctDraft(String(profile?.commissionPercent ?? 0));
+                    }}
+                    disabled={savingPct}
+                  >
+                    <X className="w-4 h-4" />
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex items-baseline gap-1">
+                  <span className="text-2xl font-bold text-foreground tabular-nums">
+                    {summary.commissionPercent}
+                  </span>
+                  <span className="text-sm text-muted-foreground">%</span>
+                  <span className="ml-2 text-[11px] text-muted-foreground">
+                    of every net annual premium dollar
+                  </span>
+                </div>
+              )}
+            </div>
+
             <div className="pt-4 mt-4 border-t grid grid-cols-2 gap-4">
               <div>
                 <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
@@ -580,90 +670,11 @@ export default function HomePage() {
           "this week" (matches how agents talk about those metrics). */}
       <ActivitySection />
 
-      {/* Commission editor + recent sold list */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      {/* Recent sold list — used to share this row with a separate
+          Commission Rate card; that editor now lives inline inside
+          the "Your Cut" tile above, so the list spans full width. */}
+      <div>
         <div className="bg-card border rounded-xl p-5">
-          <div className="flex items-center gap-2 mb-1">
-            <Wallet className="w-4 h-4 text-amber-600" />
-            <h2 className="text-sm font-semibold text-foreground">
-              Commission Rate
-            </h2>
-          </div>
-          <p className="text-xs text-muted-foreground mb-4">
-            Your share of every annual premium. Used to compute "Your Cut" on the
-            dashboard.
-          </p>
-
-          {editingPct ? (
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Input
-                  type="number"
-                  min={0}
-                  max={100}
-                  step={0.5}
-                  value={pctDraft}
-                  onChange={(e) => setPctDraft(e.target.value)}
-                  disabled={savingPct}
-                  className="pr-8"
-                  data-testid="commission-input"
-                />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground pointer-events-none">
-                  %
-                </span>
-              </div>
-              <Button
-                size="sm"
-                onClick={savePct}
-                disabled={savingPct}
-                data-testid="commission-save"
-              >
-                <Check className="w-4 h-4" />
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setEditingPct(false);
-                  setPctDraft(String(profile?.commissionPercent ?? 0));
-                }}
-                disabled={savingPct}
-              >
-                <X className="w-4 h-4" />
-              </Button>
-            </div>
-          ) : (
-            <div className="flex items-baseline justify-between">
-              <div className="flex items-baseline gap-1">
-                <span className="text-3xl font-bold text-foreground">
-                  {summary.commissionPercent}
-                </span>
-                <span className="text-lg text-muted-foreground">%</span>
-              </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setEditingPct(true)}
-                data-testid="commission-edit"
-              >
-                <Pencil className="w-3.5 h-3.5 mr-1" />
-                Edit
-              </Button>
-            </div>
-          )}
-
-          <div className="mt-5 pt-4 border-t space-y-1.5 text-xs text-muted-foreground">
-            <Row label="Net premium" value={fmtMoney(summary.netPremium)} />
-            <Row
-              label={`× ${summary.commissionPercent}%`}
-              value={fmtMoney(summary.yourCut)}
-              bold
-            />
-          </div>
-        </div>
-
-        {/* Recent sold list */}
-        <div className="bg-card border rounded-xl p-5 lg:col-span-2">
           <div className="flex items-center justify-between mb-3">
             <div>
               <h2 className="text-sm font-semibold text-foreground">
