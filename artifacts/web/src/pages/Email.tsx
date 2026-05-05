@@ -16,6 +16,15 @@ import {
 import { customFetch } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
@@ -62,6 +71,9 @@ export default function Email() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [search, setSearch] = useState("");
+  const [composeOpen, setComposeOpen] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [draft, setDraft] = useState({ to: "", subject: "", body: "" });
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -206,9 +218,40 @@ export default function Email() {
     : allMessages;
   const openMessage = openId ? detail.data : null;
 
-  // Compose externally — our OAuth scope is read-only, so we open
-  // Gmail's full composer in a new tab rather than send from here.
-  const composeUrl = "https://mail.google.com/mail/?view=cm&fs=1";
+  async function sendDraft() {
+    if (!draft.to.trim()) {
+      toast({ title: "Add a recipient", variant: "destructive" });
+      return;
+    }
+    setSending(true);
+    try {
+      await customFetch("/api/gmail/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(draft),
+      });
+      toast({ title: "Email sent" });
+      setComposeOpen(false);
+      setDraft({ to: "", subject: "", body: "" });
+      // Sent items don't show up in INBOX, but refetch so the agent
+      // sees any auto-replies that come back quickly.
+      qc.invalidateQueries({ queryKey: ["gmail", "messages"] });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Try again";
+      // The most common failure is "send_scope_missing" — surfaced
+      // when the user authorized us before we added gmail.send.
+      const needsReauth = msg.includes("send_scope_missing") || msg.includes("403");
+      toast({
+        title: needsReauth ? "Reconnect Gmail to send" : "Couldn't send",
+        description: needsReauth
+          ? "Disconnect and sign in again to grant send permission."
+          : msg,
+        variant: "destructive",
+      });
+    } finally {
+      setSending(false);
+    }
+  }
 
   return (
     <div className="flex flex-col h-full bg-background">
@@ -275,18 +318,79 @@ export default function Email() {
           left-rail Compose button in real Gmail. */}
       {!openId && (
         <div className="px-4 pt-4 bg-background">
-          <a
-            href={composeUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            type="button"
+            onClick={() => setComposeOpen(true)}
             className="inline-flex items-center gap-2 rounded-2xl bg-[#C2E7FF] hover:bg-[#A8DBFF] text-[#001D35] px-5 py-3 text-sm font-medium shadow-sm transition-colors"
             data-testid="gmail-compose"
           >
             <Pencil className="w-4 h-4" />
             Compose
-          </a>
+          </button>
         </div>
       )}
+
+      <Dialog open={composeOpen} onOpenChange={setComposeOpen}>
+        <DialogContent className="sm:max-w-2xl p-0 gap-0 overflow-hidden">
+          <DialogHeader className="px-5 py-3 border-b">
+            <DialogTitle className="text-base font-medium">New message</DialogTitle>
+          </DialogHeader>
+          <div className="px-5 py-3 space-y-2">
+            <div className="flex items-center gap-3 border-b pb-2">
+              <Label className="text-xs text-muted-foreground w-14">From</Label>
+              <span className="text-sm text-foreground truncate">
+                {status.data.email ?? "(connected account)"}
+              </span>
+            </div>
+            <div className="flex items-center gap-3 border-b pb-2">
+              <Label htmlFor="compose-to" className="text-xs text-muted-foreground w-14">
+                To
+              </Label>
+              <Input
+                id="compose-to"
+                value={draft.to}
+                onChange={(e) => setDraft((d) => ({ ...d, to: e.target.value }))}
+                placeholder="recipient@example.com"
+                className="flex-1 border-0 shadow-none focus-visible:ring-0 px-0 h-8"
+                data-testid="compose-to"
+              />
+            </div>
+            <div className="flex items-center gap-3 border-b pb-2">
+              <Label htmlFor="compose-subject" className="text-xs text-muted-foreground w-14">
+                Subject
+              </Label>
+              <Input
+                id="compose-subject"
+                value={draft.subject}
+                onChange={(e) => setDraft((d) => ({ ...d, subject: e.target.value }))}
+                className="flex-1 border-0 shadow-none focus-visible:ring-0 px-0 h-8"
+                data-testid="compose-subject"
+              />
+            </div>
+            <Textarea
+              value={draft.body}
+              onChange={(e) => setDraft((d) => ({ ...d, body: e.target.value }))}
+              placeholder="Write your message…"
+              rows={12}
+              className="border-0 shadow-none focus-visible:ring-0 px-0 resize-none min-h-[240px]"
+              data-testid="compose-body"
+            />
+          </div>
+          <DialogFooter className="px-5 py-3 border-t bg-muted/30 flex justify-between sm:justify-between">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setComposeOpen(false)}
+              disabled={sending}
+            >
+              Discard
+            </Button>
+            <Button onClick={sendDraft} disabled={sending} data-testid="compose-send">
+              {sending ? "Sending…" : "Send"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {openId ? (
         <div className="flex-1 overflow-y-auto p-6">

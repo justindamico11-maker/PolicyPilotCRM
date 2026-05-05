@@ -12,7 +12,7 @@
  * (see routes/index.ts) because Google's redirect has no Authorization
  * header. CSRF protection comes from the HMAC-signed `state`.
  */
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, json } from "express";
 import {
   buildAuthUrl,
   disconnectUser,
@@ -196,6 +196,96 @@ router.get("/gmail/messages", async (req, res) => {
   } catch (err) {
     logger.error({ err }, "Failed to list Gmail messages");
     res.status(502).json({ error: "list_failed" });
+  }
+});
+
+/** RFC 2822 builder — Gmail's send API takes a base64url-encoded raw
+ *  MIME message. We keep it text/plain to avoid HTML-escape footguns. */
+function buildRawMessage(opts: {
+  from: string;
+  to: string;
+  cc?: string;
+  bcc?: string;
+  subject: string;
+  body: string;
+}): string {
+  const headers = [
+    `From: ${opts.from}`,
+    `To: ${opts.to}`,
+    opts.cc ? `Cc: ${opts.cc}` : null,
+    opts.bcc ? `Bcc: ${opts.bcc}` : null,
+    `Subject: ${opts.subject}`,
+    "MIME-Version: 1.0",
+    'Content-Type: text/plain; charset="UTF-8"',
+    "Content-Transfer-Encoding: 7bit",
+  ]
+    .filter(Boolean)
+    .join("\r\n");
+  const mime = `${headers}\r\n\r\n${opts.body}`;
+  return Buffer.from(mime, "utf8")
+    .toString("base64")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
+type SendBody = { to?: unknown; cc?: unknown; bcc?: unknown; subject?: unknown; body?: unknown };
+
+router.post("/gmail/send", json(), async (req, res) => {
+  try {
+    const token = await getAccessTokenForUser(req.userId!);
+    if (!token) {
+      res.status(401).json({ error: "not_connected" });
+      return;
+    }
+    const b = (req.body ?? {}) as SendBody;
+    const to = typeof b.to === "string" ? b.to.trim() : "";
+    if (!to) {
+      res.status(400).json({ error: "invalid_input", message: "Recipient is required" });
+      return;
+    }
+    const status = await getUserStatus(req.userId!);
+    if (!status.email) {
+      res.status(400).json({ error: "no_sender_email" });
+      return;
+    }
+    const raw = buildRawMessage({
+      from: status.email,
+      to,
+      cc: typeof b.cc === "string" && b.cc ? b.cc : undefined,
+      bcc: typeof b.bcc === "string" && b.bcc ? b.bcc : undefined,
+      subject: typeof b.subject === "string" ? b.subject : "",
+      body: typeof b.body === "string" ? b.body : "",
+    });
+    const resp = await fetch(
+      "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ raw }),
+      },
+    );
+    if (!resp.ok) {
+      const text = await resp.text().catch(() => "");
+      // 403 here typically means the user authorized us *before* we
+      // added the gmail.send scope — surface a clear "reconnect"
+      // signal so the UI can prompt them to re-grant.
+      if (resp.status === 403) {
+        res.status(403).json({ error: "send_scope_missing" });
+        return;
+      }
+      logger.error({ status: resp.status, text }, "Gmail send failed");
+      res.status(502).json({ error: "send_failed" });
+      return;
+    }
+    const data = (await resp.json()) as { id?: string };
+    res.json({ ok: true, id: data.id ?? null });
+  } catch (err) {
+    logger.error({ err }, "Gmail send threw");
+    res.status(500).json({ error: "send_failed" });
   }
 });
 

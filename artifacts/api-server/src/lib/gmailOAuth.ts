@@ -32,6 +32,7 @@ const CLIENT_SECRET = process.env["GOOGLE_CLIENT_SECRET"] ?? "";
 
 const SCOPES = [
   "https://www.googleapis.com/auth/gmail.readonly",
+  "https://www.googleapis.com/auth/gmail.send",
   "https://www.googleapis.com/auth/userinfo.email",
 ];
 
