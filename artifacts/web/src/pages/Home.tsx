@@ -94,7 +94,7 @@ export default function HomePage() {
   //                and the API auto-extends to "now".
   //   - "month"  → user scrolled back via the calendar; we send an
   //                explicit [start, end) window for that calendar month.
-  const [period, setPeriod] = useState<Period>("week");
+  const [period, setPeriod] = useState<Period>("day");
   const [pickedMonth, setPickedMonth] = useState<{ year: number; month: number } | null>(null);
 
   // Build the actual API query input based on the active mode.
@@ -280,8 +280,8 @@ export default function HomePage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Tile
           label="Leads Sold"
-          sub={`${summary.soldCount} sold ${windowSubLabel}`}
-          value={fmtMoney(summary.soldPremium)}
+          sub={`${fmtMoney(summary.soldPremium)} premium ${windowSubLabel}`}
+          value={String(summary.soldCount)}
           accent="emerald"
           Icon={TrendingUp}
           loading={isLoading}
@@ -289,8 +289,8 @@ export default function HomePage() {
         />
         <Tile
           label="Cancellations"
-          sub={`${summary.cancelledCount} cancelled`}
-          value={fmtMoney(summary.cancelledPremium)}
+          sub={`${fmtMoney(summary.cancelledPremium)} premium`}
+          value={String(summary.cancelledCount)}
           accent="rose"
           Icon={TrendingDown}
           loading={isLoading}
@@ -694,7 +694,7 @@ function ActivitySection() {
   const qc = useQueryClient();
   // Independent period from the sales section above so the agent can,
   // e.g., look at this month's sales but today's outreach activity.
-  const [period, setPeriod] = useState<Period>("week");
+  const [period, setPeriod] = useState<Period>("day");
   const queryInput = useMemo(() => ({ period }), [period]);
   const { data, isLoading } = useGetActivityDashboard(queryInput, {
     query: {
