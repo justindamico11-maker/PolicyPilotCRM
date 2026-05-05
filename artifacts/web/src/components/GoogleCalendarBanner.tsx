@@ -18,6 +18,14 @@ import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { CalendarCheck, RefreshCw, Unlink } from "lucide-react";
 import { customFetch, getListAppointmentsQueryKey } from "@workspace/api-client-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 type Status = {
   configured: boolean;
@@ -30,7 +38,18 @@ function call<T = any>(path: string, init?: RequestInit): Promise<T> {
   return customFetch<T>(path, init);
 }
 
-export function GoogleCalendarBanner() {
+/**
+ * `variant` controls which slice of the OAuth state this instance
+ * renders, so the page can put the small "signed in" chip up in the
+ * header while leaving the bigger "Connect" CTA banner above the
+ * content area:
+ *   - "banner": only render the disconnected CTA (full-width banner)
+ *   - "chip":   only render the connected pill chip
+ *   - default:  render whichever matches the current state (legacy)
+ */
+export function GoogleCalendarBanner({
+  variant,
+}: { variant?: "banner" | "chip" } = {}) {
   const { toast } = useToast();
   const qc = useQueryClient();
   const [status, setStatus] = useState<Status | null>(null);
@@ -117,6 +136,7 @@ export function GoogleCalendarBanner() {
   }
 
   if (!status.connected) {
+    if (variant === "chip") return null;
     return (
       <div className="mb-4 flex items-center gap-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm">
         <svg className="h-5 w-5 flex-shrink-0" viewBox="0 0 48 48" aria-hidden="true">
@@ -138,27 +158,53 @@ export function GoogleCalendarBanner() {
     );
   }
 
+  // Connected state: render a compact pill-shaped chip instead of a
+  // full-width banner. Sync / disconnect live in a dropdown so the
+  // header stays uncluttered but the actions are still one tap away.
+  if (variant === "banner") return null;
   return (
-    <div className="mb-4 flex items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm">
-      <CalendarCheck className="h-5 w-5 flex-shrink-0 text-emerald-600" />
-      <div className="flex-1 min-w-0">
-        <p className="font-medium text-emerald-900 truncate">
-          Synced with {status.email ?? "your Google Calendar"}
-        </p>
-        <p className="mt-0.5 text-xs text-emerald-800">
-          {status.lastSyncedAt
-            ? `Last sync ${new Date(status.lastSyncedAt).toLocaleString()}`
-            : "Waiting for first poll"}
-        </p>
-      </div>
-      <Button size="sm" variant="outline" onClick={syncNow} disabled={busy}>
-        <RefreshCw className={`mr-1 h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
-        Sync now
-      </Button>
-      <Button size="sm" variant="ghost" onClick={disconnect} disabled={busy} className="text-muted-foreground hover:text-destructive">
-        <Unlink className="mr-1 h-3.5 w-3.5" />
-        Disconnect
-      </Button>
-    </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100 transition-colors"
+          title={
+            status.email
+              ? `Signed in to Google Calendar as ${status.email}`
+              : "Signed in to Google Calendar"
+          }
+          data-testid="gcal-status-chip"
+        >
+          <CalendarCheck className="h-3.5 w-3.5 text-emerald-600" />
+          <span>Google Calendar</span>
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuLabel className="font-normal">
+          <div className="text-[11px] text-muted-foreground">Signed in as</div>
+          <div className="truncate text-sm font-medium">
+            {status.email ?? "Google Calendar"}
+          </div>
+          <div className="mt-1 text-[10px] text-muted-foreground">
+            {status.lastSyncedAt
+              ? `Last sync ${new Date(status.lastSyncedAt).toLocaleString()}`
+              : "Waiting for first poll"}
+          </div>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={syncNow} disabled={busy}>
+          <RefreshCw className={`mr-2 h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
+          Sync now
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={disconnect}
+          disabled={busy}
+          className="text-destructive focus:text-destructive"
+        >
+          <Unlink className="mr-2 h-3.5 w-3.5" />
+          Disconnect
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

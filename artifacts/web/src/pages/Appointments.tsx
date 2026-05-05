@@ -363,12 +363,17 @@ export default function AppointmentsPage() {
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6">
       <div className="mb-4 flex items-start justify-between gap-3 flex-wrap">
-        <div>
-          <h1 className="text-xl font-bold text-foreground">Appointments</h1>
-          <p className="text-sm text-muted-foreground">
-            {upcoming.length} upcoming
-            {past.length > 0 && ` · ${past.length} past`}
-          </p>
+        <div className="flex items-center gap-2 flex-wrap">
+          <div>
+            <h1 className="text-xl font-bold text-foreground">Appointments</h1>
+            <p className="text-sm text-muted-foreground">
+              {upcoming.length} upcoming
+              {past.length > 0 && ` · ${past.length} past`}
+            </p>
+          </div>
+          {/* Tiny "signed in to Google Calendar" chip — null when not
+              connected; the full Connect banner renders below instead. */}
+          <GoogleCalendarBanner variant="chip" />
         </div>
         {/* View toggle — calendar grid vs flat list. */}
         <div className="inline-flex rounded-lg border bg-card p-0.5">
@@ -401,7 +406,7 @@ export default function AppointmentsPage() {
         </div>
       </div>
 
-      <GoogleCalendarBanner />
+      <GoogleCalendarBanner variant="banner" />
 
       {isLoading ? (
         <div className="text-center py-12 text-muted-foreground text-sm">
