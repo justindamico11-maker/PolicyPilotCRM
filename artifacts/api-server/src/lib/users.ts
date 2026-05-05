@@ -91,6 +91,8 @@ export type PublicProfile = {
   phoneNumber: string;
   displayName: string;
   tutorialSeenAt: string | null;
+  aiAutoReplyEnabled: boolean;
+  aiAutoBookEnabled: boolean;
 };
 
 export function toPublicProfile(u: User): PublicProfile {
@@ -102,6 +104,8 @@ export function toPublicProfile(u: User): PublicProfile {
     phoneNumber: u.phoneNumber,
     displayName: u.displayName || formatDisplayName(u),
     tutorialSeenAt: u.tutorialSeenAt ? u.tutorialSeenAt.toISOString() : null,
+    aiAutoReplyEnabled: u.aiAutoReplyEnabled,
+    aiAutoBookEnabled: u.aiAutoBookEnabled,
   };
 }
 

@@ -9,10 +9,11 @@ import {
   UsersRound,
   ScrollText,
   PlayCircle,
+  Bot,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
-import { useGetPipelineStats } from "@workspace/api-client-react";
+import { customFetch, useGetPipelineStats } from "@workspace/api-client-react";
 import { useUser, useClerk } from "@clerk/react";
 import ThemeToggle from "@/components/ThemeToggle";
 import Logo from "@/components/Logo";
@@ -23,6 +24,7 @@ import { fetchMyProfile, type UserProfile } from "@/lib/api-users";
 const NAV = [
   { href: "/", label: "Pipeline", icon: BarChart3 },
   { href: "/appointments", label: "Appointments", icon: Calendar },
+  { href: "/drafts", label: "AI Drafts", icon: Bot },
   { href: "/import", label: "Import Leads", icon: Upload },
   { href: "/scripts", label: "Call Scripts", icon: ScrollText },
   { href: "/team", label: "Team", icon: UsersRound },
@@ -41,6 +43,16 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     queryFn: fetchMyProfile,
     staleTime: 30_000,
   });
+
+  // Pending AI draft count drives the small badge in the nav so the agent sees
+  // unread suggestions without leaving the page they're on.
+  const { data: pendingDrafts = [] } = useQuery<{ id: string }[]>({
+    queryKey: ["ai-drafts", "pending"],
+    queryFn: () => customFetch<{ id: string }[]>(`/api/ai/drafts?status=pending`),
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+  });
+  const draftCount = pendingDrafts.length;
 
   const [tutorialOpen, setTutorialOpen] = useState(false);
   // Auto-open the tutorial the very first time we see a profile that has
@@ -88,6 +100,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <nav className="flex-1 px-2 pt-4 space-y-0.5">
           {NAV.map(({ href, label, icon: Icon }) => {
             const active = href === "/" ? location === "/" : location.startsWith(href);
+            const showDraftBadge = href === "/drafts" && draftCount > 0;
             return (
               <Link key={href} href={href} className={cn(
                   "group flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors",
@@ -99,7 +112,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                     "w-4 h-4 flex-shrink-0 transition-colors",
                     active ? "text-sidebar-primary" : "text-sidebar-foreground/50 group-hover:text-sidebar-foreground/80"
                   )} />
-                  {label}
+                  <span className="flex-1">{label}</span>
+                  {showDraftBadge && (
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-primary/20 text-sidebar-primary">
+                      {draftCount}
+                    </span>
+                  )}
               </Link>
             );
           })}

@@ -8,7 +8,20 @@ export type UserProfile = {
   phoneNumber: string;
   displayName: string;
   tutorialSeenAt: string | null;
+  aiAutoReplyEnabled: boolean;
+  aiAutoBookEnabled: boolean;
 };
+
+export function updateAiSettings(input: {
+  aiAutoReplyEnabled?: boolean;
+  aiAutoBookEnabled?: boolean;
+}): Promise<UserProfile> {
+  return customFetch("/api/users/me/ai-settings", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
 
 export function markTutorialSeen(): Promise<UserProfile> {
   return customFetch("/api/users/me/tutorial-seen", { method: "POST" });

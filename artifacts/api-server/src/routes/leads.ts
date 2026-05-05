@@ -1,10 +1,26 @@
 import { Router } from "express";
 import { eq, ilike, or, and, inArray } from "drizzle-orm";
-import { db, leads, LEAD_STAGES, LEAD_FRESHNESS } from "@workspace/db";
+import { db, leads, callScripts, leadActivity, LEAD_STAGES, LEAD_FRESHNESS } from "@workspace/db";
 import type { LeadStage, LeadFreshness } from "@workspace/db";
 import { randomUUID } from "crypto";
 import { logger } from "../lib/logger";
-import { getVisibleUserIds } from "../lib/team";
+import { getVisibleUserIds, getUserTeamIds } from "../lib/team";
+import { personalize } from "../lib/personalize";
+import { sendSmsViaTwilio } from "../lib/twilioSend";
+
+/** Load a script ONLY if it's owned by the requester or shared on a team
+ *  they belong to. Prevents bulk-sms from leaking another tenant's script
+ *  body into a sender's outbound activity log via a guessed scriptId. */
+async function loadVisibleScript(userId: string, scriptId: string) {
+  const teamIds = await getUserTeamIds(userId);
+  const visibilityConditions = [eq(callScripts.ownerUserId, userId)];
+  if (teamIds.length > 0) visibilityConditions.push(inArray(callScripts.teamId, teamIds));
+  const [row] = await db
+    .select({ id: callScripts.id, content: callScripts.content })
+    .from(callScripts)
+    .where(and(eq(callScripts.id, scriptId), or(...visibilityConditions)));
+  return row ?? null;
+}
 
 const router = Router();
 
@@ -125,28 +141,58 @@ router.post("/leads/import", async (req, res) => {
   }
 });
 
+/**
+ * Bulk SMS — supports two modes:
+ *   A) Flat message: pass `message` and the same text goes to every lead.
+ *   B) Script-aware: pass `freshScriptId` and/or `agedScriptId` and each lead
+ *      gets the script matching its `freshness` label, with placeholders
+ *      ({{firstName}}, {{name}}, {{mortgageCompany}}, {{loanAmount}}, etc.)
+ *      substituted from that lead's record.
+ *
+ * Logs every send into lead_activity as `sms_out` so the unified Activity
+ * timeline shows the bulk send alongside one-off texts. Throttled to ~5/sec
+ * to stay under Twilio's default account TPS.
+ */
 router.post("/leads/bulk-sms", async (req, res) => {
   try {
     const userId = req.userId!;
-    const { leadIds, message } = req.body as { leadIds: string[]; message: string };
-    if (!Array.isArray(leadIds) || leadIds.length === 0 || !message) {
-      res.status(400).json({ error: "leadIds and message are required" });
+    const { leadIds, message, freshScriptId, agedScriptId } = req.body as {
+      leadIds: string[];
+      message?: string;
+      freshScriptId?: string;
+      agedScriptId?: string;
+    };
+    if (!Array.isArray(leadIds) || leadIds.length === 0) {
+      res.status(400).json({ error: "leadIds is required" });
       return;
     }
     if (leadIds.length > 500) {
       res.status(400).json({ error: "Cannot send to more than 500 leads at once" });
       return;
     }
-    const TWILIO_ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID;
-    const TWILIO_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN;
-    const TWILIO_FROM_NUMBER = process.env.TWILIO_FROM_NUMBER;
-    if (!TWILIO_ACCOUNT_SID || !TWILIO_AUTH_TOKEN || !TWILIO_FROM_NUMBER) {
-      res.json({ sent: 0, failed: leadIds.length, error: "Twilio not configured" });
+    const usingScripts = Boolean(freshScriptId || agedScriptId);
+    if (!usingScripts && !message) {
+      res.status(400).json({ error: "Provide either message or at least one script id" });
       return;
     }
+
+    // Load scripts up front (one query each) so we don't hit the DB per lead.
+    // Crucially, enforce visibility — owner OR same-team — so a guessed
+    // scriptId can't be used to read+broadcast another tenant's private content.
+    let freshScript: { content: string } | null = null;
+    let agedScript: { content: string } | null = null;
+    if (freshScriptId) {
+      const s = await loadVisibleScript(userId, freshScriptId);
+      if (!s) { res.status(404).json({ error: "Fresh script not found" }); return; }
+      freshScript = { content: s.content };
+    }
+    if (agedScriptId) {
+      const s = await loadVisibleScript(userId, agedScriptId);
+      if (!s) { res.status(404).json({ error: "Aged script not found" }); return; }
+      agedScript = { content: s.content };
+    }
+
     const visibleIds = await getVisibleUserIds(userId);
-    const twilio = (await import("twilio")).default;
-    const client = twilio(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN);
     let sent = 0;
     let failed = 0;
     const sentLeadIds: string[] = [];
@@ -156,14 +202,42 @@ router.post("/leads/bulk-sms", async (req, res) => {
           and(eq(leads.id, leadId), inArray(leads.userId, visibleIds))
         );
         if (!lead) { failed++; continue; }
-        await client.messages.create({ body: message, to: lead.phone, from: TWILIO_FROM_NUMBER });
-        sent++;
-        sentLeadIds.push(leadId);
-      } catch {
+
+        // Pick the right body for this lead, falling back to flat message.
+        let body: string | null = null;
+        if (usingScripts) {
+          const script = lead.freshness === "aged" ? agedScript : freshScript;
+          if (script) body = personalize(script.content, lead);
+          else if (message) body = personalize(message, lead);
+        } else if (message) {
+          body = personalize(message, lead);
+        }
+        if (!body || !body.trim()) { failed++; continue; }
+
+        const result = await sendSmsViaTwilio(lead.phone, body);
+        if (result.success) {
+          sent++;
+          sentLeadIds.push(leadId);
+          // Log into the unified activity timeline so the agent sees what was sent.
+          db.insert(leadActivity).values({
+            leadId,
+            userId,
+            type: "sms_out",
+            content: body,
+            success: true,
+          }).catch((e: unknown) => logger.warn({ err: e }, "Failed to log bulk SMS activity"));
+        } else {
+          failed++;
+        }
+        // Throttle to ~5 messages/second to stay well under Twilio's
+        // default per-account rate limit (1 msg/sec for trial / 10/sec paid).
+        await new Promise((r) => setTimeout(r, 200));
+      } catch (e) {
+        logger.warn({ err: e, leadId }, "Bulk SMS: per-lead send failed");
         failed++;
       }
     }
-    logger.info({ sent, failed }, "Bulk SMS completed");
+    logger.info({ sent, failed, usingScripts }, "Bulk SMS completed");
     res.json({ sent, failed, sentLeadIds });
   } catch (err) {
     req.log.error({ err }, "Failed bulk SMS");

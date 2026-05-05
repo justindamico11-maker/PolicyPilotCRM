@@ -9,4 +9,5 @@
 export interface BulkSmsResult {
   sent: number;
   failed: number;
+  sentLeadIds?: string[];
 }

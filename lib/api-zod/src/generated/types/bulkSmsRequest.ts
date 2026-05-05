@@ -8,5 +8,10 @@
 
 export interface BulkSmsRequest {
   leadIds: string[];
-  message: string;
+  /** Flat fallback message used when no script IDs provided. */
+  message?: string;
+  /** Script (with placeholders) sent to leads labeled "fresh". */
+  freshScriptId?: string;
+  /** Script (with placeholders) sent to leads labeled "aged". */
+  agedScriptId?: string;
 }

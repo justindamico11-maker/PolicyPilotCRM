@@ -4,12 +4,13 @@ import { Search, Phone, MessageSquare, ChevronRight, UserCheck, Plus, Send, Spar
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   useListLeads,
   getListLeadsQueryKey,
@@ -17,8 +18,38 @@ import {
   getGetPipelineStatsQueryKey,
   useBulkSms,
   useCreateLead,
+  customFetch,
 } from "@workspace/api-client-react";
 import type { Lead } from "@workspace/api-client-react";
+
+type Script = {
+  id: string;
+  name: string;
+  content: string;
+  category: "general" | "fresh_outreach" | "aged_outreach" | "auto_reply_system";
+  scope: "personal" | "team";
+};
+
+/** Render a {{token}} preview against a sample lead so the user can sanity
+ *  check how the script will look before sending it to dozens of people. */
+function previewScript(content: string, lead: Lead | undefined): string {
+  if (!lead) return content;
+  const firstName = (lead.name ?? "").split(/\s+/)[0] ?? "";
+  const tokens: Record<string, string> = {
+    firstName,
+    name: lead.name ?? "",
+    phone: lead.phone ?? "",
+    address: lead.address ?? "",
+    mortgageCompany: lead.mortgageCompany ?? "",
+    loanAmount: lead.loanAmount ?? "",
+  };
+  let out = content;
+  for (const [k, v] of Object.entries(tokens)) {
+    const re = new RegExp(`\\{\\{\\s*${k}\\s*\\}\\}|\\{\\s*${k}\\s*\\}`, "gi");
+    out = out.replace(re, v);
+  }
+  return out;
+}
 
 const STAGES = ["New Lead", "Contacted", "Appt Set", "Presented", "Closed Won", "Not Interested"] as const;
 
@@ -39,6 +70,8 @@ export default function Pipeline() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkMsg, setBulkMsg] = useState("");
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [freshScriptId, setFreshScriptId] = useState<string>("");
+  const [agedScriptId, setAgedScriptId] = useState<string>("");
   const [addOpen, setAddOpen] = useState(false);
   const [newLead, setNewLead] = useState({ name: "", phone: "", address: "", mortgageCompany: "", loanAmount: "" });
 
@@ -49,6 +82,18 @@ export default function Pipeline() {
   const { data: stats } = useGetPipelineStats();
   const bulkSmsMut = useBulkSms();
   const createLeadMut = useCreateLead();
+
+  // Pull the agent's scripts so the bulk SMS dialog can offer label-aware
+  // pickers. This is enabled only while the dialog is open to avoid an extra
+  // fetch on every Pipeline visit.
+  const { data: scripts = [] } = useQuery<Script[]>({
+    queryKey: ["scripts"],
+    queryFn: () => customFetch<Script[]>(`/api/scripts`),
+    enabled: bulkOpen,
+    staleTime: 30_000,
+  });
+  const freshScripts = scripts.filter((s) => s.category === "fresh_outreach" || s.category === "general");
+  const agedScripts = scripts.filter((s) => s.category === "aged_outreach" || s.category === "general");
 
   const filtered = useMemo(() =>
     activeStage === "All" ? leads : leads.filter(l => l.stage === activeStage),
@@ -64,20 +109,42 @@ export default function Pipeline() {
   };
 
   const sendBulk = () => {
-    if (!bulkMsg.trim()) return;
+    const usingScripts = Boolean(freshScriptId || agedScriptId);
+    if (!usingScripts && !bulkMsg.trim()) return;
     bulkSmsMut.mutate(
-      { data: { leadIds: Array.from(selected), message: bulkMsg } },
+      {
+        data: {
+          leadIds: Array.from(selected),
+          ...(bulkMsg.trim() ? { message: bulkMsg } : {}),
+          ...(freshScriptId ? { freshScriptId } : {}),
+          ...(agedScriptId ? { agedScriptId } : {}),
+        },
+      },
       {
         onSuccess: (r) => {
-          toast({ title: `SMS sent to ${r.sent} leads` });
+          const failedNote = r.failed > 0 ? ` · ${r.failed} failed` : "";
+          toast({ title: `SMS sent to ${r.sent} leads${failedNote}` });
           setBulkOpen(false);
           setBulkMsg("");
+          setFreshScriptId("");
+          setAgedScriptId("");
           setSelected(new Set());
         },
         onError: () => toast({ title: "Failed to send SMS", variant: "destructive" }),
       }
     );
   };
+
+  // Pick one fresh + one aged lead from the current selection to render the
+  // script preview against — gives the agent confidence the substitution works.
+  const selectedLeads = leads.filter((l: Lead) => selected.has(l.id));
+  const sampleFresh = selectedLeads.find((l: Lead) => l.freshness !== "aged") ?? selectedLeads[0];
+  const sampleAged = selectedLeads.find((l: Lead) => l.freshness === "aged") ?? selectedLeads[0];
+  const freshContent = scripts.find((s) => s.id === freshScriptId)?.content ?? "";
+  const agedContent = scripts.find((s) => s.id === agedScriptId)?.content ?? "";
+  const usingScripts = Boolean(freshScriptId || agedScriptId);
+  const freshCount = selectedLeads.filter((l: Lead) => l.freshness !== "aged").length;
+  const agedCount = selectedLeads.filter((l: Lead) => l.freshness === "aged").length;
 
   const addLead = () => {
     if (!newLead.name || !newLead.phone) return;
@@ -231,22 +298,113 @@ export default function Pipeline() {
         )}
       </div>
 
-      {/* Bulk SMS dialog */}
+      {/* Bulk SMS dialog — script-aware, label-routed, personalized */}
       <Dialog open={bulkOpen} onOpenChange={setBulkOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Send SMS to {selected.size} leads</DialogTitle>
+            <DialogTitle>Bulk SMS · {selected.size} leads</DialogTitle>
+            <DialogDescription>
+              Pick a script per label and we'll personalize each text using
+              <code className="mx-1 px-1 rounded bg-muted">{"{{firstName}}"}</code>,
+              <code className="mx-1 px-1 rounded bg-muted">{"{{mortgageCompany}}"}</code>,
+              and other placeholders for every lead.
+            </DialogDescription>
           </DialogHeader>
-          <Textarea
-            placeholder="Type your message..."
-            value={bulkMsg}
-            onChange={e => setBulkMsg(e.target.value)}
-            rows={4}
-          />
+
+          <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
+            {/* Label breakdown */}
+            <div className="flex gap-2 text-xs">
+              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700">
+                <Sparkles className="w-3 h-3" /> {freshCount} fresh
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full border border-amber-200 bg-amber-50 text-amber-700">
+                <Clock className="w-3 h-3" /> {agedCount} aged
+              </span>
+            </div>
+
+            {/* Fresh script picker */}
+            <div>
+              <Label className="text-xs font-medium text-foreground flex items-center gap-1.5 mb-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                Fresh leads script
+              </Label>
+              <Select value={freshScriptId || "_none"} onValueChange={(v) => setFreshScriptId(v === "_none" ? "" : v)}>
+                <SelectTrigger className="text-sm">
+                  <SelectValue placeholder="Pick a script…" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="_none">— None (use flat message below)</SelectItem>
+                  {freshScripts.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {freshScriptId && sampleFresh && (
+                <div className="mt-2 p-2.5 rounded border bg-emerald-50/40 text-xs whitespace-pre-wrap text-foreground">
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
+                    Preview · {sampleFresh.name}
+                  </div>
+                  {previewScript(freshContent, sampleFresh)}
+                </div>
+              )}
+            </div>
+
+            {/* Aged script picker */}
+            <div>
+              <Label className="text-xs font-medium text-foreground flex items-center gap-1.5 mb-1.5">
+                <Clock className="w-3.5 h-3.5 text-amber-600" />
+                Aged leads script
+              </Label>
+              <Select value={agedScriptId || "_none"} onValueChange={(v) => setAgedScriptId(v === "_none" ? "" : v)}>
+                <SelectTrigger className="text-sm">
+                  <SelectValue placeholder="Pick a script…" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="_none">— None (use flat message below)</SelectItem>
+                  {agedScripts.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {agedScriptId && sampleAged && (
+                <div className="mt-2 p-2.5 rounded border bg-amber-50/40 text-xs whitespace-pre-wrap text-foreground">
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
+                    Preview · {sampleAged.name}
+                  </div>
+                  {previewScript(agedContent, sampleAged)}
+                </div>
+              )}
+            </div>
+
+            {/* Fallback flat message */}
+            <div>
+              <Label className="text-xs font-medium text-foreground mb-1.5 block">
+                {usingScripts ? "Fallback message (sent to leads whose label has no script)" : "Message"}
+              </Label>
+              <Textarea
+                placeholder={usingScripts ? "Optional — used only if no script is set for that label" : "Type your message…"}
+                value={bulkMsg}
+                onChange={(e) => setBulkMsg(e.target.value)}
+                rows={3}
+                className="text-sm"
+              />
+              <p className="text-[10px] text-muted-foreground mt-1">
+                Placeholders work here too: <code className="bg-muted px-1 rounded">{"{{firstName}}"}</code>
+              </p>
+            </div>
+          </div>
+
           <DialogFooter>
             <Button variant="outline" onClick={() => setBulkOpen(false)}>Cancel</Button>
-            <Button onClick={sendBulk} disabled={bulkSmsMut.isPending || !bulkMsg.trim()}>
-              {bulkSmsMut.isPending ? "Sending..." : "Send SMS"}
+            <Button
+              onClick={sendBulk}
+              disabled={bulkSmsMut.isPending || (!usingScripts && !bulkMsg.trim())}
+            >
+              {bulkSmsMut.isPending
+                ? "Sending…"
+                : usingScripts
+                  ? `Send ${selected.size} personalized texts`
+                  : `Send to ${selected.size} leads`}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, index } from "drizzle-orm/pg-core";
+import { boolean, pgTable, text, timestamp, index } from "drizzle-orm/pg-core";
 
 /**
  * Local cache of Clerk user profiles. Source of truth for the parts of a
@@ -25,6 +25,12 @@ export const users = pgTable(
      * Null means "never seen" — the player auto-pops on next sign-in.
      */
     tutorialSeenAt: timestamp("tutorial_seen_at", { withTimezone: true }),
+    /** When ON, AI auto-sends drafted replies to inbound texts.
+     *  When OFF (default), drafts are queued for one-tap approval. */
+    aiAutoReplyEnabled: boolean("ai_auto_reply_enabled").default(false).notNull(),
+    /** When ON, AI auto-books appointments parsed from inbound texts.
+     *  When OFF (default), the proposed appointment is queued for approval. */
+    aiAutoBookEnabled: boolean("ai_auto_book_enabled").default(false).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({

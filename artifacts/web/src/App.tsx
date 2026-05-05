@@ -12,6 +12,7 @@ import AppointmentsPage from "@/pages/Appointments";
 import SettingsPage from "@/pages/Settings";
 import TeamPage from "@/pages/Team";
 import ScriptsPage from "@/pages/Scripts";
+import AiDraftsPage from "@/pages/AiDrafts";
 import NotFound from "@/pages/not-found";
 import LandingPage from "@/pages/Landing";
 import CompleteProfile from "@/pages/CompleteProfile";
@@ -164,6 +165,7 @@ function ProfileGate() {
         <Route path="/appointments" component={AppointmentsPage} />
         <Route path="/team" component={TeamPage} />
         <Route path="/scripts" component={ScriptsPage} />
+        <Route path="/drafts" component={AiDraftsPage} />
         <Route path="/settings" component={SettingsPage} />
         <Route component={NotFound} />
       </Switch>

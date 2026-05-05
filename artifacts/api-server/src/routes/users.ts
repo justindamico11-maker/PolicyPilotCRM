@@ -52,6 +52,32 @@ router.patch("/users/me", async (req, res) => {
   }
 });
 
+/** Toggle AI auto-reply / auto-book preferences. */
+router.patch("/users/me/ai-settings", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    const update: { aiAutoReplyEnabled?: boolean; aiAutoBookEnabled?: boolean; updatedAt: Date } = {
+      updatedAt: new Date(),
+    };
+    if (typeof req.body?.aiAutoReplyEnabled === "boolean") {
+      update.aiAutoReplyEnabled = req.body.aiAutoReplyEnabled;
+    }
+    if (typeof req.body?.aiAutoBookEnabled === "boolean") {
+      update.aiAutoBookEnabled = req.body.aiAutoBookEnabled;
+    }
+    await upsertUserFromClerk(userId);
+    const [row] = await db
+      .update(users)
+      .set(update)
+      .where(eq(users.clerkUserId, userId))
+      .returning();
+    res.json(toPublicProfile(row!));
+  } catch (err) {
+    req.log.error({ err }, "Failed to update AI settings");
+    res.status(500).json({ error: "Failed to update AI settings" });
+  }
+});
+
 /**
  * Mark the in-app tutorial as seen for the current user. Idempotent — only
  * sets the timestamp the first time, so re-opening the tutorial later from

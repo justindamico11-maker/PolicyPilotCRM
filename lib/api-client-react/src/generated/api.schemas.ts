@@ -117,12 +117,18 @@ export interface ImportResult {
 
 export interface BulkSmsRequest {
   leadIds: string[];
-  message: string;
+  /** Flat fallback message used when no script IDs provided. */
+  message?: string;
+  /** Script (with placeholders) sent to leads labeled "fresh". */
+  freshScriptId?: string;
+  /** Script (with placeholders) sent to leads labeled "aged". */
+  agedScriptId?: string;
 }
 
 export interface BulkSmsResult {
   sent: number;
   failed: number;
+  sentLeadIds?: string[];
 }
 
 export type PipelineStatsByStage = { [key: string]: number };

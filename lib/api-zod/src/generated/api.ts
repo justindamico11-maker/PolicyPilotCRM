@@ -116,12 +116,24 @@ export const ImportLeadsResponse = zod.object({
  */
 export const BulkSmsBody = zod.object({
   leadIds: zod.array(zod.string()),
-  message: zod.string(),
+  message: zod
+    .string()
+    .optional()
+    .describe("Flat fallback message used when no script IDs provided."),
+  freshScriptId: zod
+    .string()
+    .optional()
+    .describe('Script (with placeholders) sent to leads labeled \"fresh\".'),
+  agedScriptId: zod
+    .string()
+    .optional()
+    .describe('Script (with placeholders) sent to leads labeled \"aged\".'),
 });
 
 export const BulkSmsResponse = zod.object({
   sent: zod.number(),
   failed: zod.number(),
+  sentLeadIds: zod.array(zod.string()).optional(),
 });
 
 /**

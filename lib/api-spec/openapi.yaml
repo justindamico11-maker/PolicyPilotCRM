@@ -482,7 +482,14 @@ components:
             type: string
         message:
           type: string
-      required: [leadIds, message]
+          description: Flat fallback message used when no script IDs provided.
+        freshScriptId:
+          type: string
+          description: Script (with placeholders) sent to leads labeled "fresh".
+        agedScriptId:
+          type: string
+          description: Script (with placeholders) sent to leads labeled "aged".
+      required: [leadIds]
 
     BulkSmsResult:
       type: object
@@ -491,6 +498,10 @@ components:
           type: integer
         failed:
           type: integer
+        sentLeadIds:
+          type: array
+          items:
+            type: string
       required: [sent, failed]
 
     PipelineStats:

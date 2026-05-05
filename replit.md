@@ -98,4 +98,61 @@ The api-server runs an HTTP + WebSocket hybrid (`http.createServer` + `ws`).
 - **`lib/coach.ts`** owns one `CallCoach` per active call: buffers μ-law audio per leg, flushes every 3s through `gpt-4o-mini-transcribe`, runs an `gpt-5.4` coaching prompt every 8s, broadcasts to SSE subscribers, and persists transcript + suggestions to `call_sessions`.
 - **`lib/audio.ts`** decodes μ-law → PCM16 and builds a WAV header for upload to OpenAI.
 - **Frontend** uses `EventSource` (cookies via Clerk session) to stream into `LiveCallCoach.tsx`.
-- **Scripts library** (`call_scripts` table): personal or team-shared. Upload `.txt`/`.pdf`/`.docx` via `mammoth`/`pdf-parse`, or paste directly.
+- **Scripts library** (`call_scripts` table): personal or team-shared. Upload `.txt`/`.pdf`/`.docx` via `mammoth`/`pdf-parse`, or paste directly. Each script also carries a `category` (`general` | `fresh_outreach` | `aged_outreach` | `auto_reply_system`) so the bulk-SMS flow can route by lead freshness.
+
+## AI SMS — Bulk Outreach + Inbound Auto-Reply / Auto-Book
+
+End-to-end "AI handles your texts" loop layered on top of the existing
+Twilio bridge. Designed so the agent stays in control by default and only
+opts into automation when ready.
+
+- **Schema**:
+  - `call_scripts.category` text, default `general` (above).
+  - `users.ai_auto_reply_enabled` + `users.ai_auto_book_enabled` booleans
+    (both default `false`); surfaced through `GET /api/users/me`'s
+    `PublicProfile`.
+  - `ai_draft_replies` table: `(id, userId, leadId, inboundActivityId,
+    intent, draftMessage, proposedAppointmentAt, status pending|sent|dismissed,
+    createdAt, updatedAt)`.
+- **Default scripts** (`lib/seedScripts.ts`): the first time a user hits
+  `GET /api/scripts`, two starter scripts are seeded — a warm
+  `fresh_outreach` intro and a softer `aged_outreach` re-engagement —
+  both using `{{firstName}}` / `{{name}}` / `{{mortgageCompany}}` /
+  `{{loanAmount}}` tokens consumed by `lib/personalize.ts`.
+- **Bulk SMS** (`POST /api/leads/bulk-sms`): accepts
+  `{ leadIds, freshScriptId?, agedScriptId?, message? }`. Each lead picks
+  a script by its `freshness` label, falling back to a flat message;
+  bodies are personalized, sent through `lib/twilioSend.ts`, and logged
+  into `lead_activity` as `sms_out`. Throttled to ~5 msg/s. **Script
+  IDs are validated against owner-or-team visibility (`loadVisibleScript`)
+  so a guessed scriptId can't leak another tenant's text.** The
+  `Pipeline.tsx` bulk-SMS dialog renders Fresh / Aged pickers side by
+  side with selection counts and a personalized preview using the first
+  matching lead.
+- **AI classifier** (`lib/aiSms.ts`): single `classifyInbound()` call to
+  `gpt-4o-mini` returns `{ intent, draftReply, proposedAppointmentAt }`
+  with `intent ∈ {interested, not_interested, asking_question,
+  picked_time, other}`. Falls back to keyword heuristics if the model
+  is unavailable, so the inbound webhook always returns a usable draft.
+- **Inbound webhook** (`routes/twilio.ts`): responds `200 OK` to Twilio
+  immediately, then runs the AI work asynchronously. For each matched
+  lead it persists an `ai_draft_replies` row, fires an `sms_in`
+  notification, and applies the owner's prefs:
+  - `aiAutoReplyEnabled` → send the draft via Twilio + log `sms_out` +
+    flip the draft to `sent`.
+  - `aiAutoBookEnabled` + `intent==="picked_time"` → also insert the
+    `appointments` row, move the lead to `Appt Set`, and text a
+    confirmation. Honors `STOP` (lead is marked non-contact + tagged
+    `[AI]` note). When the same phone matches multiple leads owned by
+    the same agent (re-import duplicates), AI handling is **deduped by
+    ownerId** — only one auto-reply / appointment per owner per inbound.
+- **Draft inbox** (`pages/AiDrafts.tsx`, `routes/aiDrafts.ts`): pending
+  drafts list with edit-in-place, one-tap **Send** / **Book** / **Dismiss**.
+  `Layout.tsx` renders an "AI Drafts" nav item with a pending-count
+  badge that polls every 60s. Send/book/dismiss endpoints atomically
+  claim the draft via `UPDATE ... WHERE status='pending' RETURNING` and
+  roll the claim back on Twilio failure, so a stale tab or double-click
+  cannot send the same SMS or insert the same appointment twice.
+- **Settings** (`pages/Settings.tsx`): two toggles wired through
+  `PATCH /api/users/me/ai-settings` let the user opt in/out of the
+  auto-reply and auto-book behaviors at any time.

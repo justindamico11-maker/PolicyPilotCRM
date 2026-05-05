@@ -1,10 +1,12 @@
 import { Router } from "express";
 import { eq, and, or, isNull, desc, inArray } from "drizzle-orm";
-import { db, callScripts } from "@workspace/db";
+import { db, callScripts, SCRIPT_CATEGORIES } from "@workspace/db";
+import type { ScriptCategory } from "@workspace/db";
 import { randomUUID } from "crypto";
 import multer from "multer";
 import mammoth from "mammoth";
 import { getUserTeamIds } from "../lib/team";
+import { seedDefaultScripts } from "../lib/seedScripts";
 
 const router = Router();
 const upload = multer({
@@ -28,6 +30,12 @@ async function loadVisibleScript(userId: string, scriptId: string) {
 router.get("/scripts", async (req, res) => {
   try {
     const userId = req.userId!;
+    // Lazily seed the two default outreach scripts the first time an agent
+    // visits the scripts page (or the bulk SMS picker queries them).
+    await seedDefaultScripts(userId).catch((e) =>
+      req.log.warn({ err: e }, "Default script seeding failed"),
+    );
+
     const teamIds = await getUserTeamIds(userId);
     const conditions = [
       and(eq(callScripts.ownerUserId, userId), isNull(callScripts.teamId))!,
@@ -53,7 +61,9 @@ router.get("/scripts", async (req, res) => {
 router.post("/scripts", async (req, res) => {
   try {
     const userId = req.userId!;
-    const { name, content, scope } = req.body as { name?: string; content?: string; scope?: Scope };
+    const { name, content, scope, category } = req.body as {
+      name?: string; content?: string; scope?: Scope; category?: string;
+    };
     if (!name?.trim()) {
       res.status(400).json({ error: "name is required" });
       return;
@@ -67,6 +77,10 @@ router.post("/scripts", async (req, res) => {
       }
       teamId = teamIds[0]!;
     }
+    const cat: ScriptCategory =
+      category && (SCRIPT_CATEGORIES as readonly string[]).includes(category)
+        ? (category as ScriptCategory)
+        : "general";
     const id = randomUUID();
     const [created] = await db
       .insert(callScripts)
@@ -76,6 +90,7 @@ router.post("/scripts", async (req, res) => {
         teamId,
         name: name.trim(),
         content: content ?? "",
+        category: cat,
       })
       .returning();
     res.json({ ...created, scope: created!.teamId ? "team" : "personal" });
@@ -99,10 +114,15 @@ router.put("/scripts/:id", async (req, res) => {
       res.status(403).json({ error: "Only the script owner can edit it" });
       return;
     }
-    const { name, content, scope } = req.body as { name?: string; content?: string; scope?: Scope };
+    const { name, content, scope, category } = req.body as {
+      name?: string; content?: string; scope?: Scope; category?: string;
+    };
     const update: Partial<typeof callScripts.$inferInsert> = { updatedAt: new Date() };
     if (typeof name === "string") update.name = name.trim();
     if (typeof content === "string") update.content = content;
+    if (typeof category === "string" && (SCRIPT_CATEGORIES as readonly string[]).includes(category)) {
+      update.category = category as ScriptCategory;
+    }
     if (scope === "personal") update.teamId = null;
     if (scope === "team") {
       const teamIds = await getUserTeamIds(userId);
