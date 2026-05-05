@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { UpdateLeadRequestFreshness } from "./updateLeadRequestFreshness";
 import type { UpdateLeadRequestStage } from "./updateLeadRequestStage";
 
 export interface UpdateLeadRequest {
@@ -14,6 +15,7 @@ export interface UpdateLeadRequest {
   mortgageCompany?: string;
   loanAmount?: string;
   stage?: UpdateLeadRequestStage;
+  freshness?: UpdateLeadRequestFreshness;
   notes?: string;
   isContact?: boolean;
 }

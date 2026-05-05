@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { eq, ilike, or, and, inArray } from "drizzle-orm";
-import { db, leads, LEAD_STAGES } from "@workspace/db";
-import type { LeadStage } from "@workspace/db";
+import { db, leads, LEAD_STAGES, LEAD_FRESHNESS } from "@workspace/db";
+import type { LeadStage, LeadFreshness } from "@workspace/db";
 import { randomUUID } from "crypto";
 import { logger } from "../lib/logger";
 import { getVisibleUserIds } from "../lib/team";
@@ -10,6 +10,10 @@ const router = Router();
 
 function validateStage(stage: unknown): stage is LeadStage {
   return typeof stage === "string" && (LEAD_STAGES as readonly string[]).includes(stage);
+}
+
+function validateFreshness(value: unknown): value is LeadFreshness {
+  return typeof value === "string" && (LEAD_FRESHNESS as readonly string[]).includes(value);
 }
 
 router.get("/leads", async (req, res) => {
@@ -54,6 +58,7 @@ router.post("/leads", async (req, res) => {
       return;
     }
     const stage: LeadStage = validateStage(body.stage) ? body.stage : "New Lead";
+    const freshness: LeadFreshness = validateFreshness(body.freshness) ? body.freshness : "fresh";
     const id = body.id && typeof body.id === "string" && body.id.length > 0
       ? body.id
       : randomUUID();
@@ -66,6 +71,7 @@ router.post("/leads", async (req, res) => {
       mortgageCompany: body.mortgageCompany ? String(body.mortgageCompany) : "",
       loanAmount: body.loanAmount ? String(body.loanAmount) : "",
       stage,
+      freshness,
       notes: body.notes ? String(body.notes) : "",
       isContact: Boolean(body.isContact ?? false),
     }).returning();
@@ -92,6 +98,7 @@ router.post("/leads/import", async (req, res) => {
       if (!r.name || !r.phone) { failed++; continue; }
       try {
         const stage: LeadStage = validateStage(r.stage) ? r.stage : "New Lead";
+        const freshness: LeadFreshness = validateFreshness(r.freshness) ? r.freshness : "fresh";
         await db.insert(leads).values({
           id: randomUUID(),
           userId,
@@ -101,6 +108,7 @@ router.post("/leads/import", async (req, res) => {
           mortgageCompany: r.mortgageCompany ? String(r.mortgageCompany) : "",
           loanAmount: r.loanAmount ? String(r.loanAmount) : "",
           stage,
+          freshness,
           notes: r.notes ? String(r.notes) : "",
           isContact: Boolean(r.isContact ?? false),
         });
@@ -186,6 +194,10 @@ router.put("/leads/:id", async (req, res) => {
       res.status(400).json({ error: `Invalid stage: ${body.stage}` });
       return;
     }
+    if (body.freshness !== undefined && !validateFreshness(body.freshness)) {
+      res.status(400).json({ error: `Invalid freshness: ${body.freshness}` });
+      return;
+    }
     const update: Partial<typeof leads.$inferInsert> & { updatedAt: Date } = {
       updatedAt: new Date(),
     };
@@ -195,6 +207,7 @@ router.put("/leads/:id", async (req, res) => {
     if (body.mortgageCompany !== undefined) update.mortgageCompany = String(body.mortgageCompany);
     if (body.loanAmount !== undefined) update.loanAmount = String(body.loanAmount);
     if (body.stage !== undefined) update.stage = body.stage as LeadStage;
+    if (body.freshness !== undefined) update.freshness = body.freshness as LeadFreshness;
     if (body.notes !== undefined) update.notes = String(body.notes);
     if (body.isContact !== undefined) update.isContact = Boolean(body.isContact);
     if (body.smsSent !== undefined) update.smsSent = Boolean(body.smsSent);

@@ -46,6 +46,7 @@ export const ListLeadsResponseItem = zod.object({
     "Closed Won",
     "Not Interested",
   ]),
+  freshness: zod.enum(["fresh", "aged"]).optional(),
   notes: zod.string().optional(),
   isContact: zod.boolean().optional(),
   createdAt: zod.string(),
@@ -72,6 +73,7 @@ export const CreateLeadBody = zod.object({
       "Not Interested",
     ])
     .optional(),
+  freshness: zod.enum(["fresh", "aged"]).optional(),
   notes: zod.string().optional(),
   isContact: zod.boolean().optional(),
 });
@@ -97,6 +99,7 @@ export const ImportLeadsBody = zod.object({
           "Not Interested",
         ])
         .optional(),
+      freshness: zod.enum(["fresh", "aged"]).optional(),
       notes: zod.string().optional(),
       isContact: zod.boolean().optional(),
     }),
@@ -143,6 +146,7 @@ export const GetLeadResponse = zod.object({
     "Closed Won",
     "Not Interested",
   ]),
+  freshness: zod.enum(["fresh", "aged"]).optional(),
   notes: zod.string().optional(),
   isContact: zod.boolean().optional(),
   createdAt: zod.string(),
@@ -172,6 +176,7 @@ export const UpdateLeadBody = zod.object({
       "Not Interested",
     ])
     .optional(),
+  freshness: zod.enum(["fresh", "aged"]).optional(),
   notes: zod.string().optional(),
   isContact: zod.boolean().optional(),
 });
@@ -191,6 +196,7 @@ export const UpdateLeadResponse = zod.object({
     "Closed Won",
     "Not Interested",
   ]),
+  freshness: zod.enum(["fresh", "aged"]).optional(),
   notes: zod.string().optional(),
   isContact: zod.boolean().optional(),
   createdAt: zod.string(),

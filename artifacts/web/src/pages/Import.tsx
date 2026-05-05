@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { Upload, Wand2, Check, AlertCircle, Sheet, Link as LinkIcon, ExternalLink } from "lucide-react";
+import { Upload, Wand2, Check, AlertCircle, Sheet, Link as LinkIcon, ExternalLink, Sparkles, Clock } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -40,6 +40,8 @@ export default function ImportPage() {
   const [sheetsUrl, setSheetsUrl] = useState("");
   const [sheetsFetching, setSheetsFetching] = useState(false);
   const [totalRows, setTotalRows] = useState(0);
+  // Applied to every lead in this batch. Defaults to "fresh".
+  const [batchFreshness, setBatchFreshness] = useState<"fresh" | "aged">("fresh");
 
   const mapMut = useMapColumns();
   const importMut = useImportLeads();
@@ -131,6 +133,8 @@ export default function ImportPage() {
           const field = mapping[h];
           if (field && field !== "skip" && row[i]) lead[field] = row[i];
         });
+        // Tag every row with the chosen freshness for this batch.
+        lead.freshness = batchFreshness;
         return lead;
       })
       .filter(l => l.name && l.phone) as any[];
@@ -157,6 +161,7 @@ export default function ImportPage() {
     setMapping({});
     setSheetsUrl("");
     setTotalRows(0);
+    setBatchFreshness("fresh");
   };
 
   const previewLeads = rows.slice(0, 5).map(row => {
@@ -383,10 +388,59 @@ export default function ImportPage() {
               Rows missing name or phone will be skipped
             </div>
           )}
+
+          {/* Freshness label — applied to every lead in this batch */}
+          <div className="bg-white border rounded-xl p-4 mb-4">
+            <div className="flex items-start justify-between gap-3 mb-3">
+              <div>
+                <p className="text-sm font-medium text-foreground">Label these leads as</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Tag the whole batch so you can filter fresh vs aged leads later. You can change individual leads any time.
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setBatchFreshness("fresh")}
+                className={`flex items-center gap-2 rounded-lg border px-3 py-2.5 text-left transition-colors ${
+                  batchFreshness === "fresh"
+                    ? "border-emerald-400 bg-emerald-50 ring-1 ring-emerald-200"
+                    : "border-border bg-white hover:bg-muted/30"
+                }`}
+              >
+                <Sparkles className={`w-4 h-4 ${batchFreshness === "fresh" ? "text-emerald-600" : "text-muted-foreground"}`} />
+                <div className="flex-1 min-w-0">
+                  <div className={`text-sm font-medium ${batchFreshness === "fresh" ? "text-emerald-700" : "text-foreground"}`}>
+                    Fresh
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">New leads, never contacted</div>
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setBatchFreshness("aged")}
+                className={`flex items-center gap-2 rounded-lg border px-3 py-2.5 text-left transition-colors ${
+                  batchFreshness === "aged"
+                    ? "border-amber-400 bg-amber-50 ring-1 ring-amber-200"
+                    : "border-border bg-white hover:bg-muted/30"
+                }`}
+              >
+                <Clock className={`w-4 h-4 ${batchFreshness === "aged" ? "text-amber-600" : "text-muted-foreground"}`} />
+                <div className="flex-1 min-w-0">
+                  <div className={`text-sm font-medium ${batchFreshness === "aged" ? "text-amber-700" : "text-foreground"}`}>
+                    Aged
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">Older lists, may have been worked</div>
+                </div>
+              </button>
+            </div>
+          </div>
+
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setStep("mapping")}>Back</Button>
             <Button onClick={doImport} disabled={importMut.isPending || validCount === 0} className="flex-1">
-              {importMut.isPending ? "Importing..." : `Import ${validCount} Leads`}
+              {importMut.isPending ? "Importing..." : `Import ${validCount} ${batchFreshness === "fresh" ? "Fresh" : "Aged"} Leads`}
             </Button>
           </div>
         </div>

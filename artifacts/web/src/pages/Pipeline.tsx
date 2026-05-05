@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { Link } from "wouter";
-import { Search, Phone, MessageSquare, ChevronRight, UserCheck, Plus, Send } from "lucide-react";
+import { Search, Phone, MessageSquare, ChevronRight, UserCheck, Plus, Send, Sparkles, Clock } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -205,6 +205,17 @@ export default function Pipeline() {
                   )}
                 </div>
                 <div className="flex items-center gap-3">
+                  {lead.freshness === "aged" ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-full border border-amber-200 bg-amber-50 text-amber-700 font-medium">
+                      <Clock className="w-3 h-3" />
+                      Aged
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 font-medium">
+                      <Sparkles className="w-3 h-3" />
+                      Fresh
+                    </span>
+                  )}
                   <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${STAGE_COLORS[lead.stage] ?? "bg-gray-100 text-gray-600"}`}>
                     {lead.stage}
                   </span>

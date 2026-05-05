@@ -393,6 +393,9 @@ components:
         stage:
           type: string
           enum: [New Lead, Contacted, Appt Set, Presented, Closed Won, Not Interested]
+        freshness:
+          type: string
+          enum: [fresh, aged]
         notes:
           type: string
         isContact:
@@ -419,6 +422,9 @@ components:
         stage:
           type: string
           enum: [New Lead, Contacted, Appt Set, Presented, Closed Won, Not Interested]
+        freshness:
+          type: string
+          enum: [fresh, aged]
         notes:
           type: string
         isContact:
@@ -441,6 +447,9 @@ components:
         stage:
           type: string
           enum: [New Lead, Contacted, Appt Set, Presented, Closed Won, Not Interested]
+        freshness:
+          type: string
+          enum: [fresh, aged]
         notes:
           type: string
         isContact:

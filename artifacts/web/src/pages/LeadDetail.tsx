@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParams, useLocation } from "wouter";
-import { ArrowLeft, Phone, MessageSquare, Calendar, UserCheck, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles } from "lucide-react";
+import { ArrowLeft, Phone, MessageSquare, Calendar, UserCheck, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -177,6 +177,13 @@ export default function LeadDetail() {
     );
   };
 
+  const changeFreshness = (value: "fresh" | "aged") => {
+    updateMut.mutate(
+      { id: id!, data: { freshness: value } as any },
+      { onSuccess: invalidate, onError: () => toast({ title: "Failed to update label", variant: "destructive" }) }
+    );
+  };
+
   const toggleContact = (val: boolean) => {
     updateMut.mutate(
       { id: id!, data: { isContact: val } },
@@ -295,17 +302,54 @@ export default function LeadDetail() {
         </div>
       </button>
 
-      {/* Stage selector */}
-      <div className="bg-white border rounded-xl p-4 mb-4">
-        <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-2 block">Pipeline Stage</Label>
-        <Select value={lead.stage} onValueChange={changeStage}>
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {STAGES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-          </SelectContent>
-        </Select>
+      {/* Stage selector + Fresh/Aged label */}
+      <div className="bg-white border rounded-xl p-4 mb-4 space-y-4">
+        <div>
+          <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-2 block">Pipeline Stage</Label>
+          <Select value={lead.stage} onValueChange={changeStage}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {STAGES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-2 block">Lead Label</Label>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => changeFreshness("fresh")}
+              disabled={updateMut.isPending}
+              className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left transition-colors disabled:opacity-60 ${
+                (lead.freshness ?? "fresh") === "fresh"
+                  ? "border-emerald-400 bg-emerald-50 ring-1 ring-emerald-200"
+                  : "border-border bg-white hover:bg-muted/30"
+              }`}
+            >
+              <Sparkles className={`w-4 h-4 ${(lead.freshness ?? "fresh") === "fresh" ? "text-emerald-600" : "text-muted-foreground"}`} />
+              <span className={`text-sm font-medium ${(lead.freshness ?? "fresh") === "fresh" ? "text-emerald-700" : "text-foreground"}`}>
+                Fresh
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => changeFreshness("aged")}
+              disabled={updateMut.isPending}
+              className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left transition-colors disabled:opacity-60 ${
+                lead.freshness === "aged"
+                  ? "border-amber-400 bg-amber-50 ring-1 ring-amber-200"
+                  : "border-border bg-white hover:bg-muted/30"
+              }`}
+            >
+              <Clock className={`w-4 h-4 ${lead.freshness === "aged" ? "text-amber-600" : "text-muted-foreground"}`} />
+              <span className={`text-sm font-medium ${lead.freshness === "aged" ? "text-amber-700" : "text-foreground"}`}>
+                Aged
+              </span>
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* Save as contact */}

@@ -20,6 +20,13 @@ export const LeadStage = {
   Not_Interested: "Not Interested",
 } as const;
 
+export type LeadFreshness = (typeof LeadFreshness)[keyof typeof LeadFreshness];
+
+export const LeadFreshness = {
+  fresh: "fresh",
+  aged: "aged",
+} as const;
+
 export interface Lead {
   id: string;
   name: string;
@@ -28,6 +35,7 @@ export interface Lead {
   mortgageCompany?: string;
   loanAmount?: string;
   stage: LeadStage;
+  freshness?: LeadFreshness;
   notes?: string;
   isContact?: boolean;
   createdAt: string;
@@ -46,6 +54,14 @@ export const CreateLeadRequestStage = {
   Not_Interested: "Not Interested",
 } as const;
 
+export type CreateLeadRequestFreshness =
+  (typeof CreateLeadRequestFreshness)[keyof typeof CreateLeadRequestFreshness];
+
+export const CreateLeadRequestFreshness = {
+  fresh: "fresh",
+  aged: "aged",
+} as const;
+
 export interface CreateLeadRequest {
   name: string;
   phone: string;
@@ -53,6 +69,7 @@ export interface CreateLeadRequest {
   mortgageCompany?: string;
   loanAmount?: string;
   stage?: CreateLeadRequestStage;
+  freshness?: CreateLeadRequestFreshness;
   notes?: string;
   isContact?: boolean;
 }
@@ -69,6 +86,14 @@ export const UpdateLeadRequestStage = {
   Not_Interested: "Not Interested",
 } as const;
 
+export type UpdateLeadRequestFreshness =
+  (typeof UpdateLeadRequestFreshness)[keyof typeof UpdateLeadRequestFreshness];
+
+export const UpdateLeadRequestFreshness = {
+  fresh: "fresh",
+  aged: "aged",
+} as const;
+
 export interface UpdateLeadRequest {
   name?: string;
   phone?: string;
@@ -76,6 +101,7 @@ export interface UpdateLeadRequest {
   mortgageCompany?: string;
   loanAmount?: string;
   stage?: UpdateLeadRequestStage;
+  freshness?: UpdateLeadRequestFreshness;
   notes?: string;
   isContact?: boolean;
 }

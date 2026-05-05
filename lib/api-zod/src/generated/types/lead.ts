@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { LeadFreshness } from "./leadFreshness";
 import type { LeadStage } from "./leadStage";
 
 export interface Lead {
@@ -15,6 +16,7 @@ export interface Lead {
   mortgageCompany?: string;
   loanAmount?: string;
   stage: LeadStage;
+  freshness?: LeadFreshness;
   notes?: string;
   isContact?: boolean;
   createdAt: string;

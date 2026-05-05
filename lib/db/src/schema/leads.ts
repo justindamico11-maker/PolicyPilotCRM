@@ -13,6 +13,9 @@ export const LEAD_STAGES = [
 
 export type LeadStage = (typeof LEAD_STAGES)[number];
 
+export const LEAD_FRESHNESS = ["fresh", "aged"] as const;
+export type LeadFreshness = (typeof LEAD_FRESHNESS)[number];
+
 export const leads = pgTable("leads", {
   id: text("id").primaryKey(),
   userId: text("user_id"),
@@ -22,6 +25,7 @@ export const leads = pgTable("leads", {
   mortgageCompany: text("mortgage_company").default("").notNull(),
   loanAmount: text("loan_amount").default("").notNull(),
   stage: text("stage").$type<LeadStage>().default("New Lead").notNull(),
+  freshness: text("freshness").$type<LeadFreshness>().default("fresh").notNull(),
   notes: text("notes").default("").notNull(),
   isContact: boolean("is_contact").default(false).notNull(),
   smsSent: boolean("sms_sent").default(false).notNull(),
