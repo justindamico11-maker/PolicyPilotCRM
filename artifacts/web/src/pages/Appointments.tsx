@@ -417,9 +417,9 @@ export default function AppointmentsPage() {
             <span className="truncate">{a.phone || "No phone"}</span>
           </div>
           {a.address && (
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-0.5">
-              <MapPin className="w-3 h-3" />
-              <span className="truncate">{a.address}</span>
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-0.5 min-w-0">
+              <MapPin className="w-3 h-3 shrink-0" />
+              <span className="truncate min-w-0 flex-1">{a.address}</span>
             </div>
           )}
           {a.meetingLink && (
@@ -1011,35 +1011,36 @@ export default function AppointmentsPage() {
                   </div>
                   )}
                   {v.address && (
-                    <div className="flex items-start gap-2">
+                    <div className="flex items-start gap-2 min-w-0">
                       <MapPin className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
                       <a
                         href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.address)}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-primary hover:underline break-words"
+                        className="text-primary hover:underline min-w-0 flex-1 [overflow-wrap:anywhere]"
                       >
                         {v.address}
                       </a>
                     </div>
                   )}
                   {v.meetingLink && (
-                    <div className="flex items-start gap-2">
+                    <div className="flex items-start gap-2 min-w-0">
                       <Video className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
                       <a
                         href={v.meetingLink}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-primary hover:underline break-all inline-flex items-center gap-1"
+                        className="text-primary hover:underline min-w-0 flex-1 [overflow-wrap:anywhere] inline-flex items-baseline gap-1"
                       >
-                        Join meeting <ExternalLink className="w-3 h-3 opacity-60" />
+                        <span className="min-w-0 [overflow-wrap:anywhere]">Join meeting</span>
+                        <ExternalLink className="w-3 h-3 opacity-60 shrink-0" />
                       </a>
                     </div>
                   )}
                   {v.notes && (
-                    <div className="flex items-start gap-2">
+                    <div className="flex items-start gap-2 min-w-0">
                       <Pencil className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
-                      <p className="text-foreground whitespace-pre-wrap break-words">
+                      <p className="text-foreground whitespace-pre-wrap min-w-0 flex-1 [overflow-wrap:anywhere]">
                         {v.notes}
                       </p>
                     </div>
