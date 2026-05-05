@@ -189,10 +189,14 @@ export async function pullChanges(): Promise<{ inserted: number; updated: number
   if (state?.syncToken) {
     params.set("syncToken", state.syncToken);
   } else {
-    // First sync — only look at events starting in the recent past so
-    // we don't import a decade of history on day one.
+    // First sync — only look at events from a week ago through 90 days
+    // out. Without a timeMax, recurring events (birthdays, weekly
+    // standups, etc.) expand into years of instances and overwhelm
+    // the appointment list.
     const since = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
+    const until = new Date(Date.now() + 90 * 24 * 3600 * 1000).toISOString();
     params.set("timeMin", since);
+    params.set("timeMax", until);
   }
 
   let pageToken: string | undefined;
@@ -263,7 +267,12 @@ async function reconcileEvent(
     return;
   }
 
-  const startIso = ev.start?.dateTime ?? ev.start?.date;
+  // Only import timed events. All-day events (start.date set, no
+  // dateTime) are almost always birthdays, holidays, or anniversaries
+  // pulled in from secondary calendars — they aren't real CRM
+  // appointments and recurring ones explode into hundreds of yearly
+  // instances which look like duplicates to the user.
+  const startIso = ev.start?.dateTime;
   if (!startIso) {
     stats.skipped++;
     return;
