@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParams, useLocation } from "wouter";
-import { ArrowLeft, Phone, MessageSquare, Calendar, UserCheck, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles, Clock, Pencil, Check } from "lucide-react";
+import { ArrowLeft, Phone, MessageSquare, Calendar, UserCheck, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles, Clock, Pencil, Check, CheckCircle2, XCircle, Loader2, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -32,13 +32,53 @@ import {
 
 type ActivityEntry = {
   id: number;
-  type: "call_out" | "call_in" | "sms_out" | "sms_in";
+  type: "call_out" | "call_in" | "sms_out" | "sms_in" | "status_change";
   userId: string | null;
   userName: string;
   content: string | null;
   fromPhone: string | null;
   success: boolean;
   createdAt: string;
+};
+
+type LeadStatus = "sold" | "in_progress" | "dead";
+
+/** Visual config for each status label. The same map drives the header
+ *  badge, the toggle buttons, and the activity-feed entries so colors stay
+ *  in sync if we ever rename. */
+const STATUS_META: Record<LeadStatus, {
+  label: string;
+  icon: typeof CheckCircle2;
+  // Tailwind utility groups for the resting + selected states.
+  badgeClass: string;       // for the header pill
+  buttonOff: string;        // unselected toggle button
+  buttonOn: string;         // selected toggle button
+  feedDot: string;          // small color dot in the activity feed
+}> = {
+  sold: {
+    label: "Sold",
+    icon: CheckCircle2,
+    badgeClass: "bg-green-100 text-green-700 border-green-300",
+    buttonOff: "border-border bg-white hover:bg-green-50 text-foreground",
+    buttonOn: "border-green-500 bg-green-50 ring-1 ring-green-300 text-green-700",
+    feedDot: "text-green-600",
+  },
+  in_progress: {
+    label: "In Progress",
+    icon: Loader2,
+    badgeClass: "bg-yellow-100 text-yellow-800 border-yellow-300",
+    buttonOff: "border-border bg-white hover:bg-yellow-50 text-foreground",
+    buttonOn: "border-yellow-500 bg-yellow-50 ring-1 ring-yellow-300 text-yellow-800",
+    feedDot: "text-yellow-600",
+  },
+  dead: {
+    label: "Dead",
+    icon: XCircle,
+    badgeClass: "bg-red-100 text-red-700 border-red-300",
+    buttonOff: "border-border bg-white hover:bg-red-50 text-foreground",
+    buttonOn: "border-red-500 bg-red-50 ring-1 ring-red-300 text-red-700",
+    feedDot: "text-red-600",
+  },
 };
 
 type NoteMention = { userId: string; displayName: string };
@@ -194,6 +234,31 @@ export default function LeadDetail() {
     );
   };
 
+  /** Click a status pill: tap the active one again to clear, or pick a
+   *  different one to switch. Server logs a `status_change` activity row
+   *  for the timeline whenever the value actually changes. */
+  const currentStatus = ((lead as unknown as { status?: LeadStatus | null }).status ?? null) as LeadStatus | null;
+  const setStatus = (next: LeadStatus) => {
+    const value = currentStatus === next ? null : next;
+    updateMut.mutate(
+      // `null` is meaningful here (toggle off) — the API treats undefined
+      // as "don't touch" and null as "clear it".
+      { id: id!, data: { status: value } as any },
+      {
+        onSuccess: () => {
+          invalidate();
+          qc.invalidateQueries({ queryKey: ["lead-activity", id] });
+          toast({
+            title: value
+              ? `Marked as ${STATUS_META[value].label}`
+              : "Status cleared",
+          });
+        },
+        onError: () => toast({ title: "Failed to update status", variant: "destructive" }),
+      },
+    );
+  };
+
   const startEdit = () => {
     setDraft({
       name: lead.name ?? "",
@@ -325,7 +390,25 @@ export default function LeadDetail() {
           </div>
         ) : (
           <div>
-            <h1 className="text-2xl font-bold text-foreground">{lead.name}</h1>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-2xl font-bold text-foreground">{lead.name}</h1>
+              {/* Header status pill — same color/icon as the toggle buttons
+                  below so the agent always sees the current outcome at a
+                  glance, even if they scroll past the controls. */}
+              {currentStatus && (() => {
+                const meta = STATUS_META[currentStatus];
+                const Icon = meta.icon;
+                return (
+                  <span
+                    className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full border ${meta.badgeClass}`}
+                    data-testid="lead-status-badge"
+                  >
+                    <Icon className="w-3 h-3" />
+                    {meta.label}
+                  </span>
+                );
+              })()}
+            </div>
             <p className="text-muted-foreground">{lead.phone}</p>
           </div>
         )}
@@ -409,6 +492,37 @@ export default function LeadDetail() {
           <Phone className="w-4 h-4 text-amber-700 group-hover:translate-x-0.5 transition-transform" />
         </div>
       </button>
+
+      {/* Status toggles — color-coded outcome the agent sets the moment they
+          know how the lead landed. Tap the active one again to clear. Each
+          flip is logged in the activity timeline below. */}
+      <div className="bg-white border rounded-xl p-4 mb-4">
+        <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-2 block">Outcome</Label>
+        <div className="grid grid-cols-3 gap-2">
+          {(["sold", "in_progress", "dead"] as LeadStatus[]).map((s) => {
+            const meta = STATUS_META[s];
+            const active = currentStatus === s;
+            const Icon = meta.icon;
+            return (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setStatus(s)}
+                disabled={updateMut.isPending}
+                aria-pressed={active}
+                data-testid={`status-toggle-${s}`}
+                className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition-all disabled:opacity-60 ${active ? meta.buttonOn : meta.buttonOff}`}
+              >
+                <Icon className={`w-4 h-4 ${active && s === "in_progress" ? "animate-spin" : ""}`} />
+                {meta.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-[11px] text-muted-foreground/80">
+          Tap the active label again to clear it. Every change is saved to the lead's history below.
+        </p>
+      </div>
 
       {/* Stage selector + Fresh/Aged label */}
       <div className="bg-white border rounded-xl p-4 mb-4 space-y-4">
@@ -683,6 +797,44 @@ export default function LeadDetail() {
               }
 
               const entry = item.data;
+
+              // Status-change rows render as their own colored row so the
+              // history clearly shows when the agent flipped Sold/Dead/etc.
+              if (entry.type === "status_change") {
+                const raw = (entry.content ?? "").toLowerCase();
+                const meta = (raw === "sold" || raw === "in_progress" || raw === "dead")
+                  ? STATUS_META[raw as LeadStatus]
+                  : null;
+                const Icon = meta?.icon ?? Tag;
+                const labelText = meta
+                  ? `Marked as ${meta.label}`
+                  : "Status cleared";
+                const dotColor = meta?.feedDot ?? "text-muted-foreground";
+                const bg =
+                  raw === "sold" ? "bg-green-50" :
+                  raw === "dead" ? "bg-red-50" :
+                  raw === "in_progress" ? "bg-yellow-50" :
+                  "bg-muted/40";
+                return (
+                  <div key={`act-${entry.id}`} className={`flex items-start gap-3 rounded-lg p-3 ${bg}`}>
+                    <div className={`mt-0.5 shrink-0 ${dotColor}`}>
+                      <Icon className="w-4 h-4" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-foreground">
+                        {labelText}
+                        {entry.userName && (
+                          <span className="text-muted-foreground font-normal"> by {entry.userName}</span>
+                        )}
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {new Date(entry.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                      </p>
+                    </div>
+                  </div>
+                );
+              }
+
               const isInbound = entry.type === "call_in" || entry.type === "sms_in";
               const isCall = entry.type === "call_out" || entry.type === "call_in";
               const label =

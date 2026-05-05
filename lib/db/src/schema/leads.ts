@@ -16,6 +16,12 @@ export type LeadStage = (typeof LEAD_STAGES)[number];
 export const LEAD_FRESHNESS = ["fresh", "aged"] as const;
 export type LeadFreshness = (typeof LEAD_FRESHNESS)[number];
 
+/** Outcome label that lives next to the pipeline stage. Nullable because a
+ *  brand-new lead has no outcome yet — agents only flip this once they know
+ *  whether the lead went sold, dead, or is actively being worked. */
+export const LEAD_STATUSES = ["sold", "in_progress", "dead"] as const;
+export type LeadStatus = (typeof LEAD_STATUSES)[number];
+
 export const leads = pgTable("leads", {
   id: text("id").primaryKey(),
   userId: text("user_id"),
@@ -26,6 +32,11 @@ export const leads = pgTable("leads", {
   loanAmount: text("loan_amount").default("").notNull(),
   stage: text("stage").$type<LeadStage>().default("New Lead").notNull(),
   freshness: text("freshness").$type<LeadFreshness>().default("fresh").notNull(),
+  // Nullable color-coded outcome label (sold/in_progress/dead). Tracked
+  // separately from `stage` because it represents a deliberate agent
+  // decision, not pipeline progression — and because we want to be able to
+  // un-set it (toggle off) without losing the pipeline position.
+  status: text("status").$type<LeadStatus>(),
   notes: text("notes").default("").notNull(),
   isContact: boolean("is_contact").default(false).notNull(),
   smsSent: boolean("sms_sent").default(false).notNull(),

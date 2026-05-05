@@ -7,6 +7,7 @@
  */
 import type { LeadFreshness } from "./leadFreshness";
 import type { LeadStage } from "./leadStage";
+import type { LeadStatus } from "./leadStatus";
 
 export interface Lead {
   id: string;
@@ -17,6 +18,7 @@ export interface Lead {
   loanAmount?: string;
   stage: LeadStage;
   freshness?: LeadFreshness;
+  status?: LeadStatus;
   notes?: string;
   isContact?: boolean;
   createdAt: string;

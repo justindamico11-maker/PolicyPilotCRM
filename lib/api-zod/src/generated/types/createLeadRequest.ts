@@ -7,6 +7,7 @@
  */
 import type { CreateLeadRequestFreshness } from "./createLeadRequestFreshness";
 import type { CreateLeadRequestStage } from "./createLeadRequestStage";
+import type { CreateLeadRequestStatus } from "./createLeadRequestStatus";
 
 export interface CreateLeadRequest {
   name: string;
@@ -16,6 +17,7 @@ export interface CreateLeadRequest {
   loanAmount?: string;
   stage?: CreateLeadRequestStage;
   freshness?: CreateLeadRequestFreshness;
+  status?: CreateLeadRequestStatus;
   notes?: string;
   isContact?: boolean;
 }

@@ -27,6 +27,14 @@ export const LeadFreshness = {
   aged: "aged",
 } as const;
 
+export type LeadStatus = (typeof LeadStatus)[keyof typeof LeadStatus] | null;
+
+export const LeadStatus = {
+  sold: "sold",
+  in_progress: "in_progress",
+  dead: "dead",
+} as const;
+
 export interface Lead {
   id: string;
   name: string;
@@ -36,6 +44,7 @@ export interface Lead {
   loanAmount?: string;
   stage: LeadStage;
   freshness?: LeadFreshness;
+  status?: LeadStatus;
   notes?: string;
   isContact?: boolean;
   createdAt: string;
@@ -62,6 +71,16 @@ export const CreateLeadRequestFreshness = {
   aged: "aged",
 } as const;
 
+export type CreateLeadRequestStatus =
+  | (typeof CreateLeadRequestStatus)[keyof typeof CreateLeadRequestStatus]
+  | null;
+
+export const CreateLeadRequestStatus = {
+  sold: "sold",
+  in_progress: "in_progress",
+  dead: "dead",
+} as const;
+
 export interface CreateLeadRequest {
   name: string;
   phone: string;
@@ -70,6 +89,7 @@ export interface CreateLeadRequest {
   loanAmount?: string;
   stage?: CreateLeadRequestStage;
   freshness?: CreateLeadRequestFreshness;
+  status?: CreateLeadRequestStatus;
   notes?: string;
   isContact?: boolean;
 }
@@ -94,6 +114,16 @@ export const UpdateLeadRequestFreshness = {
   aged: "aged",
 } as const;
 
+export type UpdateLeadRequestStatus =
+  | (typeof UpdateLeadRequestStatus)[keyof typeof UpdateLeadRequestStatus]
+  | null;
+
+export const UpdateLeadRequestStatus = {
+  sold: "sold",
+  in_progress: "in_progress",
+  dead: "dead",
+} as const;
+
 export interface UpdateLeadRequest {
   name?: string;
   phone?: string;
@@ -102,6 +132,7 @@ export interface UpdateLeadRequest {
   loanAmount?: string;
   stage?: UpdateLeadRequestStage;
   freshness?: UpdateLeadRequestFreshness;
+  status?: UpdateLeadRequestStatus;
   notes?: string;
   isContact?: boolean;
 }

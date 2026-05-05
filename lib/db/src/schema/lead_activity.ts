@@ -1,6 +1,14 @@
 import { boolean, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
 
-export const ACTIVITY_TYPES = ["call_out", "call_in", "sms_out", "sms_in"] as const;
+export const ACTIVITY_TYPES = [
+  "call_out",
+  "call_in",
+  "sms_out",
+  "sms_in",
+  // Logged whenever an agent flips the colored Sold/Dead/In-Progress label
+  // on a lead. `content` carries the new value (e.g. "sold", "cleared").
+  "status_change",
+] as const;
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 
 export const leadActivity = pgTable("lead_activity", {

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { eq, ilike, or, and, inArray } from "drizzle-orm";
-import { db, leads, callScripts, leadActivity, LEAD_STAGES, LEAD_FRESHNESS } from "@workspace/db";
-import type { LeadStage, LeadFreshness } from "@workspace/db";
+import { db, leads, callScripts, leadActivity, LEAD_STAGES, LEAD_FRESHNESS, LEAD_STATUSES } from "@workspace/db";
+import type { LeadStage, LeadFreshness, LeadStatus } from "@workspace/db";
 import { randomUUID } from "crypto";
 import { logger } from "../lib/logger";
 import { getVisibleUserIds, getUserTeamIds } from "../lib/team";
@@ -30,6 +30,10 @@ function validateStage(stage: unknown): stage is LeadStage {
 
 function validateFreshness(value: unknown): value is LeadFreshness {
   return typeof value === "string" && (LEAD_FRESHNESS as readonly string[]).includes(value);
+}
+
+function validateStatus(value: unknown): value is LeadStatus {
+  return typeof value === "string" && (LEAD_STATUSES as readonly string[]).includes(value);
 }
 
 router.get("/leads", async (req, res) => {
@@ -272,6 +276,16 @@ router.put("/leads/:id", async (req, res) => {
       res.status(400).json({ error: `Invalid freshness: ${body.freshness}` });
       return;
     }
+    // `status` may be a valid label, an explicit null (toggle off), or
+    // omitted entirely (don't touch). Reject anything else.
+    if (
+      body.status !== undefined &&
+      body.status !== null &&
+      !validateStatus(body.status)
+    ) {
+      res.status(400).json({ error: `Invalid status: ${body.status}` });
+      return;
+    }
     const update: Partial<typeof leads.$inferInsert> & { updatedAt: Date } = {
       updatedAt: new Date(),
     };
@@ -282,6 +296,7 @@ router.put("/leads/:id", async (req, res) => {
     if (body.loanAmount !== undefined) update.loanAmount = String(body.loanAmount);
     if (body.stage !== undefined) update.stage = body.stage as LeadStage;
     if (body.freshness !== undefined) update.freshness = body.freshness as LeadFreshness;
+    if (body.status !== undefined) update.status = body.status as LeadStatus | null;
     if (body.notes !== undefined) update.notes = String(body.notes);
     if (body.isContact !== undefined) update.isContact = Boolean(body.isContact);
     if (body.smsSent !== undefined) update.smsSent = Boolean(body.smsSent);
@@ -304,12 +319,36 @@ router.put("/leads/:id", async (req, res) => {
     }
 
     const visibleIds = await getVisibleUserIds(userId);
+    // Read the previous status BEFORE updating so we can detect a real
+    // change and log a status_change activity row only when it actually
+    // flipped (avoids spamming the timeline on no-op writes).
+    const [prev] = await db
+      .select({ status: leads.status })
+      .from(leads)
+      .where(and(eq(leads.id, req.params.id), inArray(leads.userId, visibleIds)));
+
     const [lead] = await db
       .update(leads)
       .set(update)
       .where(and(eq(leads.id, req.params.id), inArray(leads.userId, visibleIds)))
       .returning();
     if (!lead) { res.status(404).json({ error: "Lead not found" }); return; }
+
+    // If status was part of this request and the value changed, drop a row
+    // into the activity log so the agent's history shows when it flipped
+    // and who flipped it. `cleared` for an explicit null toggle-off.
+    if (body.status !== undefined && prev && prev.status !== lead.status) {
+      const newLabel = lead.status ?? "cleared";
+      db.insert(leadActivity).values({
+        leadId: lead.id,
+        userId,
+        type: "status_change",
+        content: newLabel,
+        success: true,
+      }).catch((e: unknown) =>
+        logger.warn({ err: e, leadId: lead.id }, "Failed to log status_change activity"));
+    }
+
     res.json(serializeLead(lead));
   } catch (err) {
     req.log.error({ err }, "Failed to update lead");
