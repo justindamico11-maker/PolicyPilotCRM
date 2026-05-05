@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParams, useLocation } from "wouter";
-import { ArrowLeft, Phone, MessageSquare, Calendar, UserCheck, Trash2, Save, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles } from "lucide-react";
+import { ArrowLeft, Phone, MessageSquare, Calendar, UserCheck, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -77,7 +77,6 @@ export default function LeadDetail() {
   const smsMut = useSendSms();
   const apptMut = useCreateAppointment();
 
-  const [notes, setNotes] = useState<string | null>(null);
   const [newNote, setNewNote] = useState("");
   const [newNoteMentionIds, setNewNoteMentionIds] = useState<string[]>([]);
   const [smsMsg, setSmsMsg] = useState("");
@@ -141,20 +140,34 @@ export default function LeadDetail() {
     addNote.mutate({ content, mentionedUserIds });
   };
 
-  const currentNotes = notes !== null ? notes : (lead.notes ?? "");
+  // Merge notes + call/SMS activity into one chronological feed (newest first).
+  // Tagged unions let us render each item with the right icon + content.
+  type FeedItem =
+    | { kind: "note"; createdAt: string; data: NoteEntry }
+    | { kind: "activity"; createdAt: string; data: ActivityEntry }
+    | { kind: "legacyNote"; createdAt: string; content: string };
+
+  const feed: FeedItem[] = [
+    ...leadNotes.map<FeedItem>((n) => ({ kind: "note", createdAt: n.createdAt, data: n })),
+    ...activity.map<FeedItem>((a) => ({ kind: "activity", createdAt: a.createdAt, data: a })),
+  ];
+  // Preserve any legacy free-text note that was saved before the threaded
+  // notes UI existed, so we don't silently lose data. Shown as the oldest
+  // entry, read-only, with a small "imported" badge.
+  if ((lead.notes ?? "").trim()) {
+    feed.push({
+      kind: "legacyNote",
+      // Use the lead's createdAt so it sorts to the bottom (oldest).
+      createdAt: lead.createdAt ?? new Date(0).toISOString(),
+      content: lead.notes!,
+    });
+  }
+  feed.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: getGetLeadQueryKey(id!) });
     qc.invalidateQueries({ queryKey: getListLeadsQueryKey() });
     qc.invalidateQueries({ queryKey: getGetPipelineStatsQueryKey() });
-  };
-
-  const saveNotes = () => {
-    if (notes === null) return;
-    updateMut.mutate(
-      { id: id!, data: { notes } },
-      { onSuccess: invalidate, onError: () => toast({ title: "Failed to save", variant: "destructive" }) }
-    );
   };
 
   const changeStage = (stage: string) => {
@@ -354,33 +367,29 @@ export default function LeadDetail() {
         />
       )}
 
-      {/* Notes */}
-      <div className="bg-white border rounded-xl p-4 mb-4">
-        <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-2 block">Notes</Label>
-        <Textarea
-          rows={4}
-          value={currentNotes}
-          onChange={e => setNotes(e.target.value)}
-          placeholder="Add notes about this lead..."
-          className="resize-none"
-        />
-        {notes !== null && notes !== lead.notes && (
-          <Button size="sm" className="mt-2" onClick={saveNotes} disabled={updateMut.isPending}>
-            <Save className="w-3 h-3 mr-1" />
-            Save Notes
-          </Button>
-        )}
-      </div>
+      {/* Appointments */}
+      {appts.length > 0 && (
+        <div className="bg-white border rounded-xl p-4 mb-4">
+          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Appointments</h3>
+          {appts.map(a => (
+            <div key={a.id} className="text-sm border-l-2 border-primary pl-3 mb-2">
+              <p className="font-medium">{new Date(a.date).toLocaleString()}</p>
+              {a.notes && <p className="text-muted-foreground text-xs">{a.notes}</p>}
+            </div>
+          ))}
+        </div>
+      )}
 
-      {/* Shared Team Notes */}
+      {/* Unified Activity — composer + chronological feed of notes/calls/texts */}
       <div className="bg-white border rounded-xl p-4 mb-4">
         <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-2">
-          <StickyNote className="w-4 h-4" />
-          Notes
+          Activity
           <span className="text-xs font-normal normal-case text-muted-foreground/70">
-            ({leadNotes.length})
+            ({feed.length})
           </span>
         </h3>
+
+        {/* Note composer */}
         <div className="flex gap-2 mb-1">
           <MentionTextarea
             value={newNote}
@@ -401,90 +410,94 @@ export default function LeadDetail() {
         </div>
         <p className="text-[11px] text-muted-foreground/70 mb-3 flex items-center gap-1">
           <AtSign className="w-3 h-3" />
-          Type <span className="font-mono">@</span> to tag a teammate
+          Type <span className="font-mono">@</span> to tag a teammate. Calls and texts also appear below automatically.
         </p>
-        {leadNotes.length === 0 ? (
+
+        {feed.length === 0 ? (
           <p className="text-xs text-muted-foreground italic">
-            No notes yet. Add the first one above.
+            Nothing here yet. Add the first note above, or call/text the lead.
           </p>
         ) : (
           <div className="space-y-2">
-            {leadNotes.map((n) => {
-              const display = n.authorName || n.authorEmail || "Unknown";
-              const initial = (display[0] ?? "?").toUpperCase();
-              return (
-                <div key={n.id} className="bg-muted/40 rounded-lg p-3 flex gap-3">
-                  <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary flex-shrink-0">
-                    {initial}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <p className="text-xs font-medium text-foreground truncate">
-                        {display}
-                      </p>
-                      <div className="flex items-center gap-2 flex-shrink-0">
-                        <p className="text-xs text-muted-foreground">
-                          {new Date(n.createdAt).toLocaleString([], {
-                            month: "short",
-                            day: "numeric",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </p>
-                        <button
-                          onClick={() => {
-                            if (confirm("Delete this note?")) deleteNote.mutate(n.id);
-                          }}
-                          className="text-muted-foreground hover:text-destructive transition-colors"
-                          aria-label="Delete note"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
+            {feed.map((item) => {
+              if (item.kind === "note") {
+                const n = item.data;
+                const display = n.authorName || n.authorEmail || "Unknown";
+                const initial = (display[0] ?? "?").toUpperCase();
+                return (
+                  <div key={`note-${n.id}`} className="bg-muted/40 rounded-lg p-3 flex gap-3">
+                    <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary flex-shrink-0">
+                      {initial}
                     </div>
-                    <p className="text-sm text-foreground whitespace-pre-wrap break-words">
-                      {n.content}
-                    </p>
-                    {n.mentions && n.mentions.length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {n.mentions.map((m) => (
-                          <span
-                            key={m.userId}
-                            className="inline-flex items-center gap-1 text-[11px] font-medium text-primary bg-primary/10 px-2 py-0.5 rounded-full"
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <p className="text-xs font-medium text-foreground truncate flex items-center gap-1.5">
+                          <StickyNote className="w-3 h-3 text-muted-foreground" />
+                          {display}
+                          <span className="text-muted-foreground font-normal">added a note</span>
+                        </p>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          <p className="text-xs text-muted-foreground">
+                            {new Date(n.createdAt).toLocaleString([], {
+                              month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
+                            })}
+                          </p>
+                          <button
+                            onClick={() => {
+                              if (confirm("Delete this note?")) deleteNote.mutate(n.id);
+                            }}
+                            className="text-muted-foreground hover:text-destructive transition-colors"
+                            aria-label="Delete note"
                           >
-                            <AtSign className="w-2.5 h-2.5" />
-                            {m.displayName}
-                          </span>
-                        ))}
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
-                    )}
+                      <p className="text-sm text-foreground whitespace-pre-wrap break-words">
+                        {n.content}
+                      </p>
+                      {n.mentions && n.mentions.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {n.mentions.map((m) => (
+                            <span
+                              key={m.userId}
+                              className="inline-flex items-center gap-1 text-[11px] font-medium text-primary bg-primary/10 px-2 py-0.5 rounded-full"
+                            >
+                              <AtSign className="w-2.5 h-2.5" />
+                              {m.displayName}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+                );
+              }
 
-      {/* Appointments */}
-      {appts.length > 0 && (
-        <div className="bg-white border rounded-xl p-4 mb-4">
-          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Appointments</h3>
-          {appts.map(a => (
-            <div key={a.id} className="text-sm border-l-2 border-primary pl-3 mb-2">
-              <p className="font-medium">{new Date(a.date).toLocaleString()}</p>
-              {a.notes && <p className="text-muted-foreground text-xs">{a.notes}</p>}
-            </div>
-          ))}
-        </div>
-      )}
+              if (item.kind === "legacyNote") {
+                return (
+                  <div key="legacy-note" className="bg-muted/40 rounded-lg p-3 flex gap-3">
+                    <div className="w-7 h-7 rounded-full bg-muted flex items-center justify-center text-xs font-bold text-muted-foreground flex-shrink-0">
+                      <StickyNote className="w-3.5 h-3.5" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <p className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+                          Imported note
+                          <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                            legacy
+                          </span>
+                        </p>
+                      </div>
+                      <p className="text-sm text-foreground whitespace-pre-wrap break-words">
+                        {item.content}
+                      </p>
+                    </div>
+                  </div>
+                );
+              }
 
-      {/* Activity History */}
-      {activity.length > 0 && (
-        <div className="bg-white border rounded-xl p-4 mb-4">
-          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Activity History</h3>
-          <div className="space-y-2">
-            {activity.map((entry) => {
+              const entry = item.data;
               const isInbound = entry.type === "call_in" || entry.type === "sms_in";
               const isCall = entry.type === "call_out" || entry.type === "call_in";
               const label =
@@ -498,7 +511,7 @@ export default function LeadDetail() {
               const iconColor = isInbound ? "text-green-600" : isCall ? "text-blue-600" : "text-accent-foreground";
               const bgColor = isInbound ? "bg-green-50" : isCall ? "bg-blue-50" : "bg-muted/40";
               return (
-                <div key={entry.id} className={`flex items-start gap-3 rounded-lg p-3 ${bgColor}`}>
+                <div key={`act-${entry.id}`} className={`flex items-start gap-3 rounded-lg p-3 ${bgColor}`}>
                   <div className={`mt-0.5 shrink-0 ${iconColor}`}>
                     <Icon className="w-4 h-4" />
                   </div>
@@ -521,8 +534,8 @@ export default function LeadDetail() {
               );
             })}
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* SMS dialog */}
       <Dialog open={smsOpen} onOpenChange={setSmsOpen}>
