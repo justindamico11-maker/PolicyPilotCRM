@@ -5,7 +5,7 @@ import { db, templates } from "@workspace/db";
 const router = Router();
 
 const DEFAULT_TEMPLATES = {
-  initialOutreach: "Hi {{name}}, this is {{agent}} with MortgageShield. I noticed your mortgage with {{company}} and wanted to reach out about protecting your family's home. Can we chat for a few minutes?",
+  initialOutreach: "Hi {{name}}, this is {{agent}} with PolicyPilot. I noticed your mortgage with {{company}} and wanted to reach out about protecting your family's home. Can we chat for a few minutes?",
   followUp: "Hi {{name}}, just following up from my earlier message. I have some information about mortgage protection that could really help your family. When is a good time to connect?",
   appointmentReminder: "Hi {{name}}, this is a reminder about our appointment tomorrow at {{time}}. I'll be at {{address}}. Looking forward to meeting you!",
   appointmentConfirmation: "Hi {{name}}, your appointment is confirmed for {{date}} at {{address}}. See you then!",

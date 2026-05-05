@@ -4,7 +4,6 @@ import {
   Calendar,
   Upload,
   Settings,
-  Shield,
   BarChart3,
   LogOut,
 } from "lucide-react";
@@ -29,11 +28,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <div className="flex h-screen overflow-hidden bg-background">
       <aside className="w-60 flex-shrink-0 bg-sidebar flex flex-col">
         <div className="flex items-center gap-3 px-5 py-5 border-b border-sidebar-border">
-          <div className="w-8 h-8 bg-sidebar-primary rounded-lg flex items-center justify-center flex-shrink-0">
-            <Shield className="w-4 h-4 text-sidebar-primary-foreground" />
-          </div>
+          <img src="/logo.png" alt="PolicyPilot" className="w-8 h-8 object-contain flex-shrink-0" />
           <div>
-            <div className="text-sm font-bold text-sidebar-foreground leading-tight">MortgageShield</div>
+            <div className="text-sm font-bold text-sidebar-foreground leading-tight">PolicyPilot</div>
             <div className="text-xs text-sidebar-foreground/50">CRM</div>
           </div>
         </div>

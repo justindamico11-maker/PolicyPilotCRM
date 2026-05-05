@@ -6,7 +6,7 @@ export const templates = pgTable("templates", {
   id: text("id").primaryKey().default("singleton"),
   agentPhone: text("agent_phone"),
   initialOutreach: text("initial_outreach").notNull().default(
-    "Hi {{name}}, this is {{agent}} with MortgageShield. I noticed your mortgage with {{company}} and wanted to reach out about protecting your family's home. Can we chat for a few minutes?"
+    "Hi {{name}}, this is {{agent}} with PolicyPilot. I noticed your mortgage with {{company}} and wanted to reach out about protecting your family's home. Can we chat for a few minutes?"
   ),
   followUp: text("follow_up").notNull().default(
     "Hi {{name}}, just following up from my earlier message. I have some information about mortgage protection that could really help your family. When is a good time to connect?"

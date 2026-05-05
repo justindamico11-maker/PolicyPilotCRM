@@ -1,14 +1,12 @@
 import { Link } from "wouter";
-import { Shield, Users, Calendar, BarChart3 } from "lucide-react";
+import { Users, Calendar, BarChart3 } from "lucide-react";
 
 export default function LandingPage() {
   return (
     <div className="min-h-screen bg-[#1A2F52] flex flex-col">
       <header className="px-8 py-5 flex items-center gap-3 border-b border-white/10">
-        <div className="w-8 h-8 bg-blue-400 rounded-lg flex items-center justify-center">
-          <Shield className="w-4 h-4 text-[#1A2F52]" />
-        </div>
-        <span className="text-white font-bold text-lg">MortgageShield CRM</span>
+        <img src="/logo.png" alt="PolicyPilot" className="w-8 h-8 object-contain" />
+        <span className="text-white font-bold text-lg">PolicyPilot</span>
         <div className="flex-1" />
         <Link href="/sign-in">
           <button className="text-sm text-blue-300 hover:text-white transition-colors px-4 py-2 rounded-lg hover:bg-white/10">
@@ -23,14 +21,14 @@ export default function LandingPage() {
       </header>
 
       <main className="flex-1 flex flex-col items-center justify-center px-6 py-16 text-center">
-        <div className="w-16 h-16 bg-blue-500/20 rounded-2xl flex items-center justify-center mb-6">
-          <Shield className="w-8 h-8 text-blue-400" />
+        <div className="w-20 h-20 flex items-center justify-center mb-6">
+          <img src="/logo.png" alt="PolicyPilot" className="w-20 h-20 object-contain" />
         </div>
         <h1 className="text-4xl font-bold text-white mb-4">
-          Mortgage Protection CRM
+          PolicyPilot
         </h1>
         <p className="text-lg text-blue-200 max-w-md mb-10">
-          Manage your leads, schedule appointments, and close more mortgage protection policies — all in one place.
+          Navigate your leads, schedule appointments, and close more mortgage protection policies — all in one place.
         </p>
 
         <div className="flex flex-col sm:flex-row gap-4 mb-16">
@@ -62,7 +60,7 @@ export default function LandingPage() {
       </main>
 
       <footer className="px-8 py-4 border-t border-white/10 text-center">
-        <p className="text-xs text-blue-200/40">Mortgage Protection CRM · Your data, your leads</p>
+        <p className="text-xs text-blue-200/40">PolicyPilot · Your leads, your policies</p>
       </footer>
     </div>
   );

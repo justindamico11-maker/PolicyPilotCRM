@@ -41,7 +41,7 @@ export function ClerkAuthFlow() {
           <View style={styles.logoBox}>
             <Ionicons name="shield-checkmark" size={28} color="white" />
           </View>
-          <Text style={styles.appName}>MortgageShield CRM</Text>
+          <Text style={styles.appName}>PolicyPilot</Text>
         </View>
 
         {screen === "sign-in" && (

@@ -6,3 +6,9 @@ id = "NurEW4LcOIhkx4szqJfrF"
 uri = "file://artifacts/mobile/assets/images/icon.png"
 type = "image"
 title = "mortgage shield crm app icon"
+
+[[generated]]
+id = "nbetLiz2LecPgh_PaURes"
+uri = "file://attached_assets/generated_images/policypilot_logo.png"
+type = "image"
+title = "generated_image"
