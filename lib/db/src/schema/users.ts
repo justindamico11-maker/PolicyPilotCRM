@@ -1,0 +1,32 @@
+import { pgTable, text, timestamp, index } from "drizzle-orm/pg-core";
+
+/**
+ * Local cache of Clerk user profiles. Source of truth for the parts of a
+ * profile we extend ourselves (firstName, lastName, phoneNumber) and a
+ * read-optimized denormalization of Clerk fields (email, displayName)
+ * so we can avoid Clerk API roundtrips when rendering activity / notes.
+ *
+ * Keyed by the Clerk user id so we can plug it directly into existing
+ * tables that store `userId: text` (lead_notes.authorUserId,
+ * lead_activity.userId, call_sessions.userId, team_members.userId, etc.).
+ */
+export const users = pgTable(
+  "users",
+  {
+    clerkUserId: text("clerk_user_id").primaryKey(),
+    email: text("email").default("").notNull(),
+    firstName: text("first_name").default("").notNull(),
+    lastName: text("last_name").default("").notNull(),
+    phoneNumber: text("phone_number").default("").notNull(),
+    /** Cached "First Last" used for sort + cheap render. */
+    displayName: text("display_name").default("").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => ({
+    emailIdx: index("users_email_idx").on(t.email),
+    displayNameIdx: index("users_display_name_idx").on(t.displayName),
+  }),
+);
+
+export type User = typeof users.$inferSelect;
+export type InsertUser = typeof users.$inferInsert;

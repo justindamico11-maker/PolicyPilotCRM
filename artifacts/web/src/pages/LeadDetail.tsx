@@ -13,6 +13,8 @@ import InsurancePolicyEditor from "@/components/InsurancePolicyEditor";
 import CallScriptPicker from "@/components/CallScriptPicker";
 import LiveCallCoach from "@/components/LiveCallCoach";
 import CallSessionsList from "@/components/CallSessionsList";
+import MentionTextarea from "@/components/MentionTextarea";
+import { AtSign } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   useGetLead,
@@ -31,19 +33,25 @@ import {
 type ActivityEntry = {
   id: number;
   type: "call_out" | "call_in" | "sms_out" | "sms_in";
+  userId: string | null;
+  userName: string;
   content: string | null;
   fromPhone: string | null;
   success: boolean;
   createdAt: string;
 };
 
+type NoteMention = { userId: string; displayName: string };
+
 type NoteEntry = {
   id: number;
   leadId: string;
   authorUserId: string;
   authorEmail: string;
+  authorName: string;
   content: string;
   createdAt: string;
+  mentions: NoteMention[];
 };
 
 const STAGES = ["New Lead", "Contacted", "Appt Set", "Presented", "Closed Won", "Not Interested"] as const;
@@ -71,6 +79,7 @@ export default function LeadDetail() {
 
   const [notes, setNotes] = useState<string | null>(null);
   const [newNote, setNewNote] = useState("");
+  const [newNoteMentionIds, setNewNoteMentionIds] = useState<string[]>([]);
   const [smsMsg, setSmsMsg] = useState("");
   const [smsOpen, setSmsOpen] = useState(false);
   const [apptOpen, setApptOpen] = useState(false);
@@ -81,8 +90,58 @@ export default function LeadDetail() {
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [viewingSessionId, setViewingSessionId] = useState<string | null>(null);
 
+  // NOTE: every hook MUST be declared before the loading / not-found early
+  // returns below — otherwise React throws "Rendered more hooks than during
+  // the previous render" once the lead query resolves.
+  const { data: activity = [] } = useQuery<ActivityEntry[]>({
+    queryKey: ["lead-activity", id],
+    queryFn: () => customFetch(`/api/leads/${id}/activity`),
+    enabled: !!id,
+    refetchInterval: 30_000,
+  });
+
+  const notesKey = ["lead-notes", id] as const;
+  const { data: leadNotes = [] } = useQuery<NoteEntry[]>({
+    queryKey: notesKey,
+    queryFn: () => customFetch(`/api/leads/${id}/notes`),
+    enabled: !!id,
+  });
+
+  const addNote = useMutation({
+    mutationFn: (input: { content: string; mentionedUserIds: string[] }) =>
+      customFetch(`/api/leads/${id}/notes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      }),
+    onSuccess: () => {
+      setNewNote("");
+      setNewNoteMentionIds([]);
+      qc.invalidateQueries({ queryKey: notesKey });
+    },
+    onError: () => toast({ title: "Failed to add note", variant: "destructive" }),
+  });
+
+  const deleteNote = useMutation({
+    mutationFn: (noteId: number) =>
+      customFetch(`/api/leads/${id}/notes/${noteId}`, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: notesKey }),
+    onError: () => toast({ title: "Failed to delete note", variant: "destructive" }),
+  });
+
   if (isLoading) return <div className="flex items-center justify-center h-64 text-muted-foreground text-sm">Loading...</div>;
   if (!lead) return <div className="flex items-center justify-center h-64 text-muted-foreground text-sm">Lead not found</div>;
+
+  const submitNote = () => {
+    const content = newNote.trim();
+    if (!content) return;
+    // If the user wiped all `@` tokens out of the text, drop the mentions too.
+    const hasAnyAtToken = /(^|\s)@\S/.test(newNote);
+    const mentionedUserIds = hasAnyAtToken ? newNoteMentionIds : [];
+    addNote.mutate({ content, mentionedUserIds });
+  };
+
+  const currentNotes = notes !== null ? notes : (lead.notes ?? "");
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: getGetLeadQueryKey(id!) });
@@ -165,42 +224,6 @@ export default function LeadDetail() {
     );
   };
 
-  const { data: activity = [] } = useQuery<ActivityEntry[]>({
-    queryKey: ["lead-activity", id],
-    queryFn: () => customFetch(`/api/leads/${id}/activity`),
-    enabled: !!id,
-    refetchInterval: 30_000,
-  });
-
-  const notesKey = ["lead-notes", id] as const;
-  const { data: leadNotes = [] } = useQuery<NoteEntry[]>({
-    queryKey: notesKey,
-    queryFn: () => customFetch(`/api/leads/${id}/notes`),
-    enabled: !!id,
-  });
-
-  const addNote = useMutation({
-    mutationFn: (content: string) =>
-      customFetch(`/api/leads/${id}/notes`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content }),
-      }),
-    onSuccess: () => {
-      setNewNote("");
-      qc.invalidateQueries({ queryKey: notesKey });
-    },
-    onError: () => toast({ title: "Failed to add note", variant: "destructive" }),
-  });
-
-  const deleteNote = useMutation({
-    mutationFn: (noteId: number) =>
-      customFetch(`/api/leads/${id}/notes/${noteId}`, { method: "DELETE" }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: notesKey }),
-    onError: () => toast({ title: "Failed to delete note", variant: "destructive" }),
-  });
-
-  const currentNotes = notes !== null ? notes : (lead.notes ?? "");
 
   return (
     <div className="max-w-2xl mx-auto px-6 py-6">
@@ -358,28 +381,28 @@ export default function LeadDetail() {
             ({leadNotes.length})
           </span>
         </h3>
-        <div className="flex gap-2 mb-3">
-          <Textarea
-            rows={2}
+        <div className="flex gap-2 mb-1">
+          <MentionTextarea
             value={newNote}
-            onChange={(e) => setNewNote(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && newNote.trim()) {
-                addNote.mutate(newNote.trim());
-              }
-            }}
-            placeholder="Add a note for your team... (Cmd/Ctrl+Enter to save)"
-            className="resize-none flex-1 text-sm"
+            onChange={setNewNote}
+            mentionedUserIds={newNoteMentionIds}
+            onMentionedUserIdsChange={setNewNoteMentionIds}
+            onSubmit={submitNote}
+            placeholder="Add a note for your team... type @ to tag a teammate. (Cmd/Ctrl+Enter to save)"
           />
           <Button
             size="sm"
             className="self-end"
-            onClick={() => addNote.mutate(newNote.trim())}
+            onClick={submitNote}
             disabled={!newNote.trim() || addNote.isPending}
           >
             <Send className="w-4 h-4" />
           </Button>
         </div>
+        <p className="text-[11px] text-muted-foreground/70 mb-3 flex items-center gap-1">
+          <AtSign className="w-3 h-3" />
+          Type <span className="font-mono">@</span> to tag a teammate
+        </p>
         {leadNotes.length === 0 ? (
           <p className="text-xs text-muted-foreground italic">
             No notes yet. Add the first one above.
@@ -387,7 +410,8 @@ export default function LeadDetail() {
         ) : (
           <div className="space-y-2">
             {leadNotes.map((n) => {
-              const initial = (n.authorEmail?.[0] ?? "?").toUpperCase();
+              const display = n.authorName || n.authorEmail || "Unknown";
+              const initial = (display[0] ?? "?").toUpperCase();
               return (
                 <div key={n.id} className="bg-muted/40 rounded-lg p-3 flex gap-3">
                   <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary flex-shrink-0">
@@ -396,7 +420,7 @@ export default function LeadDetail() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <p className="text-xs font-medium text-foreground truncate">
-                        {n.authorEmail || "Unknown"}
+                        {display}
                       </p>
                       <div className="flex items-center gap-2 flex-shrink-0">
                         <p className="text-xs text-muted-foreground">
@@ -421,6 +445,19 @@ export default function LeadDetail() {
                     <p className="text-sm text-foreground whitespace-pre-wrap break-words">
                       {n.content}
                     </p>
+                    {n.mentions && n.mentions.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {n.mentions.map((m) => (
+                          <span
+                            key={m.userId}
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-primary bg-primary/10 px-2 py-0.5 rounded-full"
+                          >
+                            <AtSign className="w-2.5 h-2.5" />
+                            {m.displayName}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               );
@@ -468,6 +505,9 @@ export default function LeadDetail() {
                   <div className="flex-1 min-w-0">
                     <p className={`text-sm font-medium ${isInbound ? "text-green-700" : "text-foreground"}`}>
                       {label}
+                      {entry.userName && !isInbound && (
+                        <span className="text-muted-foreground font-normal"> by {entry.userName}</span>
+                      )}
                       {!entry.success && <span className="text-destructive ml-1">(failed)</span>}
                     </p>
                     {entry.content && (

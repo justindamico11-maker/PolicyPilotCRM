@@ -14,6 +14,9 @@ import TeamPage from "@/pages/Team";
 import ScriptsPage from "@/pages/Scripts";
 import NotFound from "@/pages/not-found";
 import LandingPage from "@/pages/Landing";
+import CompleteProfile from "@/pages/CompleteProfile";
+import { fetchMyProfile, isProfileComplete, type UserProfile } from "@/lib/api-users";
+import { useQuery } from "@tanstack/react-query";
 
 const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string;
 const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL as string | undefined;
@@ -129,22 +132,50 @@ function ClerkQueryClientCacheInvalidator() {
   return null;
 }
 
+function ProfileGate() {
+  const {
+    data: profile,
+    isLoading,
+    refetch,
+  } = useQuery<UserProfile>({
+    queryKey: ["me"],
+    queryFn: fetchMyProfile,
+    staleTime: 30_000,
+  });
+
+  if (isLoading || !profile) {
+    return (
+      <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">
+        Loading your profile...
+      </div>
+    );
+  }
+
+  if (!isProfileComplete(profile)) {
+    return <CompleteProfile initial={profile} onComplete={() => refetch()} />;
+  }
+
+  return (
+    <Layout>
+      <Switch>
+        <Route path="/" component={Pipeline} />
+        <Route path="/leads/:id" component={LeadDetail} />
+        <Route path="/import" component={ImportPage} />
+        <Route path="/appointments" component={AppointmentsPage} />
+        <Route path="/team" component={TeamPage} />
+        <Route path="/scripts" component={ScriptsPage} />
+        <Route path="/settings" component={SettingsPage} />
+        <Route component={NotFound} />
+      </Switch>
+    </Layout>
+  );
+}
+
 function AuthenticatedApp() {
   return (
     <>
       <Show when="signed-in">
-        <Layout>
-          <Switch>
-            <Route path="/" component={Pipeline} />
-            <Route path="/leads/:id" component={LeadDetail} />
-            <Route path="/import" component={ImportPage} />
-            <Route path="/appointments" component={AppointmentsPage} />
-            <Route path="/team" component={TeamPage} />
-            <Route path="/scripts" component={ScriptsPage} />
-            <Route path="/settings" component={SettingsPage} />
-            <Route component={NotFound} />
-          </Switch>
-        </Layout>
+        <ProfileGate />
       </Show>
       <Show when="signed-out">
         <LandingPage />

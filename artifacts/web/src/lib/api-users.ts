@@ -1,0 +1,37 @@
+import { customFetch } from "@workspace/api-client-react";
+
+export type UserProfile = {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  phoneNumber: string;
+  displayName: string;
+};
+
+export function fetchMyProfile(): Promise<UserProfile> {
+  return customFetch("/api/users/me");
+}
+
+export function updateMyProfile(input: {
+  firstName: string;
+  lastName: string;
+  phoneNumber: string;
+}): Promise<UserProfile> {
+  return customFetch("/api/users/me", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export function searchUsers(q: string): Promise<UserProfile[]> {
+  const params = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
+  return customFetch(`/api/users/search${params}`);
+}
+
+/** Returns true if the profile has the minimum fields the app requires. */
+export function isProfileComplete(p: UserProfile | null | undefined): boolean {
+  if (!p) return false;
+  return Boolean(p.firstName && p.lastName && p.phoneNumber);
+}

@@ -6,3 +6,5 @@ export * from "./teams";
 export * from "./lead_notes";
 export * from "./call_scripts";
 export * from "./call_sessions";
+export * from "./users";
+export * from "./note_mentions";

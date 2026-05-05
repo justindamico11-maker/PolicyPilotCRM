@@ -26,6 +26,29 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 
 See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
 
+## User Profiles + @Mentions
+
+- **`users` table** caches Clerk profiles plus three fields collected by the
+  app itself: `firstName`, `lastName`, `phoneNumber` (+ a denormalized
+  `displayName`). Keyed by `clerkUserId`, so any column already storing a
+  Clerk userId (note authors, activity rows, call sessions, team members)
+  can join directly.
+- **`note_mentions`** is a join table linking `lead_notes.id` →
+  `mentionedUserId` (Clerk id). Mentions are stored separately rather than
+  parsed from text so we can show live names even if a teammate renames.
+- **Profile gate** (`pages/CompleteProfile.tsx`, mounted by `App.tsx`'s
+  `ProfileGate`) intercepts every signed-in render until first/last/phone
+  are filled in. Backed by `GET/PATCH /api/users/me`.
+- **MentionTextarea** (`components/MentionTextarea.tsx`) drives the `@`
+  autocomplete: detects an active `@token` before the cursor, calls
+  `GET /api/users/search?q=`, inserts `@First Last ` and tracks the user id.
+  POST `/api/leads/:id/notes` accepts `{ content, mentionedUserIds[] }`.
+- **Notes/activity hydration**: `GET /api/leads/:id/notes` and
+  `GET /api/leads/:id/activity` batch-fetch profile rows via
+  `getProfilesByIds` and return `authorName` / `userName` so the UI never
+  has to render raw emails. `lib/users.ts#searchTeamUsers` constrains
+  results to teammates of the requester.
+
 ## Real-Time AI Call Coach (Twilio + OpenAI)
 
 The api-server runs an HTTP + WebSocket hybrid (`http.createServer` + `ws`).
