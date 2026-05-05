@@ -5,6 +5,11 @@ import twilio from "twilio";
 import { logger } from "../lib/logger";
 import { twilioRateLimit } from "../middleware/rateLimit";
 import { getVisibleUserIds } from "../lib/team";
+import {
+  pushAppointment,
+  deleteAppointmentFromGoogle,
+  pullChanges,
+} from "../lib/googleCalendar";
 
 const router = Router();
 
@@ -49,6 +54,13 @@ router.post(
         reminderSent1h: false,
       }).returning();
       logger.info({ id: appt.id, leadName: appt.leadName }, "Appointment created");
+
+      // Best-effort Google Calendar push. Wrapped so a Google outage
+      // (or a user who hasn't connected yet) never blocks the create.
+      pushAppointment(appt).catch((err) =>
+        logger.warn({ err, id: appt.id }, "Google Calendar push failed (background)"),
+      );
+
       res.status(201).json(serialize(appt));
     } catch (err) {
       logger.error({ err }, "Failed to create appointment");
@@ -62,9 +74,26 @@ router.delete("/appointments/:id", async (req, res) => {
     const userId = req.userId!;
     const id = String(req.params["id"]);
     const visibleIds = await getVisibleUserIds(userId);
+
+    // Look up the row first so we still know its googleEventId after
+    // the local delete (otherwise we'd have nothing to remove from
+    // Google).
+    const [existing] = await db
+      .select()
+      .from(appointments)
+      .where(and(eq(appointments.id, id), inArray(appointments.userId, visibleIds)))
+      .limit(1);
+
     await db.delete(appointments).where(
       and(eq(appointments.id, id), inArray(appointments.userId, visibleIds))
     );
+
+    if (existing?.googleEventId) {
+      deleteAppointmentFromGoogle(existing.googleEventId).catch((err) =>
+        logger.warn({ err, id }, "Google Calendar delete failed (background)"),
+      );
+    }
+
     res.json({ success: true });
   } catch (err) {
     logger.error({ err }, "Failed to delete appointment");
@@ -148,5 +177,26 @@ async function checkReminders(): Promise<void> {
 
 checkReminders();
 setInterval(checkReminders, 15 * 60 * 1000);
+
+// ─── Google Calendar incremental pull (every 5 minutes) ───────────────────────
+//
+// Pulls anything that changed in the connected Google Calendar since
+// the last poll and reconciles it into the appointments table. The
+// helper is a no-op until an agent claims ownership via
+// POST /api/google-calendar/connect, so this is safe to run on boot.
+
+async function pullFromGoogle(): Promise<void> {
+  try {
+    const stats = await pullChanges();
+    if (stats.inserted || stats.updated || stats.deleted) {
+      logger.info({ stats }, "Google Calendar pull");
+    }
+  } catch (err) {
+    logger.warn({ err }, "Google Calendar pull threw");
+  }
+}
+
+setTimeout(pullFromGoogle, 30_000);
+setInterval(pullFromGoogle, 5 * 60 * 1000);
 
 export default router;

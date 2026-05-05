@@ -8,6 +8,7 @@ import {
   getListAppointmentsQueryKey,
   useDeleteAppointment,
 } from "@workspace/api-client-react";
+import { GoogleCalendarBanner } from "@/components/GoogleCalendarBanner";
 
 export default function AppointmentsPage() {
   const { toast } = useToast();
@@ -97,6 +98,8 @@ export default function AppointmentsPage() {
         <h1 className="text-xl font-bold text-foreground">Appointments</h1>
         <p className="text-sm text-muted-foreground">{upcoming.length} upcoming</p>
       </div>
+
+      <GoogleCalendarBanner />
 
       {isLoading ? (
         <div className="text-center py-12 text-muted-foreground text-sm">Loading...</div>

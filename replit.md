@@ -393,3 +393,38 @@ open each lead one by one.
   `useListMessageThreads` / `useGetMessageThread` hooks from
   `@workspace/api-client-react` are what the page consumes (rather
   than `customFetch` directly).
+
+## Google Calendar two-way sync
+
+Connects appointments to the Repl owner's Google Calendar via Replit's
+Google Calendar connector (no manual OAuth credentials needed).
+
+- **Schema**: `appointments.googleEventId` + `appointments.googleSyncedAt`
+  link a CRM row to its Google event. New singleton table
+  `google_calendar_state` holds the incremental `syncToken` plus
+  `ownerUserId` — the agent who claimed the calendar (events pulled
+  from Google get attributed to them).
+- **Outgoing (CRM → Google)** in `routes/appointments.ts`:
+  `POST /api/appointments` and `DELETE /api/appointments/:id` fire
+  `pushAppointment` / `deleteAppointmentFromGoogle` in the background
+  so a Google outage never blocks the create. Events carry an
+  `extendedProperties.private.appointmentId` tag so the puller can
+  recognize our own writes.
+- **Incoming (Google → CRM)** in `lib/googleCalendar.ts`:
+  `pullChanges()` runs every 5 min via `setInterval` in
+  `routes/appointments.ts`. Uses Google's `syncToken` for incremental
+  delta fetches; on a 410 (token expired) we clear the token and
+  resume from scratch on the next tick. Cancellations delete the
+  matching CRM row, edits update date/location/notes, and brand-new
+  Google events become CRM appointment shells (empty `leadId`).
+- **Routes** (`routes/googleCalendar.ts`, mounted in
+  `routes/index.ts`):
+  - `GET /api/google-calendar/status` — `{ connected, ownerUserId, lastSyncedAt }`.
+  - `POST /api/google-calendar/connect` — current user claims the
+    calendar and triggers an immediate pull.
+  - `POST /api/google-calendar/sync` — manual on-demand pull.
+- **UI** — `components/GoogleCalendarBanner.tsx` at the top of the
+  Appointments page shows connection state, a "Link to my account"
+  button when no owner is set, and a "Sync now" button once linked.
+- **SDK**: `@replit/connectors-sdk` proxies all Calendar API requests
+  with auto-refreshed OAuth tokens — no client secret in env.
