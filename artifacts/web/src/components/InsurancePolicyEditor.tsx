@@ -71,16 +71,42 @@ function getStr(obj: AnyRecord, key: string): string {
   return typeof v === "string" ? v : "";
 }
 
+/**
+ * Compute age in years from a free-form date-of-birth string. Returns
+ * null if the string is empty, unparseable, or outside a sane range
+ * (so callers can simply render nothing for missing/bad data).
+ */
+function ageFromDob(dob: string): number | null {
+  if (!dob) return null;
+  const d = new Date(dob);
+  if (Number.isNaN(d.getTime())) return null;
+  const now = new Date();
+  let age = now.getFullYear() - d.getFullYear();
+  const m = now.getMonth() - d.getMonth();
+  if (m < 0 || (m === 0 && now.getDate() < d.getDate())) age--;
+  return age > 0 && age < 130 ? age : null;
+}
+
 function Field({
   label,
   children,
+  hint,
 }: {
   label: string;
   children: React.ReactNode;
+  /** Optional small text rendered right of the label (e.g. computed age). */
+  hint?: React.ReactNode;
 }) {
   return (
     <div className="space-y-1">
-      <Label className="text-xs text-muted-foreground">{label}</Label>
+      <div className="flex items-baseline justify-between gap-2">
+        <Label className="text-xs text-muted-foreground">{label}</Label>
+        {hint ? (
+          <span className="text-[11px] font-medium text-foreground tabular-nums">
+            {hint}
+          </span>
+        ) : null}
+      </div>
       {children}
     </div>
   );
@@ -269,7 +295,15 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
         totalCount={FIELDS.customer.length}
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="Date of Birth"><DateInput name="dateOfBirth" /></Field>
+          <Field
+            label="Date of Birth"
+            hint={(() => {
+              const a = ageFromDob(get("dateOfBirth"));
+              return a !== null ? `Age ${a}` : null;
+            })()}
+          >
+            <DateInput name="dateOfBirth" />
+          </Field>
           <Field label="Email"><TextInput name="email" placeholder="email@example.com" /></Field>
           <Field label="Secondary Phone"><TextInput name="secondaryPhone" placeholder="+1 555 000 0000" /></Field>
           <Field label="Gender">
@@ -307,7 +341,15 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
               options={["Spouse", "Child", "Parent", "Sibling", "Domestic Partner", "Estate", "Trust", "Other"]}
             />
           </Field>
-          <Field label="Date of Birth"><DateInput name="beneficiaryDob" /></Field>
+          <Field
+            label="Date of Birth"
+            hint={(() => {
+              const a = ageFromDob(get("beneficiaryDob"));
+              return a !== null ? `Age ${a}` : null;
+            })()}
+          >
+            <DateInput name="beneficiaryDob" />
+          </Field>
         </div>
         <SaveButton keys={FIELDS.beneficiary} />
       </Section>

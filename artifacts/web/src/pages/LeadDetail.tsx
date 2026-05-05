@@ -440,7 +440,29 @@ export default function LeadDetail() {
                 );
               })()}
             </div>
-            <p className="text-muted-foreground">{lead.phone}</p>
+            <p className="text-muted-foreground">
+              {lead.phone}
+              {(() => {
+                // Compute and surface the lead's age right next to the
+                // phone so the agent sees it at a glance without
+                // expanding the Customer Details section. Only renders
+                // when we have a parseable DOB in a sane range.
+                const dob = (lead as { dateOfBirth?: string | null }).dateOfBirth;
+                if (!dob) return null;
+                const d = new Date(dob);
+                if (Number.isNaN(d.getTime())) return null;
+                const now = new Date();
+                let age = now.getFullYear() - d.getFullYear();
+                const m = now.getMonth() - d.getMonth();
+                if (m < 0 || (m === 0 && now.getDate() < d.getDate())) age--;
+                if (age <= 0 || age >= 130) return null;
+                return (
+                  <span className="ml-2 text-xs" data-testid="lead-age">
+                    · Age {age}
+                  </span>
+                );
+              })()}
+            </p>
           </div>
         )}
         <div className="flex gap-2 flex-shrink-0">
