@@ -576,22 +576,27 @@ export default function LeadDetail() {
       <button
         onClick={doCall}
         disabled={!!draft}
-        className="w-full mb-6 group relative overflow-hidden rounded-xl border border-amber-300 bg-gradient-to-r from-amber-50 via-yellow-50 to-orange-50 hover:from-amber-100 hover:via-yellow-100 hover:to-orange-100 transition-all px-4 py-3 text-left shadow-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:from-amber-50 disabled:hover:via-yellow-50 disabled:hover:to-orange-50"
+        className="w-full mb-6 group relative overflow-hidden rounded-xl border border-violet-300/70 dark:border-violet-500/30 bg-gradient-to-r from-violet-50 via-indigo-50 to-sky-50 dark:from-violet-950/50 dark:via-indigo-950/50 dark:to-sky-950/50 hover:from-violet-100 hover:via-indigo-100 hover:to-sky-100 dark:hover:from-violet-900/60 dark:hover:via-indigo-900/60 dark:hover:to-sky-900/60 transition-all px-4 py-3 text-left shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
       >
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center flex-shrink-0 shadow-md">
+        {/* Subtle animated sheen for that "AI" feel */}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 opacity-60 dark:opacity-40 bg-[radial-gradient(circle_at_top_left,rgba(167,139,250,0.25),transparent_60%),radial-gradient(circle_at_bottom_right,rgba(56,189,248,0.20),transparent_60%)]"
+        />
+        <div className="relative flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-violet-500 via-indigo-500 to-sky-500 flex items-center justify-center flex-shrink-0 shadow-md ring-1 ring-white/30 dark:ring-white/10">
             <Sparkles className="w-5 h-5 text-white" />
           </div>
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-sm font-bold text-foreground">Live Conversation Script Response</span>
-              <span className="text-[10px] uppercase tracking-wider font-semibold text-amber-700 bg-amber-200/70 px-1.5 py-0.5 rounded">AI</span>
+              <span className="text-[10px] uppercase tracking-wider font-semibold text-white bg-gradient-to-r from-violet-500 to-indigo-500 px-1.5 py-0.5 rounded shadow-sm">AI</span>
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">
               Opens a live transcript with AI-recommended responses tailored to your script and {lead.name.split(" ")[0]}'s profile.
             </p>
           </div>
-          <Phone className="w-4 h-4 text-amber-700 group-hover:translate-x-0.5 transition-transform" />
+          <Phone className="w-4 h-4 text-violet-600 dark:text-violet-300 group-hover:translate-x-0.5 transition-transform" />
         </div>
       </button>
 
