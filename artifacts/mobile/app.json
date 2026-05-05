@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "PolicyPilot",
-    "slug": "mobile",
+    "name": "Policy-Pilot",
+    "slug": "policypilot",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "mobile",
+    "scheme": "policypilot",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
@@ -14,9 +14,12 @@
       "backgroundColor": "#0A1628"
     },
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "bundleIdentifier": "com.policypilot.app"
     },
-    "android": {},
+    "android": {
+      "package": "com.policypilot.app"
+    },
     "web": {
       "favicon": "./assets/images/icon.png"
     },
