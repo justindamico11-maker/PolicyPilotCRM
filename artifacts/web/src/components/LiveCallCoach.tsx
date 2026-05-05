@@ -106,7 +106,7 @@ export default function LiveCallCoach({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-5xl h-[80vh] flex flex-col overflow-hidden shadow-2xl">
+      <div className="bg-card rounded-2xl w-full max-w-5xl h-[80vh] flex flex-col overflow-hidden shadow-2xl border border-border">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3 border-b bg-gradient-to-r from-primary/5 to-transparent">
           <div className="flex items-center gap-3 min-w-0">
@@ -186,7 +186,7 @@ export default function LiveCallCoach({
           </div>
 
           {/* AI Suggestions */}
-          <div className="flex flex-col overflow-hidden bg-amber-50/30">
+          <div className="flex flex-col overflow-hidden bg-amber-50/30 dark:bg-amber-950/20">
             <div className="px-4 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5 border-b bg-muted/20">
               <Sparkles className="w-3 h-3 text-amber-600" /> AI Coach Suggestions
             </div>
@@ -199,7 +199,7 @@ export default function LiveCallCoach({
                 suggestions.map((s, i) => (
                   <div
                     key={i}
-                    className={`bg-white border-l-4 border-amber-400 rounded-r-lg px-3 py-2 shadow-sm ${
+                    className={`bg-card border-l-4 border-amber-400 rounded-r-lg px-3 py-2 shadow-sm ${
                       i === suggestions.length - 1 ? "ring-2 ring-amber-300/50" : ""
                     }`}
                   >

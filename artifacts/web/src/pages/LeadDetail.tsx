@@ -72,7 +72,7 @@ const STATUS_META: Record<LeadStatus, {
     label: "Sold",
     icon: CheckCircle2,
     badgeClass: "bg-green-100 text-green-700 border-green-300",
-    buttonOff: "border-border bg-white hover:bg-green-50 text-foreground",
+    buttonOff: "border-border bg-card hover:bg-green-50 text-foreground",
     buttonOn: "border-green-500 bg-green-50 ring-1 ring-green-300 text-green-700",
     feedDot: "text-green-600",
   },
@@ -80,7 +80,7 @@ const STATUS_META: Record<LeadStatus, {
     label: "In Progress",
     icon: Loader2,
     badgeClass: "bg-yellow-100 text-yellow-800 border-yellow-300",
-    buttonOff: "border-border bg-white hover:bg-yellow-50 text-foreground",
+    buttonOff: "border-border bg-card hover:bg-yellow-50 text-foreground",
     buttonOn: "border-yellow-500 bg-yellow-50 ring-1 ring-yellow-300 text-yellow-800",
     feedDot: "text-yellow-600",
   },
@@ -88,7 +88,7 @@ const STATUS_META: Record<LeadStatus, {
     label: "Dead",
     icon: XCircle,
     badgeClass: "bg-red-100 text-red-700 border-red-300",
-    buttonOff: "border-border bg-white hover:bg-red-50 text-foreground",
+    buttonOff: "border-border bg-card hover:bg-red-50 text-foreground",
     buttonOn: "border-red-500 bg-red-50 ring-1 ring-red-300 text-red-700",
     feedDot: "text-red-600",
   },
@@ -96,7 +96,7 @@ const STATUS_META: Record<LeadStatus, {
     label: "Cancelled",
     icon: XCircle,
     badgeClass: "bg-rose-100 text-rose-700 border-rose-300",
-    buttonOff: "border-border bg-white hover:bg-rose-50 text-foreground",
+    buttonOff: "border-border bg-card hover:bg-rose-50 text-foreground",
     buttonOn: "border-rose-500 bg-rose-50 ring-1 ring-rose-300 text-rose-700",
     feedDot: "text-rose-600",
   },
@@ -548,7 +548,7 @@ export default function LeadDetail() {
       {/* Edit-mode notice — Call/SMS/Schedule actions use saved values, so
           we lock them while editing to avoid sending to a stale phone. */}
       {draft && (
-        <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+        <div className="mb-3 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
           Save your changes to enable Call, SMS, and Schedule actions.
         </div>
       )}
@@ -597,7 +597,7 @@ export default function LeadDetail() {
           flip is logged in the activity timeline below.
           Sold / Cancelled are special: they open a small modal to capture
           the policy's annual premium, which feeds the Dashboard's roll-up. */}
-      <div className="bg-white border rounded-xl p-4 mb-4">
+      <div className="bg-card border rounded-xl p-4 mb-4">
         <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-2 block">Outcome</Label>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {(["sold", "in_progress", "dead", "cancelled"] as LeadStatus[]).map((s) => {
@@ -670,7 +670,7 @@ export default function LeadDetail() {
       </div>
 
       {/* Stage selector + Fresh/Aged label */}
-      <div className="bg-white border rounded-xl p-4 mb-4 space-y-4">
+      <div className="bg-card border rounded-xl p-4 mb-4 space-y-4">
         <div>
           <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-2 block">Pipeline Stage</Label>
           <Select value={lead.stage} onValueChange={changeStage}>
@@ -691,8 +691,8 @@ export default function LeadDetail() {
               disabled={updateMut.isPending}
               className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left transition-colors disabled:opacity-60 ${
                 (lead.freshness ?? "fresh") === "fresh"
-                  ? "border-emerald-400 bg-emerald-50 ring-1 ring-emerald-200"
-                  : "border-border bg-white hover:bg-muted/30"
+                  ? "border-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 ring-1 ring-emerald-200 dark:ring-emerald-800"
+                  : "border-border bg-card hover:bg-muted/30"
               }`}
             >
               <Sparkles className={`w-4 h-4 ${(lead.freshness ?? "fresh") === "fresh" ? "text-emerald-600" : "text-muted-foreground"}`} />
@@ -706,8 +706,8 @@ export default function LeadDetail() {
               disabled={updateMut.isPending}
               className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left transition-colors disabled:opacity-60 ${
                 lead.freshness === "aged"
-                  ? "border-amber-400 bg-amber-50 ring-1 ring-amber-200"
-                  : "border-border bg-white hover:bg-muted/30"
+                  ? "border-amber-400 bg-amber-50 dark:bg-amber-950/40 ring-1 ring-amber-200 dark:ring-amber-800"
+                  : "border-border bg-card hover:bg-muted/30"
               }`}
             >
               <Clock className={`w-4 h-4 ${lead.freshness === "aged" ? "text-amber-600" : "text-muted-foreground"}`} />
@@ -720,7 +720,7 @@ export default function LeadDetail() {
       </div>
 
       {/* Save as contact */}
-      <div className="bg-white border rounded-xl p-4 mb-4 flex items-center justify-between">
+      <div className="bg-card border rounded-xl p-4 mb-4 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <UserCheck className="w-4 h-4 text-green-600" />
           <div>
@@ -732,7 +732,7 @@ export default function LeadDetail() {
       </div>
 
       {/* Lead info */}
-      <div className="bg-white border rounded-xl p-4 mb-4 space-y-3">
+      <div className="bg-card border rounded-xl p-4 mb-4 space-y-3">
         <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Lead Info</h3>
         {draft ? (
           <div className="space-y-3">
@@ -848,7 +848,7 @@ export default function LeadDetail() {
 
       {/* Appointments */}
       {appts.length > 0 && (
-        <div className="bg-white border rounded-xl p-4 mb-4">
+        <div className="bg-card border rounded-xl p-4 mb-4">
           <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Appointments</h3>
           {appts.map(a => (
             <div key={a.id} className="text-sm border-l-2 border-primary pl-3 mb-2">
@@ -860,7 +860,7 @@ export default function LeadDetail() {
       )}
 
       {/* Unified Activity — composer + chronological feed of notes/calls/texts */}
-      <div className="bg-white border rounded-xl p-4 mb-4">
+      <div className="bg-card border rounded-xl p-4 mb-4">
         <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-2">
           Activity
           <span className="text-xs font-normal normal-case text-muted-foreground/70">
@@ -991,9 +991,9 @@ export default function LeadDetail() {
                   : "Status cleared";
                 const dotColor = meta?.feedDot ?? "text-muted-foreground";
                 const bg =
-                  raw === "sold" ? "bg-green-50" :
-                  raw === "dead" ? "bg-red-50" :
-                  raw === "in_progress" ? "bg-yellow-50" :
+                  raw === "sold" ? "bg-green-50 dark:bg-green-950/30" :
+                  raw === "dead" ? "bg-red-50 dark:bg-red-950/30" :
+                  raw === "in_progress" ? "bg-yellow-50 dark:bg-yellow-950/30" :
                   "bg-muted/40";
                 return (
                   <div key={`act-${entry.id}`} className={`flex items-start gap-3 rounded-lg p-3 ${bg}`}>
@@ -1055,7 +1055,7 @@ export default function LeadDetail() {
                 entry.type === "call_out" ? PhoneOutgoing :
                 isInbound ? MessageCircle : MessageSquare;
               const iconColor = isInbound ? "text-green-600" : isCall ? "text-blue-600" : "text-accent-foreground";
-              const bgColor = isInbound ? "bg-green-50" : isCall ? "bg-blue-50" : "bg-muted/40";
+              const bgColor = isInbound ? "bg-green-50 dark:bg-green-950/30" : isCall ? "bg-blue-50 dark:bg-blue-950/30" : "bg-muted/40";
               return (
                 <div key={`act-${entry.id}`} className={`flex items-start gap-3 rounded-lg p-3 ${bgColor}`}>
                   <div className={`mt-0.5 shrink-0 ${iconColor}`}>
@@ -1347,7 +1347,7 @@ function PostCallPrompt({
                       (activityId === null ? "opacity-50 cursor-not-allowed " : "") +
                       (isActive
                         ? opt.activeClass
-                        : "bg-white border-border text-foreground hover:bg-muted")
+                        : "bg-card border-border text-foreground hover:bg-muted")
                     }
                   >
                     {opt.label}
@@ -1451,7 +1451,7 @@ function CallOutcomePicker({
               "text-[11px] px-2 py-0.5 rounded-full border transition-colors " +
               (isActive
                 ? opt.activeClass
-                : "bg-white border-border text-foreground hover:bg-muted")
+                : "bg-card border-border text-foreground hover:bg-muted")
             }
           >
             {opt.label}

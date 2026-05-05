@@ -31,7 +31,7 @@ export default function CallSessionsList({
   if (sessions.length === 0) return null;
 
   return (
-    <div className="bg-white border rounded-xl p-4 mb-4">
+    <div className="bg-card border rounded-xl p-4 mb-4">
       <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-2 block">
         AI-Coached Calls
       </Label>
