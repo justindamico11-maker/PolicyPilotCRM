@@ -96,6 +96,125 @@ function buildLeadContext(lead: typeof leads.$inferSelect): string {
   return sections.length > 0 ? sections.join("\n\n") : `Lead: ${lead.name} (${lead.phone})`;
 }
 
+/** Compute the lead's age (in years) from a free-form date-of-birth string. */
+function ageFromDob(dob: string): string {
+  if (!dob) return "";
+  const d = new Date(dob);
+  if (Number.isNaN(d.getTime())) return "";
+  const now = new Date();
+  let age = now.getFullYear() - d.getFullYear();
+  const m = now.getMonth() - d.getMonth();
+  if (m < 0 || (m === 0 && now.getDate() < d.getDate())) age--;
+  return age > 0 && age < 130 ? String(age) : "";
+}
+
+/** Build a flat key→value map of every variable a script template might
+ *  reference. Keys are normalized (lowercased, alphanumeric only) so we can
+ *  match many placeholder spellings: {name}, [First Name], {{lead_name}}, etc. */
+function buildLeadVars(lead: typeof leads.$inferSelect): Record<string, string> {
+  const fullName = (lead.name ?? "").trim();
+  const [firstName = "", ...rest] = fullName.split(/\s+/);
+  const lastName = rest.join(" ");
+  const v: Record<string, string> = {
+    name: fullName,
+    fullname: fullName,
+    leadname: fullName,
+    clientname: fullName,
+    customername: fullName,
+    firstname: firstName,
+    fname: firstName,
+    lastname: lastName,
+    lname: lastName,
+    phone: lead.phone,
+    phonenumber: lead.phone,
+    secondaryphone: lead.secondaryPhone,
+    email: lead.email,
+    emailaddress: lead.email,
+    address: lead.address,
+    streetaddress: lead.address,
+    stage: lead.stage,
+    pipelinestage: lead.stage,
+    dob: lead.dateOfBirth,
+    dateofbirth: lead.dateOfBirth,
+    birthday: lead.dateOfBirth,
+    age: ageFromDob(lead.dateOfBirth),
+    gender: lead.gender,
+    maritalstatus: lead.maritalStatus,
+    occupation: lead.occupation,
+    job: lead.occupation,
+    employer: lead.employer,
+    annualincome: lead.annualIncome,
+    income: lead.annualIncome,
+    mortgagecompany: lead.mortgageCompany,
+    lender: lead.mortgageCompany,
+    bank: lead.mortgageCompany,
+    loanamount: lead.loanAmount,
+    mortgageamount: lead.loanAmount,
+    mortgage: lead.loanAmount,
+    loan: lead.loanAmount,
+    beneficiary: lead.beneficiaryName,
+    beneficiaryname: lead.beneficiaryName,
+    beneficiaryrelationship: lead.beneficiaryRelationship,
+    beneficiaryrelation: lead.beneficiaryRelationship,
+    relationship: lead.beneficiaryRelationship,
+    beneficiarydob: lead.beneficiaryDob,
+    policynumber: lead.policyNumber,
+    carrier: lead.carrier,
+    currentcarrier: lead.carrier,
+    producttype: lead.productType,
+    coverageamount: lead.coverageAmount,
+    coverage: lead.coverageAmount,
+    premium: lead.premiumAmount,
+    premiumamount: lead.premiumAmount,
+    premiumfrequency: lead.premiumFrequency,
+    effectivedate: lead.effectiveDate,
+    expirationdate: lead.expirationDate,
+    height: lead.height,
+    weight: lead.weight,
+    tobaccouse: lead.tobaccoUse,
+    smoker: lead.tobaccoUse,
+    medicalconditions: lead.medicalConditions,
+    conditions: lead.medicalConditions,
+    medications: lead.medications,
+    priorsurgeries: lead.priorSurgeries,
+    familymedicalhistory: lead.familyMedicalHistory,
+    doctor: lead.doctorName,
+    doctorname: lead.doctorName,
+    doctorphone: lead.doctorPhone,
+    lastphysical: lead.lastPhysicalDate,
+  };
+  return v;
+}
+
+/** Replace placeholders in a script template with the lead's real values.
+ *  Supports four common formats:
+ *    {{name}}, {{ first_name }}, {first_name}, [name], [Mortgage Company]
+ *  Matching is case- and punctuation-insensitive ("First Name" == "first_name"
+ *  == "firstname"). Unknown placeholders are left intact (with a UNKNOWN tag)
+ *  so the AI can fill them or the agent can spot them. */
+export function fillScriptPlaceholders(script: string, vars: Record<string, string>): string {
+  if (!script) return script;
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const lookup = (raw: string): string | null => {
+    const key = norm(raw);
+    if (!key) return null;
+    const val = vars[key];
+    return val && val.trim() ? val : null;
+  };
+  // Order matters: {{double-brace}} → [bracket] → {single-brace}
+  const replace = (re: RegExp) =>
+    script.replace(re, (_match, inner: string) => {
+      const v = lookup(inner);
+      // If we have a value, drop it in. Otherwise keep the placeholder visible
+      // but mark it so the AI knows it's missing data.
+      return v ?? `[MISSING:${inner.trim()}]`;
+    });
+  script = replace(/\{\{\s*([^}]+?)\s*\}\}/g);
+  script = replace(/\[\s*([A-Za-z][A-Za-z0-9 _\-]*?)\s*\]/g);
+  script = replace(/\{\s*([A-Za-z][A-Za-z0-9 _\-]*?)\s*\}/g);
+  return script;
+}
+
 class CallCoach {
   sessionId: string;
   leadId: string;
@@ -106,6 +225,7 @@ class CallCoach {
 
   scriptContent = "";
   leadContext = "";
+  leadVars: Record<string, string> = {};
 
   transcript: TranscriptLine[] = [];
   suggestions: { text: string; at: number }[] = [];
@@ -127,10 +247,13 @@ class CallCoach {
 
   async hydrate() {
     const [lead] = await db.select().from(leads).where(eq(leads.id, this.leadId));
-    if (lead) this.leadContext = buildLeadContext(lead);
+    if (lead) {
+      this.leadContext = buildLeadContext(lead);
+      this.leadVars = buildLeadVars(lead);
+    }
     if (this.scriptId) {
       const [s] = await db.select().from(callScripts).where(eq(callScripts.id, this.scriptId));
-      if (s) this.scriptContent = s.content;
+      if (s) this.scriptContent = fillScriptPlaceholders(s.content, this.leadVars);
     }
   }
 
@@ -233,18 +356,22 @@ class CallCoach {
         .map((l) => `${l.speaker.toUpperCase()}: ${l.text}`)
         .join("\n");
       const system = `You are a real-time sales-call coach for a mortgage protection / life insurance agent.\n`
-        + `Listen to the live conversation, compare it with the agent's script, AND personalize every suggestion using the lead's profile (name, family, mortgage, health, existing policy, beneficiary, agent notes).\n`
-        + `Respond with ONE short, actionable suggestion the agent can say or do RIGHT NOW.\n`
-        + `Rules:\n`
+        + `\n`
+        + `THE SCRIPT IS YOUR PRIMARY SOURCE OF TRUTH. Your job is to keep the agent on script.\n`
+        + `- Recommend the NEXT LINE the agent should say, taken directly from the script when possible (you may paraphrase only when needed for natural flow).\n`
+        + `- If the script contains placeholders like [MISSING:loan_amount] or [name], substitute the actual value from the LEAD PROFILE in your suggestion. Never repeat the placeholder text back to the agent.\n`
+        + `- If a [MISSING:xxx] tag has no profile value, suggest the agent ASK the lead for that information (e.g. "Ask: 'And what's the current balance on your mortgage?'").\n`
+        + `- If the lead raises an objection, look for an objection-handling section in the script first; if none, craft a one-line rebuttal grounded in the lead's profile.\n`
+        + `- If the agent has skipped a step in the script, gently steer them back.\n`
+        + `\n`
+        + `OUTPUT RULES:\n`
         + `- Max 2 sentences, ~25 words.\n`
-        + `- Reference the lead by first name and use specific facts from their profile when relevant (e.g. "Ask about her son Jacob — he's listed as beneficiary").\n`
-        + `- If the lead raises an objection, give a tailored one-line rebuttal grounded in their situation.\n`
-        + `- If the agent is on track, give the next script step.\n`
-        + `- Never say "as an AI". Speak like a coach in their ear.`;
-      const user = `LEAD PROFILE:\n${this.leadContext || "(no profile data)"}\n\n`
-        + `SALES SCRIPT:\n${this.scriptContent || "(no script imported — coach from the profile and best practices)"}\n\n`
+        + `- Speak like a coach whispering in the agent's ear. No preamble, no "you should", no "as an AI".\n`
+        + `- Use the lead's first name where it sounds natural.`;
+      const user = `LEAD PROFILE (use these values to fill any blanks in the script):\n${this.leadContext || "(no profile data)"}\n\n`
+        + `SALES SCRIPT (already personalized — placeholders have been replaced with profile values where available; remaining [MISSING:xxx] tags mean that field is empty in the CRM):\n${this.scriptContent || "(no script imported — coach from the profile and best practices)"}\n\n`
         + `RECENT CONVERSATION (most recent last):\n${recent}\n\n`
-        + `What should the agent say or do next? Respond with the suggestion only — no preamble.`;
+        + `Based on what's been said and where the agent is in the script, what should they say next? Reply with the suggestion only.`;
       const completion = await openai.chat.completions.create({
         model: "gpt-5.4",
         max_completion_tokens: 200,
