@@ -28,7 +28,7 @@ const NAV = [
   { href: "/", label: "Dashboard", icon: Home },
   { href: "/pipeline", label: "Pipeline", icon: BarChart3 },
   { href: "/messages", label: "Messages", icon: MessageCircle },
-  { href: "/appointments", label: "Appointments", icon: Calendar },
+  { href: "/appointments", label: "Google Calendar", icon: Calendar },
   { href: "/email", label: "Gmail", icon: Mail },
   { href: "/drafts", label: "AI Drafts", icon: Bot },
   { href: "/import", label: "Import Leads", icon: Upload },

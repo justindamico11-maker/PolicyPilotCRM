@@ -36,14 +36,17 @@ router.post(
     try {
       const userId = req.userId!;
       const body = req.body;
-      if (!body.id || !body.leadId || !body.date || !body.agentPhone) {
-        res.status(400).json({ error: "id, leadId, date, and agentPhone are required" });
+      // leadId is optional now: standalone "tasks" (huddles, breaks,
+      // training blocks) get an empty leadId. Lead-linked appointments
+      // still send a real id from the LeadDetail flow.
+      if (!body.id || !body.date || !body.agentPhone) {
+        res.status(400).json({ error: "id, date, and agentPhone are required" });
         return;
       }
       const [appt] = await db.insert(appointments).values({
         id: body.id,
         userId,
-        leadId: body.leadId,
+        leadId: body.leadId ?? "",
         leadName: body.leadName ?? "",
         phone: body.phone ?? "",
         address: body.address ?? "",

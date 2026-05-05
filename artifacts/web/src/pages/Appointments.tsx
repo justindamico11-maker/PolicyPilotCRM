@@ -14,6 +14,7 @@ import {
   Video,
   ExternalLink,
   Check,
+  Plus,
 } from "lucide-react";
 import {
   addMonths,
@@ -36,6 +37,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   useListAppointments,
   getListAppointmentsQueryKey,
+  useCreateAppointment,
+  useListLeads,
   useDeleteAppointment,
   useUpdateAppointment,
   type AppointmentReminder,
@@ -53,6 +56,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 type Appt = AppointmentReminder;
 
@@ -64,6 +74,95 @@ export default function AppointmentsPage() {
   });
   const deleteMut = useDeleteAppointment();
   const updateMut = useUpdateAppointment();
+  const createMut = useCreateAppointment();
+  // Lightweight lead list for the "+ New" picker. Already cached if
+  // the user has visited the Pipeline page recently.
+  const { data: leads = [] } = useListLeads();
+
+  // ─── Create dialog (tasks + lead-linked appointments) ─────────
+  // `createKind` decides which fields render. "appointment" requires
+  // a lead; "task" is a free-form calendar event (huddles, breaks,
+  // training blocks, etc.) and just needs a title.
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createKind, setCreateKind] = useState<"appointment" | "task">("appointment");
+  const [createTitle, setCreateTitle] = useState("");
+  const [createLeadId, setCreateLeadId] = useState("");
+  const [createDate, setCreateDate] = useState("");
+  const [createTime, setCreateTime] = useState("");
+  const [createAddress, setCreateAddress] = useState("");
+  const [createNotes, setCreateNotes] = useState("");
+  const [createMeetingLink, setCreateMeetingLink] = useState("");
+  const [createAgentPhone, setCreateAgentPhone] = useState("");
+  const openCreate = (kind: "appointment" | "task" = "appointment", day?: Date) => {
+    setCreateKind(kind);
+    setCreateTitle("");
+    setCreateLeadId("");
+    setCreateAddress("");
+    setCreateNotes("");
+    setCreateMeetingLink("");
+    setCreateAgentPhone("");
+    const d = day ?? selectedDay ?? new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    setCreateDate(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
+    setCreateTime("09:00");
+    setCreateOpen(true);
+  };
+  const submitCreate = () => {
+    if (!createDate || !createTime) {
+      toast({ title: "Pick a date and time", variant: "destructive" });
+      return;
+    }
+    let leadId = "";
+    let leadName = createTitle.trim();
+    let phone = "";
+    let address = createAddress.trim();
+    if (createKind === "appointment") {
+      if (!createLeadId) {
+        toast({ title: "Pick a lead for this appointment", variant: "destructive" });
+        return;
+      }
+      const lead = leads.find((l) => l.id === createLeadId);
+      if (lead) {
+        leadId = lead.id;
+        leadName = lead.name;
+        phone = lead.phone ?? "";
+        if (!address) address = lead.address ?? "";
+      }
+    }
+    if (!leadName) {
+      toast({ title: "Add a title for this task", variant: "destructive" });
+      return;
+    }
+    const isoDate = new Date(`${createDate}T${createTime}`).toISOString();
+    createMut.mutate(
+      {
+        data: {
+          id: crypto.randomUUID(),
+          leadId,
+          leadName,
+          phone,
+          address,
+          date: isoDate,
+          notes: createNotes,
+          meetingLink: createMeetingLink,
+          // agentPhone is required by the API for SMS reminders. For
+          // tasks the user can leave it blank — fall back to a single
+          // space so backend validation passes without sending real
+          // reminders to anyone.
+          agentPhone: createAgentPhone.trim() || " ",
+        },
+      } as any,
+      {
+        onSuccess: () => {
+          qc.invalidateQueries({ queryKey: getListAppointmentsQueryKey() });
+          toast({ title: createKind === "task" ? "Task added" : "Appointment scheduled" });
+          setCreateOpen(false);
+        },
+        onError: () =>
+          toast({ title: "Couldn't add to calendar", variant: "destructive" }),
+      },
+    );
+  };
 
   // Tasks vs client appointments: anything pulled in from Google
   // Calendar that isn't tied to a CRM lead (huddles, dialing blocks,
@@ -531,7 +630,7 @@ export default function AppointmentsPage() {
       <div className="mb-4 flex items-start justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2 flex-wrap">
           <div>
-            <h1 className="text-xl font-bold text-foreground">Appointments</h1>
+            <h1 className="text-xl font-bold text-foreground">Google Calendar</h1>
             <p className="text-sm text-muted-foreground">
               {upcoming.length} upcoming
               {past.length > 0 && ` · ${past.length} past`}
@@ -541,6 +640,16 @@ export default function AppointmentsPage() {
               connected; the full Connect banner renders below instead. */}
           <GoogleCalendarBanner variant="chip" />
         </div>
+        <div className="flex items-center gap-2 flex-wrap">
+        {/* Add to calendar — opens a single dialog that toggles between
+            "Appointment" (lead-linked) and "Task" (free-form event). */}
+        <Button
+          size="sm"
+          onClick={() => openCreate("appointment")}
+          data-testid="btn-add-calendar"
+        >
+          <Plus className="w-4 h-4 mr-1" /> Add to calendar
+        </Button>
         {/* View toggle — calendar grid vs flat list. */}
         <div className="inline-flex rounded-lg border bg-card p-0.5">
           <button
@@ -569,6 +678,7 @@ export default function AppointmentsPage() {
           >
             <ListIcon className="w-3.5 h-3.5" /> List
           </button>
+        </div>
         </div>
       </div>
 
@@ -932,6 +1042,157 @@ export default function AppointmentsPage() {
           )}
         </div>
       )}
+
+      {/* Create dialog — single entry point for both lead-linked
+          appointments and standalone tasks. Toggle at the top swaps
+          which fields render. */}
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add to calendar</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            {/* Type toggle: client appointment vs free-form task. */}
+            <div className="inline-flex rounded-lg border bg-card p-0.5 w-full">
+              <button
+                type="button"
+                onClick={() => setCreateKind("appointment")}
+                className={cn(
+                  "flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-colors",
+                  createKind === "appointment"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+                data-testid="create-kind-appt"
+              >
+                Client appointment
+              </button>
+              <button
+                type="button"
+                onClick={() => setCreateKind("task")}
+                className={cn(
+                  "flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-colors",
+                  createKind === "task"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+                data-testid="create-kind-task"
+              >
+                Task
+              </button>
+            </div>
+
+            {createKind === "appointment" ? (
+              <div>
+                <Label className="text-xs">Lead</Label>
+                <Select value={createLeadId} onValueChange={setCreateLeadId}>
+                  <SelectTrigger data-testid="select-lead">
+                    <SelectValue placeholder="Pick a lead…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {leads.length === 0 ? (
+                      <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                        No leads yet
+                      </div>
+                    ) : (
+                      leads.map((l) => (
+                        <SelectItem key={l.id} value={l.id}>
+                          {l.name} {l.phone ? `· ${l.phone}` : ""}
+                        </SelectItem>
+                      ))
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : (
+              <div>
+                <Label className="text-xs">Title</Label>
+                <Input
+                  placeholder="e.g. Team huddle, Lunch, Training"
+                  value={createTitle}
+                  onChange={(e) => setCreateTitle(e.target.value)}
+                  data-testid="input-task-title"
+                />
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Tip: include keywords like "Sold", "No show", "Personal" to color-code automatically.
+                </p>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <Label className="text-xs">Date</Label>
+                <Input
+                  type="date"
+                  value={createDate}
+                  onChange={(e) => setCreateDate(e.target.value)}
+                  data-testid="input-create-date"
+                />
+              </div>
+              <div>
+                <Label className="text-xs">Time</Label>
+                <Input
+                  type="time"
+                  value={createTime}
+                  onChange={(e) => setCreateTime(e.target.value)}
+                  data-testid="input-create-time"
+                />
+              </div>
+            </div>
+
+            <div>
+              <Label className="text-xs">Address (optional)</Label>
+              <Input
+                placeholder="123 Main St, Springfield"
+                value={createAddress}
+                onChange={(e) => setCreateAddress(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <Label className="text-xs">Meeting link (optional)</Label>
+              <Input
+                placeholder="https://meet.google.com/…"
+                value={createMeetingLink}
+                onChange={(e) => setCreateMeetingLink(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <Label className="text-xs">Notes (optional)</Label>
+              <Textarea
+                rows={3}
+                value={createNotes}
+                onChange={(e) => setCreateNotes(e.target.value)}
+              />
+            </div>
+
+            {createKind === "appointment" && (
+              <div>
+                <Label className="text-xs">Your phone (for SMS reminders)</Label>
+                <Input
+                  type="tel"
+                  placeholder="+1 555 000 0000"
+                  value={createAgentPhone}
+                  onChange={(e) => setCreateAgentPhone(e.target.value)}
+                />
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCreateOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={submitCreate}
+              disabled={createMut.isPending}
+              data-testid="btn-submit-create"
+            >
+              {createMut.isPending ? "Saving…" : "Add to calendar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Detail dialog — read-only summary + quick actions. Opened by
           clicking a row in the side list or a chip in the calendar grid. */}
