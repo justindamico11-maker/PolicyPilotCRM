@@ -10,6 +10,7 @@ import {
   ScrollText,
   PlayCircle,
   Bot,
+  MessageCircle,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,7 @@ import { fetchMyProfile, type UserProfile } from "@/lib/api-users";
 
 const NAV = [
   { href: "/", label: "Pipeline", icon: BarChart3 },
+  { href: "/messages", label: "Messages", icon: MessageCircle },
   { href: "/appointments", label: "Appointments", icon: Calendar },
   { href: "/drafts", label: "AI Drafts", icon: Bot },
   { href: "/import", label: "Import Leads", icon: Upload },

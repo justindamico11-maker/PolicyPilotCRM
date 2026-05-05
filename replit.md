@@ -208,3 +208,33 @@ send) picks the agent's channel consistently.
   is an optional `enum [twilio, sendblue, auto]`; `SmsResult` gained
   `channel` / `service` / `wasDowngraded` / `fellBackToTwilio` so the
   client can show "delivered as iMessage" vs "fell back to SMS".
+
+## Messages Inbox (`pages/Messages.tsx`, `routes/messages.ts`)
+
+A dedicated **Messages** sidebar tab gives agents an inbox-style view of
+every SMS conversation across all visible leads, instead of having to
+open each lead one by one.
+
+- **`GET /api/messages/threads`**: returns one row per visible lead that
+  has at least one `sms_in` / `sms_out` activity. Each row carries
+  `leadName`, `leadPhone`, `leadStage`, `lastMessage`, `lastDirection`,
+  `lastAt`, `messageCount`, `inboundCount`. Pulls up to 2000 recent
+  rows (filtered to visible leads via `getVisibleUserIds`) and
+  reduces in JS — first row per leadId wins. Adequate for current
+  volume; if it ever grows we can switch to a SQL `DISTINCT ON
+  (lead_id)`.
+- **`GET /api/messages/threads/:leadId`**: SMS-only thread (oldest →
+  newest, capped at 500) with the same lead-visibility check as
+  `/api/leads/:id/activity`. Returns `{ lead, messages[] }` where each
+  message has `direction`, `content`, `createdAt`, `success`.
+- **UI** (`pages/Messages.tsx`): two-pane layout. Left: searchable
+  list of threads (filters on name / phone / message body), 30s
+  polling, auto-selects the first thread on load. Right: chat bubbles
+  (out = `bg-primary`, in = `bg-muted`), auto-scroll on new messages,
+  composer with the same iMessage / SMS channel toggle as
+  `LeadDetail.tsx` (pre-filled from `profile.defaultMessageChannel`,
+  ⌘/Ctrl+Enter to send). Uses the existing `useSendSms` hook so the
+  unified sender + Twilio fallback applies. Deep-link to the full
+  lead via "Open lead →" in the header.
+- **Sidebar nav**: added between **Pipeline** and **Appointments**
+  (`Layout.tsx` `NAV`), routed at `/messages` in `App.tsx`.
