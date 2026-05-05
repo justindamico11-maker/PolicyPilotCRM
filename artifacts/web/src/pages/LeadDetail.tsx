@@ -190,6 +190,7 @@ export default function LeadDetail() {
   const [draft, setDraft] = useState<null | {
     name: string;
     phone: string;
+    email: string;
     address: string;
     mortgageCompany: string;
     loanAmount: string;
@@ -319,6 +320,7 @@ export default function LeadDetail() {
     setDraft({
       name: lead.name ?? "",
       phone: lead.phone ?? "",
+      email: (lead as { email?: string | null }).email ?? "",
       address: lead.address ?? "",
       mortgageCompany: lead.mortgageCompany ?? "",
       loanAmount: lead.loanAmount ?? "",
@@ -335,12 +337,18 @@ export default function LeadDetail() {
       toast({ title: "Name and phone are required", variant: "destructive" });
       return;
     }
+    const trimmedEmail = draft.email.trim();
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      toast({ title: "Enter a valid email address", variant: "destructive" });
+      return;
+    }
     updateMut.mutate(
       {
         id: id!,
         data: {
           name: trimmedName,
           phone: trimmedPhone,
+          email: trimmedEmail,
           address: draft.address.trim(),
           mortgageCompany: draft.mortgageCompany.trim(),
           loanAmount: draft.loanAmount.trim(),
@@ -728,6 +736,16 @@ export default function LeadDetail() {
         <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Lead Info</h3>
         {draft ? (
           <div className="space-y-3">
+            <div>
+              <Label className="text-xs text-muted-foreground mb-1 block">Email</Label>
+              <Input
+                type="email"
+                value={draft.email}
+                onChange={(e) => setDraft({ ...draft, email: e.target.value })}
+                placeholder="lead@example.com"
+                data-testid="input-lead-email"
+              />
+            </div>
             <div>
               <Label className="text-xs text-muted-foreground mb-1 block">Address</Label>
               <Input

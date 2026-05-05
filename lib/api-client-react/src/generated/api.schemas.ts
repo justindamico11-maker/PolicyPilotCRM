@@ -140,6 +140,7 @@ export const UpdateLeadRequestStatus = {
 export interface UpdateLeadRequest {
   name?: string;
   phone?: string;
+  email?: string;
   address?: string;
   mortgageCompany?: string;
   loanAmount?: string;

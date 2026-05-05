@@ -231,6 +231,7 @@ export const UpdateLeadParams = zod.object({
 export const UpdateLeadBody = zod.object({
   name: zod.string().optional(),
   phone: zod.string().optional(),
+  email: zod.string().optional(),
   address: zod.string().optional(),
   mortgageCompany: zod.string().optional(),
   loanAmount: zod.string().optional(),
