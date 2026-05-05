@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./activityDashboard";
+export * from "./activityDashboardTodayCalls";
 export * from "./appointmentReminder";
 export * from "./bulkSmsRequest";
 export * from "./bulkSmsResult";
@@ -19,6 +21,7 @@ export * from "./createLeadRequestStage";
 export * from "./createLeadRequestStatus";
 export * from "./deleteResponse";
 export * from "./errorResponse";
+export * from "./getLeadSpendParams";
 export * from "./getSalesDashboardParams";
 export * from "./getSalesDashboardPeriod";
 export * from "./healthStatus";
@@ -27,6 +30,7 @@ export * from "./importResult";
 export * from "./initiateCallRequest";
 export * from "./lead";
 export * from "./leadFreshness";
+export * from "./leadSpend";
 export * from "./leadStage";
 export * from "./leadStatus";
 export * from "./listLeadsParams";
@@ -50,6 +54,10 @@ export * from "./salesDashboardEntryStatus";
 export * from "./salesDashboardPeriod";
 export * from "./sendSmsRequest";
 export * from "./sendSmsRequestChannel";
+export * from "./setCallOutcome200";
+export * from "./setCallOutcomeRequest";
+export * from "./setCallOutcomeRequestOutcome";
+export * from "./setLeadSpendRequest";
 export * from "./smsResult";
 export * from "./smsResultChannel";
 export * from "./smsResultService";

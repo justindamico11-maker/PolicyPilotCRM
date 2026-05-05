@@ -277,6 +277,44 @@ old kanban moved to `/pipeline`; sidebar gained a Home item at the top.
   schemas. Generated hooks `useMarkLeadSale`, `useGetSalesDashboard`,
   and `getGetSalesDashboardQueryKey` are what the pages consume.
 
+## Activity Analytics (Home page, `routes/dashboard.ts`, `routes/lead_spend.ts`, `routes/activity.ts`)
+
+A second analytics row sits below the Sales tiles on the home dashboard
+and is independent of the period selector — it always shows lifetime,
+today, and this-week numbers (matches how agents talk about activity).
+
+- **Schema**:
+  - `lead_activity.outcome` (text, nullable) — only set on `call_out`
+    rows. Allowed values from `CALL_OUTCOMES`: `contacted`, `voicemail`,
+    `no_answer`, `appointment_set`, `wrong_number`. Null = untagged.
+  - `lead_spend` table (`id`, `userId`, `weekStart timestamptz`,
+    `amountCents int`, timestamps) with `unique(userId, weekStart)` so
+    the upsert is one statement. `weekStart` is normalized to Monday
+    00:00 of the agent's local ISO week.
+- **Endpoints**:
+  - `GET /api/dashboard/activity` → `{ totalLeadsContacted, todayCalls
+    { total, contacted, voicemail, noAnswer, appointmentSet,
+    wrongNumber, untagged }, weekStart, weekEnd, weekLeadsAdded,
+    weekSpend, weekCostPerLead }`. `totalLeadsContacted` counts
+    *distinct* lead IDs touched by `call_out` OR `sms_out` (so multiple
+    touches to the same lead don't inflate it). Cost-per-lead =
+    weekSpend / weekLeadsAdded (or 0 when no leads).
+  - `GET /api/lead-spend?weekStart=…` and `PUT /api/lead-spend` for the
+    weekly editor. PUT accepts `{ weekStart?, amountDollars }`,
+    converts to cents, upserts on the unique index.
+  - `PATCH /api/leads/:id/activity/:activityId/outcome` body
+    `{ outcome }` (or `null` to clear). Validates the row is `call_out`
+    and visible to the caller before mutating.
+- **UI**:
+  - `Home.tsx`'s `<ActivitySection />` renders three cards: Total Leads
+    Contacted (lifetime distinct), Phone Calls Today (breakdown by
+    outcome), and Lead Spend This Week (editable dollar input + cost
+    per lead). Auto-refreshes every 60s.
+  - `LeadDetail.tsx` activity timeline shows a `<CallOutcomePicker />`
+    chip row under each `call_out` row. Tapping the active pill
+    toggles it off. On change, invalidates both `["lead-activity",
+    leadId]` and the home activity dashboard so numbers update live.
+
 ## Messages Inbox (`pages/Messages.tsx`, `routes/messages.ts`)
 
 A dedicated **Messages** sidebar tab gives agents an inbox-style view of

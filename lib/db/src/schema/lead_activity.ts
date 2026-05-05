@@ -11,6 +11,19 @@ export const ACTIVITY_TYPES = [
 ] as const;
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 
+/** Outcome the agent tags on an outbound call after it ends. Used by the
+ *  daily phone-call analytics on the home dashboard ("of 24 calls today,
+ *  9 contacted, 11 voicemail, 3 booked appointments"). Null until the
+ *  agent classifies the call. */
+export const CALL_OUTCOMES = [
+  "contacted",
+  "voicemail",
+  "no_answer",
+  "appointment_set",
+  "wrong_number",
+] as const;
+export type CallOutcome = (typeof CALL_OUTCOMES)[number];
+
 export const leadActivity = pgTable("lead_activity", {
   id: serial("id").primaryKey(),
   leadId: text("lead_id").notNull(),
@@ -19,6 +32,9 @@ export const leadActivity = pgTable("lead_activity", {
   content: text("content"),
   fromPhone: text("from_phone"),
   success: boolean("success").default(true).notNull(),
+  // Only meaningful for `call_out` rows. Nullable so an unclassified
+  // call doesn't get falsely counted in the dashboard breakdown.
+  outcome: text("outcome").$type<CallOutcome>(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 

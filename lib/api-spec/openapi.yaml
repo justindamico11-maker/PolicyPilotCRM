@@ -215,6 +215,86 @@ paths:
               schema:
                 $ref: "#/components/schemas/Lead"
 
+  /dashboard/activity:
+    get:
+      operationId: getActivityDashboard
+      tags: [dashboard]
+      summary: Lead-contact totals, today's call breakdown, weekly lead spend, cost per lead
+      responses:
+        "200":
+          description: Activity summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityDashboard"
+
+  /lead-spend:
+    get:
+      operationId: getLeadSpend
+      tags: [dashboard]
+      summary: Get the caller's recorded lead spend for a given week
+      parameters:
+        - name: weekStart
+          in: query
+          description: ISO timestamp inside the desired week. Defaults to the current week.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Weekly spend
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeadSpend"
+    put:
+      operationId: setLeadSpend
+      tags: [dashboard]
+      summary: Upsert the caller's recorded lead spend for a given week
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetLeadSpendRequest"
+      responses:
+        "200":
+          description: Updated weekly spend
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeadSpend"
+
+  /leads/{id}/activity/{activityId}/outcome:
+    patch:
+      operationId: setCallOutcome
+      tags: [leads]
+      summary: Tag the outcome of an outbound call (contacted / voicemail / appointment_set / etc.)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: activityId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetCallOutcomeRequest"
+      responses:
+        "200":
+          description: Updated activity row
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
   /dashboard/sales:
     get:
       operationId: getSalesDashboard
@@ -939,6 +1019,74 @@ components:
       required:
         [period, periodStart, periodEnd, soldCount, cancelledCount, soldPremium,
          cancelledPremium, netPremium, commissionPercent, yourCut, recentSold]
+
+    ActivityDashboard:
+      type: object
+      description: Aggregated lead-activity numbers for the home dashboard.
+      properties:
+        totalLeadsContacted:
+          type: integer
+          description: Lifetime count of distinct leads the team has called or texted.
+        todayStart:
+          type: string
+          description: ISO timestamp at the start of today (server local timezone).
+        todayCalls:
+          type: object
+          properties:
+            total: { type: integer }
+            contacted: { type: integer }
+            voicemail: { type: integer }
+            noAnswer: { type: integer }
+            appointmentSet: { type: integer }
+            wrongNumber: { type: integer }
+            untagged: { type: integer, description: "Calls placed today that have no outcome yet." }
+          required: [total, contacted, voicemail, noAnswer, appointmentSet, wrongNumber, untagged]
+        weekStart:
+          type: string
+        weekEnd:
+          type: string
+        weekLeadsAdded:
+          type: integer
+          description: Leads created in the current ISO week (Monday–Sunday).
+        weekSpend:
+          type: number
+          description: Caller's recorded lead spend for the current week (dollars).
+        weekCostPerLead:
+          type: number
+          description: weekSpend / weekLeadsAdded, or 0 when no leads were added.
+      required:
+        [totalLeadsContacted, todayStart, todayCalls, weekStart, weekEnd,
+         weekLeadsAdded, weekSpend, weekCostPerLead]
+
+    LeadSpend:
+      type: object
+      properties:
+        weekStart:
+          type: string
+        amountDollars:
+          type: number
+      required: [weekStart, amountDollars]
+
+    SetLeadSpendRequest:
+      type: object
+      properties:
+        weekStart:
+          type: string
+          description: ISO timestamp inside the target week. Defaults to the current week.
+        amountDollars:
+          type: number
+          description: Total lead spend for the week, in dollars (non-negative).
+      required: [amountDollars]
+
+    SetCallOutcomeRequest:
+      type: object
+      properties:
+        outcome:
+          type: string
+          nullable: true
+          enum: [contacted, voicemail, no_answer, appointment_set, wrong_number]
+          description: Pass null to clear a previously set outcome.
+      required: [outcome]
 
     ErrorResponse:
       type: object

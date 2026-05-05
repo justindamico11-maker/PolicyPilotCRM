@@ -26,11 +26,20 @@ import {
   useCreateAppointment,
   useListAppointments,
   useMarkLeadSale,
+  useSetCallOutcome,
   getListLeadsQueryKey,
   getGetPipelineStatsQueryKey,
   getListAppointmentsQueryKey,
+  getGetActivityDashboardQueryKey,
   customFetch,
 } from "@workspace/api-client-react";
+
+type CallOutcome =
+  | "contacted"
+  | "voicemail"
+  | "no_answer"
+  | "appointment_set"
+  | "wrong_number";
 
 type ActivityEntry = {
   id: number;
@@ -40,6 +49,7 @@ type ActivityEntry = {
   content: string | null;
   fromPhone: string | null;
   success: boolean;
+  outcome: CallOutcome | null;
   createdAt: string;
 };
 
@@ -994,6 +1004,9 @@ export default function LeadDetail() {
                     <p className="text-xs text-muted-foreground mt-0.5">
                       {new Date(entry.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                     </p>
+                    {entry.type === "call_out" && id && (
+                      <CallOutcomePicker leadId={id} activityId={entry.id} current={entry.outcome} />
+                    )}
                   </div>
                 </div>
               );
@@ -1139,6 +1152,75 @@ export default function LeadDetail() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+/**
+ * Inline pill row that lets the agent tag the outcome of an outbound
+ * call right from the activity timeline. Drives the daily phone-call
+ * analytics on the home dashboard. Tapping the active pill clears the
+ * outcome (toggle behavior). Invalidates both the lead-activity query
+ * and the home dashboard so numbers update immediately.
+ */
+function CallOutcomePicker({
+  leadId,
+  activityId,
+  current,
+}: {
+  leadId: string;
+  activityId: number;
+  current: CallOutcome | null;
+}) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const mut = useSetCallOutcome({
+    mutation: {
+      onSuccess: () => {
+        qc.invalidateQueries({ queryKey: ["lead-activity", leadId] });
+        qc.invalidateQueries({ queryKey: getGetActivityDashboardQueryKey() });
+      },
+      onError: () => toast({ title: "Failed to tag call", variant: "destructive" }),
+    },
+  });
+
+  const options: { value: CallOutcome; label: string; activeClass: string }[] = [
+    { value: "contacted",       label: "Contacted",     activeClass: "bg-emerald-600 text-white border-emerald-600" },
+    { value: "appointment_set", label: "Appt set",      activeClass: "bg-amber-600 text-white border-amber-600" },
+    { value: "voicemail",       label: "Voicemail",     activeClass: "bg-indigo-600 text-white border-indigo-600" },
+    { value: "no_answer",       label: "No answer",     activeClass: "bg-slate-600 text-white border-slate-600" },
+    { value: "wrong_number",    label: "Wrong number",  activeClass: "bg-rose-600 text-white border-rose-600" },
+  ];
+
+  return (
+    <div className="mt-2 flex flex-wrap gap-1.5" data-testid={`outcome-picker-${activityId}`}>
+      {options.map((opt) => {
+        const isActive = current === opt.value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            disabled={mut.isPending}
+            onClick={() => {
+              mut.mutate({
+                id: leadId,
+                activityId,
+                // Tapping the active pill clears the tag (toggle).
+                data: { outcome: isActive ? null : opt.value },
+              });
+            }}
+            data-testid={`outcome-${opt.value}-${activityId}`}
+            className={
+              "text-[11px] px-2 py-0.5 rounded-full border transition-colors " +
+              (isActive
+                ? opt.activeClass
+                : "bg-white border-border text-foreground hover:bg-muted")
+            }
+          >
+            {opt.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

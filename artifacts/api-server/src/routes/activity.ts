@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { eq, and, desc, inArray } from "drizzle-orm";
-import { db, leads, leadActivity } from "@workspace/db";
+import { db, leads, leadActivity, CALL_OUTCOMES, type CallOutcome } from "@workspace/db";
 import { getVisibleUserIds } from "../lib/team";
 import { getProfilesByIds, formatDisplayName } from "../lib/users";
 
@@ -53,6 +53,78 @@ router.get("/leads/:id/activity", async (req, res) => {
   } catch (err) {
     req.log.error({ err }, "Failed to get lead activity");
     res.status(500).json({ error: "Failed to get lead activity" });
+  }
+});
+
+/**
+ * PATCH /api/leads/:id/activity/:activityId/outcome
+ *
+ * Tag the outcome of an outbound call so the daily phone-call analytics
+ * on the home dashboard can count contacts vs. voicemails vs.
+ * appointments. Body: `{ outcome: "contacted" | "voicemail" | ... | null }`.
+ * Passing null clears the outcome (used when the agent mis-tagged).
+ *
+ * Outcome is only meaningful for `call_out` rows; setting it on a
+ * non-call row is a 400 because it would silently corrupt the dashboard.
+ */
+router.patch("/leads/:id/activity/:activityId/outcome", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    const leadId = req.params.id;
+    const activityId = Number(req.params.activityId);
+    if (!Number.isFinite(activityId)) {
+      res.status(400).json({ error: "Invalid activity id" });
+      return;
+    }
+    const raw = (req.body as { outcome?: unknown })?.outcome ?? null;
+    let outcome: CallOutcome | null = null;
+    if (raw !== null && raw !== undefined && raw !== "") {
+      if (!CALL_OUTCOMES.includes(raw as CallOutcome)) {
+        res.status(400).json({
+          error: `Invalid outcome. Must be one of: ${CALL_OUTCOMES.join(", ")}`,
+        });
+        return;
+      }
+      outcome = raw as CallOutcome;
+    }
+
+    const visibleIds = await getVisibleUserIds(userId);
+    // Confirm the activity belongs to a lead the caller can see and is
+    // a call_out row before we mutate it.
+    const [row] = await db
+      .select({
+        id: leadActivity.id,
+        type: leadActivity.type,
+        leadOwner: leads.userId,
+      })
+      .from(leadActivity)
+      .innerJoin(leads, eq(leads.id, leadActivity.leadId))
+      .where(
+        and(
+          eq(leadActivity.id, activityId),
+          eq(leadActivity.leadId, leadId),
+          inArray(leads.userId, visibleIds),
+        ),
+      );
+    if (!row) {
+      res.status(404).json({ error: "Activity not found" });
+      return;
+    }
+    if (row.type !== "call_out") {
+      res.status(400).json({ error: "Outcome is only valid for outbound calls" });
+      return;
+    }
+
+    const [updated] = await db
+      .update(leadActivity)
+      .set({ outcome })
+      .where(eq(leadActivity.id, activityId))
+      .returning();
+
+    res.json({ ...updated, createdAt: updated.createdAt.toISOString() });
+  } catch (err) {
+    req.log.error({ err }, "Failed to set call outcome");
+    res.status(500).json({ error: "Failed to set call outcome" });
   }
 });
 

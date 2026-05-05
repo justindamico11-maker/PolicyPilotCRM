@@ -432,6 +432,68 @@ export interface SalesDashboard {
   recentSold: SalesDashboardEntry[];
 }
 
+export type ActivityDashboardTodayCalls = {
+  total: number;
+  contacted: number;
+  voicemail: number;
+  noAnswer: number;
+  appointmentSet: number;
+  wrongNumber: number;
+  /** Calls placed today that have no outcome yet. */
+  untagged: number;
+};
+
+/**
+ * Aggregated lead-activity numbers for the home dashboard.
+ */
+export interface ActivityDashboard {
+  /** Lifetime count of distinct leads the team has called or texted. */
+  totalLeadsContacted: number;
+  /** ISO timestamp at the start of today (server local timezone). */
+  todayStart: string;
+  todayCalls: ActivityDashboardTodayCalls;
+  weekStart: string;
+  weekEnd: string;
+  /** Leads created in the current ISO week (Monday–Sunday). */
+  weekLeadsAdded: number;
+  /** Caller's recorded lead spend for the current week (dollars). */
+  weekSpend: number;
+  /** weekSpend / weekLeadsAdded, or 0 when no leads were added. */
+  weekCostPerLead: number;
+}
+
+export interface LeadSpend {
+  weekStart: string;
+  amountDollars: number;
+}
+
+export interface SetLeadSpendRequest {
+  /** ISO timestamp inside the target week. Defaults to the current week. */
+  weekStart?: string;
+  /** Total lead spend for the week, in dollars (non-negative). */
+  amountDollars: number;
+}
+
+/**
+ * Pass null to clear a previously set outcome.
+ */
+export type SetCallOutcomeRequestOutcome =
+  | (typeof SetCallOutcomeRequestOutcome)[keyof typeof SetCallOutcomeRequestOutcome]
+  | null;
+
+export const SetCallOutcomeRequestOutcome = {
+  contacted: "contacted",
+  voicemail: "voicemail",
+  no_answer: "no_answer",
+  appointment_set: "appointment_set",
+  wrong_number: "wrong_number",
+} as const;
+
+export interface SetCallOutcomeRequest {
+  /** Pass null to clear a previously set outcome. */
+  outcome: SetCallOutcomeRequestOutcome;
+}
+
 export interface ErrorResponse {
   error: string;
 }
@@ -452,6 +514,15 @@ export const ListLeadsStage = {
   Closed_Won: "Closed Won",
   Not_Interested: "Not Interested",
 } as const;
+
+export type GetLeadSpendParams = {
+  /**
+   * ISO timestamp inside the desired week. Defaults to the current week.
+   */
+  weekStart?: string;
+};
+
+export type SetCallOutcome200 = { [key: string]: unknown };
 
 export type GetSalesDashboardParams = {
   period?: GetSalesDashboardPeriod;

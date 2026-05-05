@@ -2,6 +2,7 @@ export * from "./leads";
 export * from "./appointments";
 export * from "./templates";
 export * from "./lead_activity";
+export * from "./lead_spend";
 export * from "./teams";
 export * from "./lead_notes";
 export * from "./call_scripts";

@@ -17,6 +17,7 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  ActivityDashboard,
   AppointmentReminder,
   BulkSmsRequest,
   BulkSmsResult,
@@ -26,12 +27,14 @@ import type {
   CreateLeadRequest,
   DeleteResponse,
   ErrorResponse,
+  GetLeadSpendParams,
   GetSalesDashboardParams,
   HealthStatus,
   ImportLeadsRequest,
   ImportResult,
   InitiateCallRequest,
   Lead,
+  LeadSpend,
   ListLeadsParams,
   ListMessageThreadsParams,
   MapColumnsRequest,
@@ -41,6 +44,9 @@ import type {
   PipelineStats,
   SalesDashboard,
   SendSmsRequest,
+  SetCallOutcome200,
+  SetCallOutcomeRequest,
+  SetLeadSpendRequest,
   SmsResult,
   Templates,
   UpdateLeadRequest,
@@ -815,6 +821,349 @@ export const useMarkLeadSale = <
   TContext
 > => {
   return useMutation(getMarkLeadSaleMutationOptions(options));
+};
+
+/**
+ * @summary Lead-contact totals, today's call breakdown, weekly lead spend, cost per lead
+ */
+export const getGetActivityDashboardUrl = () => {
+  return `/api/dashboard/activity`;
+};
+
+export const getActivityDashboard = async (
+  options?: RequestInit,
+): Promise<ActivityDashboard> => {
+  return customFetch<ActivityDashboard>(getGetActivityDashboardUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetActivityDashboardQueryKey = () => {
+  return [`/api/dashboard/activity`] as const;
+};
+
+export const getGetActivityDashboardQueryOptions = <
+  TData = Awaited<ReturnType<typeof getActivityDashboard>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getActivityDashboard>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetActivityDashboardQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getActivityDashboard>>
+  > = ({ signal }) => getActivityDashboard({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getActivityDashboard>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetActivityDashboardQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getActivityDashboard>>
+>;
+export type GetActivityDashboardQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Lead-contact totals, today's call breakdown, weekly lead spend, cost per lead
+ */
+
+export function useGetActivityDashboard<
+  TData = Awaited<ReturnType<typeof getActivityDashboard>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getActivityDashboard>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetActivityDashboardQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get the caller's recorded lead spend for a given week
+ */
+export const getGetLeadSpendUrl = (params?: GetLeadSpendParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/lead-spend?${stringifiedParams}`
+    : `/api/lead-spend`;
+};
+
+export const getLeadSpend = async (
+  params?: GetLeadSpendParams,
+  options?: RequestInit,
+): Promise<LeadSpend> => {
+  return customFetch<LeadSpend>(getGetLeadSpendUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetLeadSpendQueryKey = (params?: GetLeadSpendParams) => {
+  return [`/api/lead-spend`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetLeadSpendQueryOptions = <
+  TData = Awaited<ReturnType<typeof getLeadSpend>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetLeadSpendParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getLeadSpend>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetLeadSpendQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getLeadSpend>>> = ({
+    signal,
+  }) => getLeadSpend(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getLeadSpend>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetLeadSpendQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getLeadSpend>>
+>;
+export type GetLeadSpendQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get the caller's recorded lead spend for a given week
+ */
+
+export function useGetLeadSpend<
+  TData = Awaited<ReturnType<typeof getLeadSpend>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetLeadSpendParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getLeadSpend>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetLeadSpendQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Upsert the caller's recorded lead spend for a given week
+ */
+export const getSetLeadSpendUrl = () => {
+  return `/api/lead-spend`;
+};
+
+export const setLeadSpend = async (
+  setLeadSpendRequest: SetLeadSpendRequest,
+  options?: RequestInit,
+): Promise<LeadSpend> => {
+  return customFetch<LeadSpend>(getSetLeadSpendUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(setLeadSpendRequest),
+  });
+};
+
+export const getSetLeadSpendMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setLeadSpend>>,
+    TError,
+    { data: BodyType<SetLeadSpendRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setLeadSpend>>,
+  TError,
+  { data: BodyType<SetLeadSpendRequest> },
+  TContext
+> => {
+  const mutationKey = ["setLeadSpend"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setLeadSpend>>,
+    { data: BodyType<SetLeadSpendRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setLeadSpend(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetLeadSpendMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setLeadSpend>>
+>;
+export type SetLeadSpendMutationBody = BodyType<SetLeadSpendRequest>;
+export type SetLeadSpendMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Upsert the caller's recorded lead spend for a given week
+ */
+export const useSetLeadSpend = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setLeadSpend>>,
+    TError,
+    { data: BodyType<SetLeadSpendRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setLeadSpend>>,
+  TError,
+  { data: BodyType<SetLeadSpendRequest> },
+  TContext
+> => {
+  return useMutation(getSetLeadSpendMutationOptions(options));
+};
+
+/**
+ * @summary Tag the outcome of an outbound call (contacted / voicemail / appointment_set / etc.)
+ */
+export const getSetCallOutcomeUrl = (id: string, activityId: number) => {
+  return `/api/leads/${id}/activity/${activityId}/outcome`;
+};
+
+export const setCallOutcome = async (
+  id: string,
+  activityId: number,
+  setCallOutcomeRequest: SetCallOutcomeRequest,
+  options?: RequestInit,
+): Promise<SetCallOutcome200> => {
+  return customFetch<SetCallOutcome200>(getSetCallOutcomeUrl(id, activityId), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(setCallOutcomeRequest),
+  });
+};
+
+export const getSetCallOutcomeMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setCallOutcome>>,
+    TError,
+    { id: string; activityId: number; data: BodyType<SetCallOutcomeRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setCallOutcome>>,
+  TError,
+  { id: string; activityId: number; data: BodyType<SetCallOutcomeRequest> },
+  TContext
+> => {
+  const mutationKey = ["setCallOutcome"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setCallOutcome>>,
+    { id: string; activityId: number; data: BodyType<SetCallOutcomeRequest> }
+  > = (props) => {
+    const { id, activityId, data } = props ?? {};
+
+    return setCallOutcome(id, activityId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetCallOutcomeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setCallOutcome>>
+>;
+export type SetCallOutcomeMutationBody = BodyType<SetCallOutcomeRequest>;
+export type SetCallOutcomeMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Tag the outcome of an outbound call (contacted / voicemail / appointment_set / etc.)
+ */
+export const useSetCallOutcome = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setCallOutcome>>,
+    TError,
+    { id: string; activityId: number; data: BodyType<SetCallOutcomeRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setCallOutcome>>,
+  TError,
+  { id: string; activityId: number; data: BodyType<SetCallOutcomeRequest> },
+  TContext
+> => {
+  return useMutation(getSetCallOutcomeMutationOptions(options));
 };
 
 /**

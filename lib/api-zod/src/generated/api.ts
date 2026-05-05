@@ -332,6 +332,104 @@ export const MarkLeadSaleResponse = zod.object({
 });
 
 /**
+ * @summary Lead-contact totals, today's call breakdown, weekly lead spend, cost per lead
+ */
+export const GetActivityDashboardResponse = zod
+  .object({
+    totalLeadsContacted: zod
+      .number()
+      .describe(
+        "Lifetime count of distinct leads the team has called or texted.",
+      ),
+    todayStart: zod
+      .string()
+      .describe("ISO timestamp at the start of today (server local timezone)."),
+    todayCalls: zod.object({
+      total: zod.number(),
+      contacted: zod.number(),
+      voicemail: zod.number(),
+      noAnswer: zod.number(),
+      appointmentSet: zod.number(),
+      wrongNumber: zod.number(),
+      untagged: zod
+        .number()
+        .describe("Calls placed today that have no outcome yet."),
+    }),
+    weekStart: zod.string(),
+    weekEnd: zod.string(),
+    weekLeadsAdded: zod
+      .number()
+      .describe("Leads created in the current ISO week (Monday–Sunday)."),
+    weekSpend: zod
+      .number()
+      .describe("Caller's recorded lead spend for the current week (dollars)."),
+    weekCostPerLead: zod
+      .number()
+      .describe("weekSpend \/ weekLeadsAdded, or 0 when no leads were added."),
+  })
+  .describe("Aggregated lead-activity numbers for the home dashboard.");
+
+/**
+ * @summary Get the caller's recorded lead spend for a given week
+ */
+export const GetLeadSpendQueryParams = zod.object({
+  weekStart: zod.coerce
+    .string()
+    .optional()
+    .describe(
+      "ISO timestamp inside the desired week. Defaults to the current week.",
+    ),
+});
+
+export const GetLeadSpendResponse = zod.object({
+  weekStart: zod.string(),
+  amountDollars: zod.number(),
+});
+
+/**
+ * @summary Upsert the caller's recorded lead spend for a given week
+ */
+export const SetLeadSpendBody = zod.object({
+  weekStart: zod
+    .string()
+    .optional()
+    .describe(
+      "ISO timestamp inside the target week. Defaults to the current week.",
+    ),
+  amountDollars: zod
+    .number()
+    .describe("Total lead spend for the week, in dollars (non-negative)."),
+});
+
+export const SetLeadSpendResponse = zod.object({
+  weekStart: zod.string(),
+  amountDollars: zod.number(),
+});
+
+/**
+ * @summary Tag the outcome of an outbound call (contacted / voicemail / appointment_set / etc.)
+ */
+export const SetCallOutcomeParams = zod.object({
+  id: zod.coerce.string(),
+  activityId: zod.coerce.number(),
+});
+
+export const SetCallOutcomeBody = zod.object({
+  outcome: zod
+    .enum([
+      "contacted",
+      "voicemail",
+      "no_answer",
+      "appointment_set",
+      "wrong_number",
+    ])
+    .nullable()
+    .describe("Pass null to clear a previously set outcome."),
+});
+
+export const SetCallOutcomeResponse = zod.record(zod.string(), zod.unknown());
+
+/**
  * @summary Sold / cancelled premium roll-up for a period (day/week/month) or custom window
  */
 export const GetSalesDashboardQueryParams = zod.object({
