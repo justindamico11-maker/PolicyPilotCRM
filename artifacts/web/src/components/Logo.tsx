@@ -23,16 +23,16 @@ export default function Logo({
     >
       {/* Soft tinted background tile */}
       <rect width="32" height="32" rx="8" fill="currentColor" fillOpacity="0.1" />
-      {/* Paper-airplane mark */}
+      {/* Underside wing (folded panel — slightly darker to suggest paper fold) */}
       <path
-        d="M23.5 8.5L8.5 14.2c-.8.3-.8 1.4 0 1.7l5.6 2.1 2.1 5.6c.3.8 1.4.8 1.7 0L23.5 8.5z"
-        fill="currentColor"
-      />
-      {/* Inner fold highlight */}
-      <path
-        d="M23.5 8.5L14.1 18l4.2 1.6L23.5 8.5z"
+        d="M26.5 5.5L14 18l4 8.5z"
         fill="currentColor"
         fillOpacity="0.55"
+      />
+      {/* Top wing (full color) */}
+      <path
+        d="M26.5 5.5L5.5 13.5 14 18z"
+        fill="currentColor"
       />
     </svg>
   );
