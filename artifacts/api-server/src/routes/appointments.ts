@@ -8,7 +8,7 @@ import { getVisibleUserIds } from "../lib/team";
 import {
   pushAppointment,
   deleteAppointmentFromGoogle,
-  pullChanges,
+  pullChangesForAllUsers,
 } from "../lib/googleCalendar";
 
 const router = Router();
@@ -89,7 +89,7 @@ router.delete("/appointments/:id", async (req, res) => {
     );
 
     if (existing?.googleEventId) {
-      deleteAppointmentFromGoogle(existing.googleEventId).catch((err) =>
+      deleteAppointmentFromGoogle(existing.userId, existing.googleEventId).catch((err) =>
         logger.warn({ err, id }, "Google Calendar delete failed (background)"),
       );
     }
@@ -185,18 +185,9 @@ setInterval(checkReminders, 15 * 60 * 1000);
 // helper is a no-op until an agent claims ownership via
 // POST /api/google-calendar/connect, so this is safe to run on boot.
 
-async function pullFromGoogle(): Promise<void> {
-  try {
-    const stats = await pullChanges();
-    if (stats.inserted || stats.updated || stats.deleted) {
-      logger.info({ stats }, "Google Calendar pull");
-    }
-  } catch (err) {
-    logger.warn({ err }, "Google Calendar pull threw");
-  }
-}
-
-setTimeout(pullFromGoogle, 30_000);
-setInterval(pullFromGoogle, 5 * 60 * 1000);
+// Iterates over every connected agent and pulls their personal
+// Google Calendar deltas. No-op for users who haven't connected.
+setTimeout(() => { pullChangesForAllUsers().catch(() => {}); }, 30_000);
+setInterval(() => { pullChangesForAllUsers().catch(() => {}); }, 5 * 60 * 1000);
 
 export default router;

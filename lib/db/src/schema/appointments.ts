@@ -23,22 +23,27 @@ export const appointments = pgTable("appointments", {
 });
 
 /**
- * Singleton-style table that holds the incremental sync token for the
- * connected Google Calendar. We poll Google every few minutes and use
- * this token so we only fetch *changes* since the last poll instead of
- * re-downloading the entire calendar every time.
+ * Per-agent Google Calendar OAuth state.
  *
- * One row per (calendarId) — we always operate on `primary` for v1, but
- * the schema is ready for multi-calendar support.
+ * One row per Clerk `userId` who has signed in with Google. We store
+ * the long-lived `refreshToken` (only Google ever sees it again) plus
+ * the most recent short-lived `accessToken` so we don't have to round-
+ * trip a refresh on every API call. `syncToken` is the incremental
+ * sync cursor — saved on each successful pull so the next poll only
+ * fetches deltas.
+ *
+ * Disconnecting an agent simply deletes their row (and we revoke at
+ * Google for good measure).
  */
-export const googleCalendarState = pgTable("google_calendar_state", {
-  calendarId: text("calendar_id").primaryKey(),
+export const userGoogleCalendar = pgTable("user_google_calendar", {
+  userId: text("user_id").primaryKey(),
+  refreshToken: text("refresh_token").notNull(),
+  accessToken: text("access_token"),
+  accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),
+  calendarEmail: text("calendar_email"),
   syncToken: text("sync_token"),
   lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
-  // Which Replit/Clerk userId "owns" appointments pulled from Google
-  // (rows that don't already exist in the CRM). Defaults to the first
-  // agent who hits the connect endpoint.
-  ownerUserId: text("owner_user_id"),
+  connectedAt: timestamp("connected_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
 export const insertAppointmentSchema = createInsertSchema(appointments).omit({ createdAt: true });

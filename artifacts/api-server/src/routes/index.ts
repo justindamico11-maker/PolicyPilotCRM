@@ -11,7 +11,7 @@ import twilioRouter from "./twilio";
 import sendblueRouter from "./sendblue";
 import aiRouter from "./ai";
 import appointmentsRouter from "./appointments";
-import googleCalendarRouter from "./googleCalendar";
+import googleCalendarRouter, { publicGoogleCalendarRouter } from "./googleCalendar";
 import activityRouter from "./activity";
 import teamsRouter from "./teams";
 import notesRouter from "./notes";
@@ -38,6 +38,10 @@ router.use(healthRouter);
 
 router.use(twilioRouter);
 router.use(sendblueRouter);
+// Google's OAuth callback has no Authorization header, so its route
+// must be registered before the global requireAuth gate. CSRF is
+// covered by the HMAC-signed `state` we issued in /oauth/url.
+router.use(publicGoogleCalendarRouter);
 
 function requireAuth(req: Request, res: Response, next: NextFunction) {
   const auth = getAuth(req);

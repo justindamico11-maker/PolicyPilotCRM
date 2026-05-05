@@ -394,37 +394,51 @@ open each lead one by one.
   `@workspace/api-client-react` are what the page consumes (rather
   than `customFetch` directly).
 
-## Google Calendar two-way sync
+## Google Calendar two-way sync (per-agent OAuth)
 
-Connects appointments to the Repl owner's Google Calendar via Replit's
-Google Calendar connector (no manual OAuth credentials needed).
+Each agent signs into their own Google account; appointments sync
+both ways with their personal calendar.
 
-- **Schema**: `appointments.googleEventId` + `appointments.googleSyncedAt`
-  link a CRM row to its Google event. New singleton table
-  `google_calendar_state` holds the incremental `syncToken` plus
-  `ownerUserId` — the agent who claimed the calendar (events pulled
-  from Google get attributed to them).
+- **Setup**: requires `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`
+  secrets (Web OAuth client in Google Cloud Console). The redirect
+  URI registered in Google Cloud must be
+  `https://<repl-domain>/api/google-calendar/oauth/callback` — when
+  publishing to a new domain, add that domain's callback there too.
+- **Schema**:
+  - `appointments.googleEventId` + `appointments.googleSyncedAt` link
+    a CRM row to its Google event.
+  - `user_google_calendar` (one row per Clerk userId) stores
+    `refreshToken`, cached `accessToken` + `accessTokenExpiresAt`,
+    `calendarEmail`, and per-user incremental `syncToken`.
+- **OAuth flow** (`lib/googleOAuth.ts`):
+  - `POST /api/google-calendar/oauth/url` mints a Google consent URL
+    with an HMAC-signed `state` (`userId.ts.hmac`, 10 min TTL, signed
+    with `GOOGLE_CLIENT_SECRET`) so CSRF works without server-side
+    state.
+  - `GET /api/google-calendar/oauth/callback` (mounted *before*
+    Clerk's `requireAuth` because Google's redirect has no auth
+    header) verifies state, exchanges code, fetches the user's email,
+    upserts the row, and redirects to `/appointments?gcal=connected`.
+  - `getAccessTokenForUser(userId)` returns a valid bearer, refreshing
+    via the stored refresh token when expired.
 - **Outgoing (CRM → Google)** in `routes/appointments.ts`:
-  `POST /api/appointments` and `DELETE /api/appointments/:id` fire
-  `pushAppointment` / `deleteAppointmentFromGoogle` in the background
-  so a Google outage never blocks the create. Events carry an
-  `extendedProperties.private.appointmentId` tag so the puller can
-  recognize our own writes.
+  `pushAppointment` / `deleteAppointmentFromGoogle` fire in the
+  background using the *appointment owner's* tokens. Events carry an
+  `extendedProperties.private.appointmentId` tag so the puller skips
+  echoes of our own writes.
 - **Incoming (Google → CRM)** in `lib/googleCalendar.ts`:
-  `pullChanges()` runs every 5 min via `setInterval` in
-  `routes/appointments.ts`. Uses Google's `syncToken` for incremental
-  delta fetches; on a 410 (token expired) we clear the token and
-  resume from scratch on the next tick. Cancellations delete the
-  matching CRM row, edits update date/location/notes, and brand-new
-  Google events become CRM appointment shells (empty `leadId`).
-- **Routes** (`routes/googleCalendar.ts`, mounted in
-  `routes/index.ts`):
-  - `GET /api/google-calendar/status` — `{ connected, ownerUserId, lastSyncedAt }`.
-  - `POST /api/google-calendar/connect` — current user claims the
-    calendar and triggers an immediate pull.
-  - `POST /api/google-calendar/sync` — manual on-demand pull.
+  `pullChangesForAllUsers()` runs every 5 min, iterating every
+  connected agent. Per-user `syncToken` for incremental deltas; on a
+  410 we clear the token and reseed on the next tick. All-day events
+  (birthdays, holidays) are skipped, initial seed bounded to ±90 days
+  to avoid recurring-event explosions. Brand-new Google events become
+  appointment shells owned by that agent (empty `leadId`).
+- **Routes** (`routes/googleCalendar.ts`):
+  - `GET /api/google-calendar/status` → `{ configured, connected, email, lastSyncedAt }`.
+  - `POST /api/google-calendar/oauth/url` → `{ url }`.
+  - `POST /api/google-calendar/sync` → manual pull.
+  - `POST /api/google-calendar/disconnect` → revoke at Google + delete row.
 - **UI** — `components/GoogleCalendarBanner.tsx` at the top of the
-  Appointments page shows connection state, a "Link to my account"
-  button when no owner is set, and a "Sync now" button once linked.
-- **SDK**: `@replit/connectors-sdk` proxies all Calendar API requests
-  with auto-refreshed OAuth tokens — no client secret in env.
+  Appointments page: "Sign in with Google" when not connected,
+  "Synced with <email> · Sync now · Disconnect" when connected.
+  Reads the `?gcal=…` query param to toast OAuth outcome.
