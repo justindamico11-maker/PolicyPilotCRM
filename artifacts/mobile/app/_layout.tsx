@@ -15,6 +15,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { setBaseUrl, setAuthTokenGetter } from "@workspace/api-client-react";
+import { setAuthTokenGetter as setLocalAuthTokenGetter } from "@/lib/authToken";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ClerkAuthFlow } from "@/components/ClerkAuthFlow";
@@ -43,9 +44,12 @@ function AuthenticatedApp() {
 
   useEffect(() => {
     if (isSignedIn) {
-      setAuthTokenGetter(() => getToken());
+      const fn = () => getToken();
+      setAuthTokenGetter(fn);
+      setLocalAuthTokenGetter(fn);
     } else {
       setAuthTokenGetter(null);
+      setLocalAuthTokenGetter(null);
     }
   }, [isSignedIn, getToken]);
 
