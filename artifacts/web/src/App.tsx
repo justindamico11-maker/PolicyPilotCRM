@@ -17,6 +17,7 @@ import TeamPage from "@/pages/Team";
 import ScriptsPage from "@/pages/Scripts";
 import AiDraftsPage from "@/pages/AiDrafts";
 import MessagesPage from "@/pages/Messages";
+import EmailPage from "@/pages/Email";
 import NotFound from "@/pages/not-found";
 import LandingPage from "@/pages/Landing";
 import CompleteProfile from "@/pages/CompleteProfile";
@@ -174,6 +175,7 @@ function ProfileGate() {
         <Route path="/scripts" component={ScriptsPage} />
         <Route path="/drafts" component={AiDraftsPage} />
         <Route path="/messages" component={MessagesPage} />
+        <Route path="/email" component={EmailPage} />
         <Route path="/settings" component={SettingsPage} />
         <Route component={NotFound} />
       </Switch>
