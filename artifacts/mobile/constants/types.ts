@@ -43,16 +43,28 @@ export interface Appointment {
   createdAt: string;
 }
 
+export interface MessageTemplate {
+  id: string;
+  name: string;
+  body: string;
+}
+
 export interface Settings {
   agentPhone: string;
   messageTemplate: string;
   twilioFromNumber: string;
+  followUpTemplate: string;
+  appointmentReminderTemplate: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   agentPhone: "",
   messageTemplate:
     "Hi {name}, my name is [Your Name] and I'm a licensed life insurance agent. I noticed you recently obtained a mortgage for your home at {address}. I'd love to show you how mortgage protection insurance can keep your family safe if anything happens to you. Would you have 10 minutes this week?",
+  followUpTemplate:
+    "Hi {name}, just following up on my earlier message about mortgage protection for your home at {address}. I'd love to find a time to chat — it only takes about 10 minutes. Let me know what works for you!",
+  appointmentReminderTemplate:
+    "Hi {name}, this is a friendly reminder about our appointment tomorrow to discuss mortgage protection for your home at {address}. Looking forward to speaking with you!",
   twilioFromNumber: "",
 };
 

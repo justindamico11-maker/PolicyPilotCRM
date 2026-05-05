@@ -99,6 +99,7 @@ export default function LeadDetailScreen() {
   const [smsSending, setSmsSending] = useState(false);
   const [callPending, setCallPending] = useState(false);
   const [contactSaved, setContactSaved] = useState(false);
+  const [templateModal, setTemplateModal] = useState(false);
 
   const sendSmsMutation = useSendSms();
   const callMutation = useInitiateCall();
@@ -114,11 +115,38 @@ export default function LeadDetailScreen() {
 
   const stageColor = STAGE_COLORS[lead.stage];
 
-  const handleSendSms = async () => {
+  const doSendSms = async (templateBody: string) => {
+    const msg = templateBody
+      .replace("{name}", lead.name)
+      .replace("{address}", lead.address)
+      .replace("{mortgage_company}", lead.mortgageCompany);
+
+    setSmsSending(true);
+    const entry: CommEntry = { type: "sms", timestamp: new Date().toISOString(), success: false };
+    try {
+      await sendSmsMutation.mutateAsync({ data: { to: lead.phone, message: msg, leadId: lead.id } });
+      entry.success = true;
+      updateLead(lead.id, { smsSent: true, stage: lead.stage === "new" ? "contacted" : lead.stage });
+      if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (e: unknown) {
+      const errMsg = e instanceof Error ? e.message : "Failed to send SMS. Check your Twilio settings.";
+      Alert.alert("SMS Error", errMsg);
+    } finally {
+      setSmsSending(false);
+      logComm(lead.id, entry);
+    }
+  };
+
+  const handleSendSms = () => {
     if (!lead.phone) {
       Alert.alert("No phone number", "This lead doesn't have a phone number.");
       return;
     }
+    setTemplateModal(true);
+  };
+
+  const handleTemplateSelect = async (templateBody: string) => {
+    setTemplateModal(false);
 
     if (lead.smsSent) {
       const sendAgain = await new Promise<boolean>((resolve) => {
@@ -134,25 +162,7 @@ export default function LeadDetailScreen() {
       if (!sendAgain) return;
     }
 
-    const msg = settings.messageTemplate
-      .replace("{name}", lead.name)
-      .replace("{address}", lead.address)
-      .replace("{mortgage_company}", lead.mortgageCompany);
-
-    setSmsSending(true);
-    const entry: CommEntry = { type: "sms", timestamp: new Date().toISOString(), success: false };
-    try {
-      await sendSmsMutation.mutateAsync({ data: { to: lead.phone, message: msg, leadId: lead.id } });
-      entry.success = true;
-      updateLead(lead.id, { smsSent: true, stage: lead.stage === "new" ? "contacted" : lead.stage });
-      if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : "Failed to send SMS. Check your Twilio settings.";
-      Alert.alert("SMS Error", msg);
-    } finally {
-      setSmsSending(false);
-      logComm(lead.id, entry);
-    }
+    await doSendSms(templateBody);
   };
 
   const handleCall = async () => {
@@ -484,6 +494,63 @@ export default function LeadDetailScreen() {
         </View>
       </KeyboardAwareScrollView>
 
+      {/* Template Picker Modal */}
+      <Modal visible={templateModal} transparent animationType="slide">
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          onPress={() => setTemplateModal(false)}
+          activeOpacity={1}
+        >
+          <View
+            style={[
+              styles.modalSheet,
+              { backgroundColor: colors.card, borderRadius: colors.radius * 2 },
+            ]}
+          >
+            <View style={[styles.modalHandle, { backgroundColor: colors.border }]} />
+            <Text style={[styles.modalTitle, { color: colors.foreground }]}>Choose Template</Text>
+            <Text style={[styles.modalSubtitle, { color: colors.mutedForeground }]}>
+              Select an SMS template to send
+            </Text>
+            {[
+              { label: "Initial Outreach", badge: "1st Contact", badgeColor: "#3B82F6", body: settings.messageTemplate },
+              { label: "Follow-Up", badge: "Follow-Up", badgeColor: "#F59E0B", body: settings.followUpTemplate },
+              { label: "Appointment Reminder", badge: "Reminder", badgeColor: "#8B5CF6", body: settings.appointmentReminderTemplate },
+            ].map((t) => (
+              <TouchableOpacity
+                key={t.label}
+                onPress={() => handleTemplateSelect(t.body)}
+                style={[
+                  styles.templateOption,
+                  { backgroundColor: colors.secondary, borderRadius: colors.radius },
+                ]}
+                testID={`template-option-${t.label.toLowerCase().replace(/\s+/g, "-")}`}
+              >
+                <View style={styles.templateOptionHeader}>
+                  <Text style={[styles.templateOptionLabel, { color: colors.foreground }]}>{t.label}</Text>
+                  <View style={[styles.templateOptionBadge, { backgroundColor: t.badgeColor + "20" }]}>
+                    <Text style={[styles.templateOptionBadgeText, { color: t.badgeColor }]}>{t.badge}</Text>
+                  </View>
+                </View>
+                <Text style={[styles.templateOptionPreview, { color: colors.mutedForeground }]} numberOfLines={2}>
+                  {t.body
+                    .replace("{name}", lead.name || "lead")
+                    .replace("{address}", lead.address || "their address")
+                    .replace("{mortgage_company}", lead.mortgageCompany || "their lender")}
+                </Text>
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity
+              onPress={() => setTemplateModal(false)}
+              style={[styles.templateCancelBtn, { borderColor: colors.border, borderRadius: colors.radius }]}
+              testID="template-cancel"
+            >
+              <Text style={[styles.templateCancelText, { color: colors.mutedForeground }]}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
       {/* Stage Modal */}
       <Modal visible={stageModal} transparent animationType="slide">
         <TouchableOpacity
@@ -811,4 +878,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   stageOptionText: { flex: 1, fontSize: 15, fontFamily: "Inter_500Medium" },
+  templateOption: {
+    padding: 12,
+    gap: 6,
+  },
+  templateOptionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  templateOptionLabel: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  templateOptionBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 20,
+  },
+  templateOptionBadgeText: { fontSize: 10, fontFamily: "Inter_600SemiBold" },
+  templateOptionPreview: { fontSize: 12, fontFamily: "Inter_400Regular", lineHeight: 17 },
+  templateCancelBtn: {
+    borderWidth: 1,
+    paddingVertical: 12,
+    alignItems: "center",
+    marginTop: 4,
+  },
+  templateCancelText: { fontSize: 14, fontFamily: "Inter_500Medium" },
 });

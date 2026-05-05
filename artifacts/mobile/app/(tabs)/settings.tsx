@@ -54,6 +54,66 @@ function SettingRow({
   );
 }
 
+interface TemplateCardProps {
+  label: string;
+  badge: string;
+  badgeColor: string;
+  value: string;
+  onChange: (text: string) => void;
+  testID?: string;
+}
+
+function TemplateCard({ label, badge, badgeColor, value, onChange, testID }: TemplateCardProps) {
+  const colors = useColors();
+
+  const preview = value
+    .replace("{name}", "John Smith")
+    .replace("{address}", "123 Oak Street")
+    .replace("{mortgage_company}", "Wells Fargo");
+
+  return (
+    <View
+      style={[
+        styles.templateCard,
+        { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius },
+      ]}
+    >
+      <View style={styles.templateHeader}>
+        <Text style={[styles.templateCardTitle, { color: colors.foreground }]}>{label}</Text>
+        <View style={[styles.badge, { backgroundColor: badgeColor + "20" }]}>
+          <Text style={[styles.badgeText, { color: badgeColor }]}>{badge}</Text>
+        </View>
+      </View>
+      <Text style={[styles.templateLabel, { color: colors.mutedForeground }]}>
+        Variables: {"{name}"}, {"{address}"}, {"{mortgage_company}"}
+      </Text>
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        multiline
+        numberOfLines={5}
+        textAlignVertical="top"
+        style={[
+          styles.templateInput,
+          { color: colors.foreground, backgroundColor: colors.secondary, borderRadius: colors.radius / 2 },
+        ]}
+        testID={testID}
+      />
+      <Text style={[styles.templatePreviewLabel, { color: colors.mutedForeground }]}>
+        Preview:
+      </Text>
+      <Text
+        style={[
+          styles.templatePreview,
+          { color: colors.foreground, backgroundColor: colors.primary + "0D", borderRadius: 8 },
+        ]}
+      >
+        {preview}
+      </Text>
+    </View>
+  );
+}
+
 export default function SettingsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -61,27 +121,34 @@ export default function SettingsScreen() {
   const [agentPhone, setAgentPhone] = useState(settings.agentPhone);
   const [twilioFromNumber, setTwilioFromNumber] = useState(settings.twilioFromNumber);
   const [messageTemplate, setMessageTemplate] = useState(settings.messageTemplate);
+  const [followUpTemplate, setFollowUpTemplate] = useState(settings.followUpTemplate);
+  const [appointmentReminderTemplate, setAppointmentReminderTemplate] = useState(
+    settings.appointmentReminderTemplate
+  );
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     setAgentPhone(settings.agentPhone);
     setTwilioFromNumber(settings.twilioFromNumber);
     setMessageTemplate(settings.messageTemplate);
+    setFollowUpTemplate(settings.followUpTemplate);
+    setAppointmentReminderTemplate(settings.appointmentReminderTemplate);
   }, [settings]);
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
 
   const handleSave = async () => {
     if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    await updateSettings({ agentPhone, twilioFromNumber, messageTemplate });
+    await updateSettings({
+      agentPhone,
+      twilioFromNumber,
+      messageTemplate,
+      followUpTemplate,
+      appointmentReminderTemplate,
+    });
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
   };
-
-  const previewMessage = messageTemplate
-    .replace("{name}", "John Smith")
-    .replace("{address}", "123 Oak Street")
-    .replace("{mortgage_company}", "Wells Fargo");
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -155,30 +222,31 @@ export default function SettingsScreen() {
           </View>
         </SettingSection>
 
-        <SettingSection title="OUTREACH MESSAGE">
-          <View style={[styles.templateCard, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius }]}>
-            <Text style={[styles.templateLabel, { color: colors.mutedForeground }]}>
-              Template — use {"{name}"}, {"{address}"}, {"{mortgage_company}"}
-            </Text>
-            <TextInput
-              value={messageTemplate}
-              onChangeText={setMessageTemplate}
-              multiline
-              numberOfLines={5}
-              textAlignVertical="top"
-              style={[
-                styles.templateInput,
-                { color: colors.foreground, backgroundColor: colors.secondary, borderRadius: colors.radius / 2 },
-              ]}
-              testID="template-input"
-            />
-            <Text style={[styles.templatePreviewLabel, { color: colors.mutedForeground }]}>
-              Preview:
-            </Text>
-            <Text style={[styles.templatePreview, { color: colors.foreground, backgroundColor: colors.primary + "0D", borderRadius: 8 }]}>
-              {previewMessage}
-            </Text>
-          </View>
+        <SettingSection title="MESSAGE TEMPLATES">
+          <TemplateCard
+            label="Initial Outreach"
+            badge="1st Contact"
+            badgeColor="#3B82F6"
+            value={messageTemplate}
+            onChange={setMessageTemplate}
+            testID="template-input"
+          />
+          <TemplateCard
+            label="Follow-Up"
+            badge="Follow-Up"
+            badgeColor="#F59E0B"
+            value={followUpTemplate}
+            onChange={setFollowUpTemplate}
+            testID="followup-template-input"
+          />
+          <TemplateCard
+            label="Appointment Reminder"
+            badge="Reminder"
+            badgeColor="#8B5CF6"
+            value={appointmentReminderTemplate}
+            onChange={setAppointmentReminderTemplate}
+            testID="reminder-template-input"
+          />
         </SettingSection>
       </KeyboardAwareScrollView>
 
@@ -264,6 +332,25 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: 14,
     gap: 10,
+    marginBottom: 8,
+  },
+  templateHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  templateCardTitle: {
+    fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
+  },
+  badge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 20,
+  },
+  badgeText: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
   },
   templateLabel: { fontSize: 12, fontFamily: "Inter_400Regular" },
   templateInput: {
