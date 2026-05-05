@@ -553,6 +553,15 @@ components:
           type: string
         leadId:
           type: string
+        channel:
+          type: string
+          enum: [twilio, sendblue, auto]
+          description: >
+            Outbound channel. "twilio" sends a regular SMS (green bubble).
+            "sendblue" tries iMessage via SendBlue (blue bubble) and falls
+            back to Twilio if SendBlue is unavailable or the recipient is
+            not on iMessage. "auto" behaves the same as "sendblue". When
+            omitted, the user's `defaultMessageChannel` preference is used.
       required: [to, message]
 
     SmsResult:
@@ -564,6 +573,22 @@ components:
           type: string
         error:
           type: string
+        channel:
+          type: string
+          enum: [twilio, sendblue]
+          description: Channel that actually delivered the message.
+        service:
+          type: string
+          enum: [iMessage, SMS]
+          description: >
+            "iMessage" when delivered as a blue bubble via SendBlue;
+            "SMS" when delivered as a green bubble (Twilio or SendBlue downgrade).
+        wasDowngraded:
+          type: boolean
+          description: True when SendBlue downgraded the message to SMS.
+        fellBackToTwilio:
+          type: boolean
+          description: True when SendBlue was requested but Twilio was used as fallback.
       required: [success]
 
     InitiateCallRequest:

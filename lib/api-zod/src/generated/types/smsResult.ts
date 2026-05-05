@@ -5,9 +5,20 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { SmsResultChannel } from "./smsResultChannel";
+import type { SmsResultService } from "./smsResultService";
 
 export interface SmsResult {
   success: boolean;
   messageSid?: string;
   error?: string;
+  /** Channel that actually delivered the message. */
+  channel?: SmsResultChannel;
+  /** "iMessage" when delivered as a blue bubble via SendBlue; "SMS" when delivered as a green bubble (Twilio or SendBlue downgrade).
+   */
+  service?: SmsResultService;
+  /** True when SendBlue downgraded the message to SMS. */
+  wasDowngraded?: boolean;
+  /** True when SendBlue was requested but Twilio was used as fallback. */
+  fellBackToTwilio?: boolean;
 }

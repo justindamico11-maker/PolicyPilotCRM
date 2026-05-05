@@ -5,9 +5,13 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { SendSmsRequestChannel } from "./sendSmsRequestChannel";
 
 export interface SendSmsRequest {
   to: string;
   message: string;
   leadId?: string;
+  /** Outbound channel. "twilio" sends a regular SMS (green bubble). "sendblue" tries iMessage via SendBlue (blue bubble) and falls back to Twilio if SendBlue is unavailable or the recipient is not on iMessage. "auto" behaves the same as "sendblue". When omitted, the user's `defaultMessageChannel` preference is used.
+   */
+  channel?: SendSmsRequestChannel;
 }

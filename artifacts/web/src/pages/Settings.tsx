@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Save, RotateCcw, Phone, Bot, CalendarCheck2 } from "lucide-react";
+import { Save, RotateCcw, Phone, Bot, CalendarCheck2, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -157,6 +157,36 @@ export default function SettingsPage() {
               onChange={e => { setAgentPhone(e.target.value); setDirty(true); }}
               className="text-sm"
             />
+          </div>
+
+          {/* Default outbound messaging channel */}
+          <div className="bg-white border rounded-xl p-4">
+            <div className="flex items-center gap-2 mb-1">
+              <MessageSquare className="w-4 h-4 text-primary" />
+              <Label className="text-sm font-semibold text-foreground">Default messaging channel</Label>
+            </div>
+            <p className="text-xs text-muted-foreground mb-3">
+              Pick which service you want to use for outbound texts by default. You can override this per-message
+              from any lead's SMS dialog. SendBlue auto-falls back to Twilio if the recipient isn't on iMessage.
+            </p>
+            <div className="flex items-center gap-1 rounded-lg bg-muted p-1 text-xs">
+              <button
+                type="button"
+                disabled={!profile || aiMut.isPending}
+                onClick={() => aiMut.mutate({ defaultMessageChannel: "sendblue" })}
+                className={`flex-1 px-3 py-2 rounded-md transition-colors ${profile?.defaultMessageChannel === "sendblue" ? "bg-[#007AFF] text-white shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                iMessage via SendBlue (blue)
+              </button>
+              <button
+                type="button"
+                disabled={!profile || aiMut.isPending}
+                onClick={() => aiMut.mutate({ defaultMessageChannel: "twilio" })}
+                className={`flex-1 px-3 py-2 rounded-md transition-colors ${profile?.defaultMessageChannel !== "sendblue" ? "bg-[#65C466] text-white shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                SMS via Twilio (green)
+              </button>
+            </div>
           </div>
 
           {/* AI Auto-Reply / Auto-Book toggles */}

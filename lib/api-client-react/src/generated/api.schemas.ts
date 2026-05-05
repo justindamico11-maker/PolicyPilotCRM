@@ -178,16 +178,64 @@ export interface Templates {
   appointmentConfirmation: string;
 }
 
+/**
+ * Outbound channel. "twilio" sends a regular SMS (green bubble). "sendblue" tries iMessage via SendBlue (blue bubble) and falls back to Twilio if SendBlue is unavailable or the recipient is not on iMessage. "auto" behaves the same as "sendblue". When omitted, the user's `defaultMessageChannel` preference is used.
+
+ */
+export type SendSmsRequestChannel =
+  (typeof SendSmsRequestChannel)[keyof typeof SendSmsRequestChannel];
+
+export const SendSmsRequestChannel = {
+  twilio: "twilio",
+  sendblue: "sendblue",
+  auto: "auto",
+} as const;
+
 export interface SendSmsRequest {
   to: string;
   message: string;
   leadId?: string;
+  /** Outbound channel. "twilio" sends a regular SMS (green bubble). "sendblue" tries iMessage via SendBlue (blue bubble) and falls back to Twilio if SendBlue is unavailable or the recipient is not on iMessage. "auto" behaves the same as "sendblue". When omitted, the user's `defaultMessageChannel` preference is used.
+   */
+  channel?: SendSmsRequestChannel;
 }
+
+/**
+ * Channel that actually delivered the message.
+ */
+export type SmsResultChannel =
+  (typeof SmsResultChannel)[keyof typeof SmsResultChannel];
+
+export const SmsResultChannel = {
+  twilio: "twilio",
+  sendblue: "sendblue",
+} as const;
+
+/**
+ * "iMessage" when delivered as a blue bubble via SendBlue; "SMS" when delivered as a green bubble (Twilio or SendBlue downgrade).
+
+ */
+export type SmsResultService =
+  (typeof SmsResultService)[keyof typeof SmsResultService];
+
+export const SmsResultService = {
+  iMessage: "iMessage",
+  SMS: "SMS",
+} as const;
 
 export interface SmsResult {
   success: boolean;
   messageSid?: string;
   error?: string;
+  /** Channel that actually delivered the message. */
+  channel?: SmsResultChannel;
+  /** "iMessage" when delivered as a blue bubble via SendBlue; "SMS" when delivered as a green bubble (Twilio or SendBlue downgrade).
+   */
+  service?: SmsResultService;
+  /** True when SendBlue downgraded the message to SMS. */
+  wasDowngraded?: boolean;
+  /** True when SendBlue was requested but Twilio was used as fallback. */
+  fellBackToTwilio?: boolean;
 }
 
 export interface InitiateCallRequest {

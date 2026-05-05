@@ -6,7 +6,8 @@ import { randomUUID } from "crypto";
 import { logger } from "../lib/logger";
 import { getVisibleUserIds, getUserTeamIds } from "../lib/team";
 import { personalize } from "../lib/personalize";
-import { sendSmsViaTwilio } from "../lib/twilioSend";
+import { sendMessage } from "../lib/messageSend";
+import { getUserDefaultChannel } from "../lib/userChannel";
 
 /** Load a script ONLY if it's owned by the requester or shared on a team
  *  they belong to. Prevents bulk-sms from leaking another tenant's script
@@ -197,6 +198,8 @@ router.post("/leads/bulk-sms", async (req, res) => {
     }
 
     const visibleIds = await getVisibleUserIds(userId);
+    // Bulk sends honour the agent's default channel (loaded once for the run).
+    const channel = await getUserDefaultChannel(userId);
     let sent = 0;
     let failed = 0;
     const sentLeadIds: string[] = [];
@@ -218,7 +221,7 @@ router.post("/leads/bulk-sms", async (req, res) => {
         }
         if (!body || !body.trim()) { failed++; continue; }
 
-        const result = await sendSmsViaTwilio(lead.phone, body);
+        const result = await sendMessage({ to: lead.phone, body, channel });
         if (result.success) {
           sent++;
           sentLeadIds.push(leadId);

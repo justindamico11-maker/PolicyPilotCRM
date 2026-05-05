@@ -52,18 +52,27 @@ router.patch("/users/me", async (req, res) => {
   }
 });
 
-/** Toggle AI auto-reply / auto-book preferences. */
+/** Toggle AI auto-reply / auto-book preferences and pick the default
+ *  outbound messaging channel. All fields are optional — only the ones
+ *  present in the body are updated. */
 router.patch("/users/me/ai-settings", async (req, res) => {
   try {
     const userId = req.userId!;
-    const update: { aiAutoReplyEnabled?: boolean; aiAutoBookEnabled?: boolean; updatedAt: Date } = {
-      updatedAt: new Date(),
-    };
+    const update: {
+      aiAutoReplyEnabled?: boolean;
+      aiAutoBookEnabled?: boolean;
+      defaultMessageChannel?: "twilio" | "sendblue";
+      updatedAt: Date;
+    } = { updatedAt: new Date() };
     if (typeof req.body?.aiAutoReplyEnabled === "boolean") {
       update.aiAutoReplyEnabled = req.body.aiAutoReplyEnabled;
     }
     if (typeof req.body?.aiAutoBookEnabled === "boolean") {
       update.aiAutoBookEnabled = req.body.aiAutoBookEnabled;
+    }
+    if (typeof req.body?.defaultMessageChannel === "string") {
+      update.defaultMessageChannel =
+        req.body.defaultMessageChannel === "sendblue" ? "sendblue" : "twilio";
     }
     await upsertUserFromClerk(userId);
     const [row] = await db

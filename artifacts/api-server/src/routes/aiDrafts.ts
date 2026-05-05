@@ -18,7 +18,8 @@ import {
   appointments,
 } from "@workspace/db";
 import { randomUUID } from "crypto";
-import { sendSmsViaTwilio } from "../lib/twilioSend";
+import { sendMessage } from "../lib/messageSend";
+import { getUserDefaultChannel } from "../lib/userChannel";
 
 const router = Router();
 
@@ -86,13 +87,14 @@ router.post("/ai/drafts/:id/send", async (req, res) => {
     const body = editedMessage || draft.draftMessage;
     if (!body) { res.status(400).json({ error: "Draft is empty" }); return; }
 
-    const result = await sendSmsViaTwilio(lead.phone, body);
+    const channel = await getUserDefaultChannel(userId);
+    const result = await sendMessage({ to: lead.phone, body, channel });
     if (!result.success) {
       // Roll the claim back so the agent can retry.
       await db.update(aiDraftReplies)
         .set({ status: "pending", updatedAt: new Date() })
         .where(eq(aiDraftReplies.id, id));
-      res.status(502).json({ error: result.error || "Twilio send failed" });
+      res.status(502).json({ error: result.error || "Send failed" });
       return;
     }
 
@@ -109,7 +111,7 @@ router.post("/ai/drafts/:id/send", async (req, res) => {
       .set({ draftMessage: body, updatedAt: new Date() })
       .where(eq(aiDraftReplies.id, id));
 
-    res.json({ success: true, messageSid: result.messageSid });
+    res.json({ success: true, messageSid: result.providerId });
   } catch (err) {
     req.log.error({ err }, "Failed to send AI draft");
     res.status(500).json({ error: "Failed to send draft" });
@@ -224,7 +226,8 @@ router.post("/ai/drafts/:id/book", async (req, res) => {
     // Send a confirmation back so the lead has the time in writing.
     const when = new Date(apptIso).toLocaleString();
     const confirm = `Confirmed for ${when}. I'll text a reminder. Reply with any address or a link if you'd prefer to do this virtually.`;
-    const result = await sendSmsViaTwilio(lead.phone, confirm);
+    const channel = await getUserDefaultChannel(userId);
+    const result = await sendMessage({ to: lead.phone, body: confirm, channel });
     if (result.success) {
       await db.insert(leadActivity).values({
         leadId: lead.id, userId, type: "sms_out", content: confirm, success: true,

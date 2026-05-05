@@ -14,7 +14,8 @@ import {
 import { logger } from "../lib/logger";
 import { createNotifications, preview } from "../lib/notifications";
 import { classifyInbound } from "../lib/aiSms";
-import { sendSmsViaTwilio } from "../lib/twilioSend";
+import { sendMessage } from "../lib/messageSend";
+import { getUserDefaultChannel } from "../lib/userChannel";
 
 const router = Router();
 
@@ -330,7 +331,9 @@ async function handleInboundForLead(
 
   let sentBody = "";
   if (shouldAutoSend) {
-    const result = await sendSmsViaTwilio(lead.phone, classified.draftReply);
+    // Auto-replies go out the agent's preferred channel (iMessage if set up).
+    const channel = await getUserDefaultChannel(ownerId);
+    const result = await sendMessage({ to: lead.phone, body: classified.draftReply, channel });
     if (result.success) {
       sentBody = classified.draftReply;
       await db.insert(leadActivity).values({
@@ -341,7 +344,7 @@ async function handleInboundForLead(
         .set({ status: "sent", updatedAt: new Date() })
         .where(eq(aiDraftReplies.id, draftId));
     } else {
-      logger.warn({ leadId: lead.id, err: result.error }, "Auto-reply Twilio send failed");
+      logger.warn({ leadId: lead.id, err: result.error }, "Auto-reply send failed");
     }
   }
 
@@ -375,7 +378,8 @@ async function handleInboundForLead(
       if (!sentBody) {
         const when = new Date(classified.proposedAppointmentAt).toLocaleString();
         const confirm = `Confirmed for ${when}. I'll text a reminder. Reply with any address or a link if you'd prefer to do this virtually.`;
-        const result = await sendSmsViaTwilio(lead.phone, confirm);
+        const channel = await getUserDefaultChannel(ownerId);
+        const result = await sendMessage({ to: lead.phone, body: confirm, channel });
         if (result.success) {
           await db.insert(leadActivity).values({
             leadId: lead.id, userId: ownerId, type: "sms_out",

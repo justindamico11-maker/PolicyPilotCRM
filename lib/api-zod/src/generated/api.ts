@@ -276,12 +276,38 @@ export const SendSmsBody = zod.object({
   to: zod.string(),
   message: zod.string(),
   leadId: zod.string().optional(),
+  channel: zod
+    .enum(["twilio", "sendblue", "auto"])
+    .optional()
+    .describe(
+      'Outbound channel. \"twilio\" sends a regular SMS (green bubble). \"sendblue\" tries iMessage via SendBlue (blue bubble) and falls back to Twilio if SendBlue is unavailable or the recipient is not on iMessage. \"auto\" behaves the same as \"sendblue\". When omitted, the user\'s `defaultMessageChannel` preference is used.\n',
+    ),
 });
 
 export const SendSmsResponse = zod.object({
   success: zod.boolean(),
   messageSid: zod.string().optional(),
   error: zod.string().optional(),
+  channel: zod
+    .enum(["twilio", "sendblue"])
+    .optional()
+    .describe("Channel that actually delivered the message."),
+  service: zod
+    .enum(["iMessage", "SMS"])
+    .optional()
+    .describe(
+      '\"iMessage\" when delivered as a blue bubble via SendBlue; \"SMS\" when delivered as a green bubble (Twilio or SendBlue downgrade).\n',
+    ),
+  wasDowngraded: zod
+    .boolean()
+    .optional()
+    .describe("True when SendBlue downgraded the message to SMS."),
+  fellBackToTwilio: zod
+    .boolean()
+    .optional()
+    .describe(
+      "True when SendBlue was requested but Twilio was used as fallback.",
+    ),
 });
 
 /**

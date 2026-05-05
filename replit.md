@@ -156,3 +156,55 @@ opts into automation when ready.
 - **Settings** (`pages/Settings.tsx`): two toggles wired through
   `PATCH /api/users/me/ai-settings` let the user opt in/out of the
   auto-reply and auto-book behaviors at any time.
+
+## Outbound Messaging Channels — Twilio + SendBlue
+
+Two outbound providers sit behind one unified sender so every code path
+(manual SMS, bulk SMS, AI auto-reply, AI auto-book confirmation, AI draft
+send) picks the agent's channel consistently.
+
+- **Schema**: `users.default_message_channel` text, default `"twilio"`.
+  Surfaced through `PublicProfile.defaultMessageChannel`
+  (`"twilio" | "sendblue"`) and edited via the existing
+  `PATCH /api/users/me/ai-settings` endpoint.
+- **Providers**:
+  - `lib/twilioSend.ts` — regular SMS (green bubble). Default for every
+    new user.
+  - `lib/sendblueSend.ts` — SendBlue API (`sb-api-key-id` /
+    `sb-api-secret-key` headers). Sends as iMessage (blue bubble) when
+    the recipient is on Apple, otherwise SendBlue auto-downgrades to SMS.
+    Requires `SENDBLUE_API_KEY_ID` + `SENDBLUE_API_SECRET_KEY` secrets.
+- **Unified sender** (`lib/messageSend.ts#sendMessage`): takes
+  `{ to, body, channel }`. When channel is `"sendblue"` (or `"auto"`)
+  it tries SendBlue and **falls back to Twilio on failure or when SendBlue
+  is not configured** — so the message always goes out as long as one
+  provider is set up. Returns `{ success, channel, service, providerId,
+  wasDowngraded, fellBackToTwilio, error }`.
+- **Channel resolution** (`lib/userChannel.ts#getUserDefaultChannel`):
+  loads the saved per-user preference. The `POST /api/sms` route uses
+  the explicit `channel` body param if present, otherwise falls back to
+  this saved default. Bulk SMS / AI auto-reply / draft send all use the
+  saved default. **Inbound replies via SendBlue keep the conversation in
+  iMessage** — `routes/sendblue.ts` hardcodes `channel: "sendblue"` for
+  any auto-reply / auto-book confirmation it sends back, regardless of
+  the agent's saved default.
+- **Inbound SendBlue webhook** (`routes/sendblue.ts`,
+  `POST /api/sendblue/inbound`): mounted **before** `requireAuth`
+  (alongside `twilioRouter`) so SendBlue's server can hit it without a
+  Clerk session. Optional shared-secret check via `x-sendblue-token`
+  header (env `SENDBLUE_WEBHOOK_TOKEN`) since SendBlue does not sign
+  webhooks. Mirrors the Twilio inbound flow: logs `sms_in` activity,
+  fires bell notifications, runs the AI classifier, persists an
+  `ai_draft_replies` row, and applies the owner's auto-reply /
+  auto-book prefs.
+- **UI**:
+  - `pages/Settings.tsx` — pill toggle picks the default channel
+    (blue = iMessage via SendBlue, green = SMS via Twilio).
+  - `pages/LeadDetail.tsx` SMS dialog — per-message channel toggle
+    (initialized from the saved default, `useEffect` keeps it in sync).
+  - Mobile (`app/lead/[id].tsx`) sends with no `channel` so the API
+    uses the agent's saved default.
+- **OpenAPI** (`lib/api-spec/openapi.yaml`): `SendSmsRequest.channel`
+  is an optional `enum [twilio, sendblue, auto]`; `SmsResult` gained
+  `channel` / `service` / `wasDowngraded` / `fellBackToTwilio` so the
+  client can show "delivered as iMessage" vs "fell back to SMS".

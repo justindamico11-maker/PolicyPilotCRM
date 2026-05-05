@@ -10,11 +10,14 @@ export type UserProfile = {
   tutorialSeenAt: string | null;
   aiAutoReplyEnabled: boolean;
   aiAutoBookEnabled: boolean;
+  /** Default outbound channel: "twilio" (green SMS) or "sendblue" (blue iMessage). */
+  defaultMessageChannel: "twilio" | "sendblue";
 };
 
 export function updateAiSettings(input: {
   aiAutoReplyEnabled?: boolean;
   aiAutoBookEnabled?: boolean;
+  defaultMessageChannel?: "twilio" | "sendblue";
 }): Promise<UserProfile> {
   return customFetch("/api/users/me/ai-settings", {
     method: "PATCH",

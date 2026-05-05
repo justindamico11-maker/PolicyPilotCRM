@@ -31,6 +31,14 @@ export const users = pgTable(
     /** When ON, AI auto-books appointments parsed from inbound texts.
      *  When OFF (default), the proposed appointment is queued for approval. */
     aiAutoBookEnabled: boolean("ai_auto_book_enabled").default(false).notNull(),
+    /**
+     * Which messaging channel the user prefers for outbound SMS:
+     *  - "twilio"   = regular SMS via Twilio (green bubble on iPhone). Default.
+     *  - "sendblue" = iMessage via SendBlue (blue bubble on iPhone), with
+     *                 automatic Twilio fallback when the recipient isn't on
+     *                 iMessage or SendBlue isn't configured.
+     */
+    defaultMessageChannel: text("default_message_channel").default("twilio").notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({

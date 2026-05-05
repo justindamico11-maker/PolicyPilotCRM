@@ -1,10 +1,12 @@
 import { Router } from "express";
-import twilio from "twilio";
 import { eq, and, inArray } from "drizzle-orm";
 import { db, leadActivity, leads } from "@workspace/db";
 import { logger } from "../lib/logger";
 import { twilioRateLimit } from "../middleware/rateLimit";
 import { getVisibleUserIds } from "../lib/team";
+import { sendMessage } from "../lib/messageSend";
+import { getUserDefaultChannel, normalizeChannel } from "../lib/userChannel";
+import { isSendblueConfigured } from "../lib/sendblueSend";
 
 const router = Router();
 
@@ -12,10 +14,11 @@ router.post(
   "/sms",
   twilioRateLimit(30, 60_000),
   async (req, res) => {
-    const { to, message, leadId } = req.body as {
+    const { to, message, leadId, channel: rawChannel } = req.body as {
       to: string;
       message: string;
       leadId?: string;
+      channel?: string;
     };
 
     if (!to || !message) {
@@ -37,41 +40,60 @@ router.post(
       }
     }
 
-    const accountSid = process.env["TWILIO_ACCOUNT_SID"];
-    const authToken = process.env["TWILIO_AUTH_TOKEN"];
-    const fromNumber = process.env["TWILIO_FROM_NUMBER"];
+    // Pick the channel: explicit body param wins, otherwise fall back to the
+    // caller's saved default (or "twilio" when no row / no preference).
+    const explicit = rawChannel ? normalizeChannel(rawChannel) : null;
+    const channel = explicit ?? (await getUserDefaultChannel(req.userId!));
 
-    if (!accountSid || !authToken || !fromNumber) {
+    // Twilio is the universal fallback. If the caller wants Twilio specifically
+    // and Twilio isn't configured, we have nowhere to go — surface 503 early.
+    const twilioConfigured = Boolean(
+      process.env["TWILIO_ACCOUNT_SID"] &&
+      process.env["TWILIO_AUTH_TOKEN"] &&
+      process.env["TWILIO_FROM_NUMBER"],
+    );
+    if (channel === "twilio" && !twilioConfigured) {
       res.status(503).json({
         error: "Twilio is not configured. Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_FROM_NUMBER.",
       });
       return;
     }
+    if ((channel === "sendblue" || channel === "auto") && !isSendblueConfigured() && !twilioConfigured) {
+      res.status(503).json({
+        error: "No messaging channel is configured. Add SendBlue or Twilio credentials in Secrets.",
+      });
+      return;
+    }
 
-    let success = false;
-    let messageSid: string | undefined;
+    const result = await sendMessage({ to, body: message, channel });
 
-    try {
-      const client = twilio(accountSid, authToken);
-      const msg = await client.messages.create({ body: message, from: fromNumber, to });
-      messageSid = msg.sid;
-      success = true;
-      logger.info({ leadId, to, messageSid }, "SMS sent");
-      res.json({ success: true, messageSid });
-    } catch (err: unknown) {
-      const errMsg = err instanceof Error ? err.message : "Failed to send SMS";
-      logger.error({ err, leadId, to }, "SMS failed");
-      res.status(500).json({ error: errMsg });
-    } finally {
-      if (leadId) {
-        db.insert(leadActivity).values({
-          leadId,
-          userId: req.userId ?? null,
-          type: "sms_out",
-          content: message,
-          success,
-        }).catch((e: unknown) => logger.warn({ err: e }, "Failed to log SMS activity"));
-      }
+    if (result.success) {
+      logger.info(
+        { leadId, to, providerId: result.providerId, channel: result.channel, service: result.service, fellBackToTwilio: result.fellBackToTwilio },
+        "SMS sent",
+      );
+      res.json({
+        success: true,
+        messageSid: result.providerId,
+        channel: result.channel,
+        service: result.service,
+        wasDowngraded: result.wasDowngraded,
+        fellBackToTwilio: result.fellBackToTwilio,
+      });
+    } else {
+      logger.error({ leadId, to, err: result.error }, "SMS failed");
+      res.status(500).json({ success: false, error: result.error || "Failed to send SMS" });
+    }
+
+    // Always log a timeline row so the agent sees attempted sends in context.
+    if (leadId) {
+      db.insert(leadActivity).values({
+        leadId,
+        userId: req.userId ?? null,
+        type: "sms_out",
+        content: message,
+        success: result.success,
+      }).catch((e: unknown) => logger.warn({ err: e }, "Failed to log SMS activity"));
     }
   },
 );

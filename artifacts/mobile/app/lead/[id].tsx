@@ -142,6 +142,8 @@ export default function LeadDetailScreen() {
     setSmsSending(true);
     const entry: CommEntry = { type: "sms", timestamp: new Date().toISOString(), success: false };
     try {
+      // Channel is omitted on mobile so the API uses the agent's saved
+      // default channel (Twilio for green SMS, SendBlue for blue iMessage).
       await sendSmsMutation.mutateAsync({ data: { to: lead.phone, message: msg, leadId: lead.id } });
       entry.success = true;
       updateLead(lead.id, { smsSent: true, stage: lead.stage === "new" ? "contacted" : lead.stage });

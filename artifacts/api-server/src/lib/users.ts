@@ -93,6 +93,8 @@ export type PublicProfile = {
   tutorialSeenAt: string | null;
   aiAutoReplyEnabled: boolean;
   aiAutoBookEnabled: boolean;
+  /** "twilio" (default, green SMS) | "sendblue" (blue iMessage with Twilio fallback). */
+  defaultMessageChannel: "twilio" | "sendblue";
 };
 
 export function toPublicProfile(u: User): PublicProfile {
@@ -106,6 +108,7 @@ export function toPublicProfile(u: User): PublicProfile {
     tutorialSeenAt: u.tutorialSeenAt ? u.tutorialSeenAt.toISOString() : null,
     aiAutoReplyEnabled: u.aiAutoReplyEnabled,
     aiAutoBookEnabled: u.aiAutoBookEnabled,
+    defaultMessageChannel: u.defaultMessageChannel === "sendblue" ? "sendblue" : "twilio",
   };
 }
 

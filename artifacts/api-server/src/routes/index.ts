@@ -8,6 +8,7 @@ import sheetsRouter from "./sheets";
 import smsRouter from "./sms";
 import callRouter from "./call";
 import twilioRouter from "./twilio";
+import sendblueRouter from "./sendblue";
 import aiRouter from "./ai";
 import appointmentsRouter from "./appointments";
 import activityRouter from "./activity";
@@ -32,6 +33,7 @@ const router: IRouter = Router();
 router.use(healthRouter);
 
 router.use(twilioRouter);
+router.use(sendblueRouter);
 
 function requireAuth(req: Request, res: Response, next: NextFunction) {
   const auth = getAuth(req);

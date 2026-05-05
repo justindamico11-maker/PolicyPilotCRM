@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useLocation } from "wouter";
 import { ArrowLeft, Phone, MessageSquare, Calendar, UserCheck, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles, Clock, Pencil, Check, CheckCircle2, XCircle, Loader2, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import CallSessionsList from "@/components/CallSessionsList";
 import MentionTextarea from "@/components/MentionTextarea";
 import { AtSign } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { fetchMyProfile, type UserProfile } from "@/lib/api-users";
 import {
   useGetLead,
   getGetLeadQueryKey,
@@ -121,6 +122,19 @@ export default function LeadDetail() {
   const [newNoteMentionIds, setNewNoteMentionIds] = useState<string[]>([]);
   const [smsMsg, setSmsMsg] = useState("");
   const [smsOpen, setSmsOpen] = useState(false);
+  // Per-message channel override; defaults to the user's saved preference
+  // when the dialog opens (see effect below).
+  const [smsChannel, setSmsChannel] = useState<"twilio" | "sendblue">("twilio");
+  const { data: profile } = useQuery<UserProfile>({
+    queryKey: ["me"],
+    queryFn: fetchMyProfile,
+    staleTime: 60_000,
+  });
+  // Keep the per-message toggle in sync with the saved preference until the
+  // user explicitly overrides it inside the dialog.
+  useEffect(() => {
+    if (profile?.defaultMessageChannel) setSmsChannel(profile.defaultMessageChannel);
+  }, [profile?.defaultMessageChannel]);
   const [apptOpen, setApptOpen] = useState(false);
   const [apptDate, setApptDate] = useState("");
   const [apptNotes, setApptNotes] = useState("");
@@ -310,7 +324,7 @@ export default function LeadDetail() {
 
   const doSms = () => {
     smsMut.mutate(
-      { data: { to: lead.phone, message: smsMsg, leadId: id } },
+      { data: { to: lead.phone, message: smsMsg, leadId: id, channel: smsChannel } },
       {
         onSuccess: () => { toast({ title: "SMS sent!" }); setSmsOpen(false); setSmsMsg(""); },
         onError: () => toast({ title: "SMS failed", variant: "destructive" }),
@@ -914,6 +928,25 @@ export default function LeadDetail() {
             onChange={e => setSmsMsg(e.target.value)}
             placeholder="Type your message..."
           />
+          {/* Per-message channel toggle. Defaults to your saved preference but
+              can be overridden for this one send. SendBlue auto-falls back to
+              Twilio if the recipient isn't on iMessage. */}
+          <div className="flex items-center gap-1 rounded-lg bg-muted p-1 text-xs">
+            <button
+              type="button"
+              onClick={() => setSmsChannel("sendblue")}
+              className={`flex-1 px-2.5 py-1.5 rounded-md transition-colors ${smsChannel === "sendblue" ? "bg-[#007AFF] text-white shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              iMessage (blue)
+            </button>
+            <button
+              type="button"
+              onClick={() => setSmsChannel("twilio")}
+              className={`flex-1 px-2.5 py-1.5 rounded-md transition-colors ${smsChannel === "twilio" ? "bg-[#65C466] text-white shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              SMS (green)
+            </button>
+          </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setSmsOpen(false)}>Cancel</Button>
             <Button onClick={doSms} disabled={smsMut.isPending || !smsMsg.trim()}>
