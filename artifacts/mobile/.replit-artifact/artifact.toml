@@ -1,6 +1,6 @@
 kind = "mobile"
 previewPath = "/mobile"
-title = "MortgageShield CRM (Expo Go)"
+title = "PolicyPilot CRM (Expo Go)"
 version = "1.0.0"
 id = "artifacts/mobile"
 
