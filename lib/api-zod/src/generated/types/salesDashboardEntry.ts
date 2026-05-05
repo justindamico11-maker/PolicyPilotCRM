@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { SalesDashboardEntryFreshness } from "./salesDashboardEntryFreshness";
 import type { SalesDashboardEntryStatus } from "./salesDashboardEntryStatus";
 
 export interface SalesDashboardEntry {
@@ -16,4 +17,15 @@ export interface SalesDashboardEntry {
   ownerId: string;
   isMine: boolean;
   status: SalesDashboardEntryStatus;
+  /** Lead's primary phone, included so the dashboard breakdown dialog can show profile info inline. */
+  phone: string;
+  /** Originating mortgage company for the lead — used as a "where the
+lead came from" hint in the dashboard breakdown dialog. Empty
+string when not recorded.
+ */
+  mortgageCompany: string;
+  /** Whether the lead was imported as fresh or aged at intake. */
+  freshness: SalesDashboardEntryFreshness;
+  /** Current pipeline stage of the lead. */
+  stage: string;
 }

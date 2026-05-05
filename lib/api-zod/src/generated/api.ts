@@ -565,6 +565,22 @@ export const GetSalesDashboardResponse = zod
         ownerId: zod.string(),
         isMine: zod.boolean(),
         status: zod.enum(["sold", "cancelled"]),
+        phone: zod
+          .string()
+          .describe(
+            "Lead's primary phone, included so the dashboard breakdown dialog can show profile info inline.",
+          ),
+        mortgageCompany: zod
+          .string()
+          .describe(
+            'Originating mortgage company for the lead — used as a \"where the\nlead came from\" hint in the dashboard breakdown dialog. Empty\nstring when not recorded.\n',
+          ),
+        freshness: zod
+          .enum(["fresh", "aged"])
+          .describe(
+            "Whether the lead was imported as fresh or aged at intake.",
+          ),
+        stage: zod.string().describe("Current pipeline stage of the lead."),
       }),
     ),
     overrideEarned: zod

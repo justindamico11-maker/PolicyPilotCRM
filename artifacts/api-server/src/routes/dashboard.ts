@@ -95,6 +95,10 @@ router.get("/dashboard/sales", async (req, res) => {
         id: leads.id,
         name: leads.name,
         userId: leads.userId,
+        phone: leads.phone,
+        mortgageCompany: leads.mortgageCompany,
+        freshness: leads.freshness,
+        stage: leads.stage,
         annualPremiumCents: leads.annualPremiumCents,
         status: leads.status,
         soldAt: leads.soldAt,
@@ -122,6 +126,10 @@ router.get("/dashboard/sales", async (req, res) => {
       ownerId: string;
       isMine: boolean;
       status: "sold" | "cancelled";
+      phone: string;
+      mortgageCompany: string;
+      freshness: "fresh" | "aged";
+      stage: string;
     };
     const recentSold: SoldEntry[] = [];
 
@@ -174,6 +182,10 @@ router.get("/dashboard/sales", async (req, res) => {
           ownerId: r.userId ?? "",
           isMine: r.userId === userId,
           status: entryStatus,
+          phone: r.phone ?? "",
+          mortgageCompany: r.mortgageCompany ?? "",
+          freshness: r.freshness,
+          stage: r.stage,
         });
       }
     }
@@ -273,7 +285,10 @@ router.get("/dashboard/sales", async (req, res) => {
       netPremium,
       commissionPercent,
       yourCut,
-      recentSold: recentSold.slice(0, 20),
+      // Bumped from 20 → 100 so the dashboard's per-tile breakdown
+      // dialogs can show the full list of contributing leads, not just
+      // the most recent few.
+      recentSold: recentSold.slice(0, 100),
       overrideEarned: overrideEarnedCents / 100,
       overrideSold: overrideSoldCents / 100,
       overrideCancelled: overrideCancelledCents / 100,

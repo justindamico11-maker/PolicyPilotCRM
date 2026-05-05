@@ -54,6 +54,7 @@ export * from "./pipelineStats";
 export * from "./pipelineStatsByStage";
 export * from "./salesDashboard";
 export * from "./salesDashboardEntry";
+export * from "./salesDashboardEntryFreshness";
 export * from "./salesDashboardEntryStatus";
 export * from "./salesDashboardPeriod";
 export * from "./sendSmsRequest";

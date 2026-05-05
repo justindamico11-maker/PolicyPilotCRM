@@ -989,7 +989,25 @@ components:
         status:
           type: string
           enum: [sold, cancelled]
-      required: [leadId, leadName, annualPremium, soldAt, ownerId, isMine, status]
+        phone:
+          type: string
+          description: Lead's primary phone, included so the dashboard breakdown dialog can show profile info inline.
+        mortgageCompany:
+          type: string
+          description: |
+            Originating mortgage company for the lead — used as a "where the
+            lead came from" hint in the dashboard breakdown dialog. Empty
+            string when not recorded.
+        freshness:
+          type: string
+          enum: [fresh, aged]
+          description: Whether the lead was imported as fresh or aged at intake.
+        stage:
+          type: string
+          description: Current pipeline stage of the lead.
+      required:
+        [leadId, leadName, annualPremium, soldAt, ownerId, isMine, status,
+         phone, mortgageCompany, freshness, stage]
 
     SalesDashboard:
       type: object

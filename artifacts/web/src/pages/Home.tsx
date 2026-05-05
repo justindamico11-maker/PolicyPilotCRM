@@ -21,6 +21,10 @@ import {
   PhoneOff,
   CalendarCheck,
   Banknote,
+  Phone,
+  Building2,
+  ExternalLink,
+  Sparkles,
 } from "lucide-react";
 import {
   useGetSalesDashboard,
@@ -30,7 +34,15 @@ import {
   useSetLeadSpend,
   useGetLeadSpend,
   getGetLeadSpendQueryKey,
+  type SalesDashboardEntry,
 } from "@workspace/api-client-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -153,6 +165,13 @@ export default function HomePage() {
   const [editingPct, setEditingPct] = useState(false);
   const [pctDraft, setPctDraft] = useState("0");
   const [savingPct, setSavingPct] = useState(false);
+
+  // Which sales tile drilldown dialog is open. `null` = closed. The
+  // dialog reuses `summary.recentSold` and filters/labels itself based
+  // on the selected tile, so any tile click opens the same component
+  // with a different focus.
+  type SalesTileKey = "sold" | "cancelled" | "net" | "yourCut";
+  const [salesDialog, setSalesDialog] = useState<SalesTileKey | null>(null);
 
   useEffect(() => {
     if (profile && !editingPct) {
@@ -305,8 +324,11 @@ export default function HomePage() {
         </div>
       </div>
 
-      {/* Sales tiles */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Sales tiles — compact KPI row + a big "Earnings" card below
+          that mirrors the Lead Spend layout (5xl/6xl headline numbers).
+          Every tile is a button that opens a per-tile breakdown dialog
+          listing the contributing leads with profile + source info. */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Tile
           label="Leads Sold"
           sub={`${fmtMoney(summary.soldPremium)} premium ${windowSubLabel}`}
@@ -315,6 +337,7 @@ export default function HomePage() {
           Icon={TrendingUp}
           loading={isLoading}
           testId="tile-sold"
+          onClick={() => setSalesDialog("sold")}
         />
         <Tile
           label="Cancellations"
@@ -324,26 +347,147 @@ export default function HomePage() {
           Icon={TrendingDown}
           loading={isLoading}
           testId="tile-cancelled"
-        />
-        <Tile
-          label="Net Annual Premium"
-          sub="Sold minus cancellations"
-          value={fmtMoney(summary.netPremium)}
-          accent="indigo"
-          Icon={DollarSign}
-          loading={isLoading}
-          testId="tile-net"
-        />
-        <Tile
-          label="Your Cut"
-          sub={`${summary.commissionPercent}% of net premium`}
-          value={fmtMoney(summary.yourCut)}
-          accent="amber"
-          Icon={Trophy}
-          loading={isLoading}
-          testId="tile-cut"
+          onClick={() => setSalesDialog("cancelled")}
         />
       </div>
+
+      {/* Earnings card — Net Annual Premium + Your Cut in the same big
+          format as the Lead Spend tile. Clicking the card opens the
+          same breakdown dialog. We keep the two halves visually
+          separate (headline number + footer row each) so the agent can
+          read both KPIs without context-switching. */}
+      <div
+        className="bg-card border rounded-xl p-6 hover:border-primary/40 hover:shadow-sm cursor-pointer transition-colors"
+        role="button"
+        tabIndex={0}
+        onClick={() => setSalesDialog("net")}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setSalesDialog("net");
+          }
+        }}
+        data-testid="tile-earnings"
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Net Annual Premium */}
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <div className="flex items-center gap-2">
+                <DollarSign className="w-4 h-4 text-indigo-600" />
+                <h2 className="text-sm font-semibold text-foreground">
+                  Net Annual Premium
+                </h2>
+              </div>
+              <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
+                Tap for details
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground mb-3">
+              Sold premium minus cancellations {windowSubLabel}.
+            </p>
+            <div
+              className="text-5xl md:text-6xl font-bold text-foreground tabular-nums tracking-tight"
+              data-testid="tile-net-amount"
+            >
+              {isLoading ? "—" : fmtMoney(summary.netPremium)}
+            </div>
+            <div className="pt-4 mt-4 border-t grid grid-cols-2 gap-4">
+              <div>
+                <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                  Sold premium
+                </div>
+                <div className="text-lg font-semibold tabular-nums text-emerald-700 mt-1">
+                  {fmtMoney(summary.soldPremium)}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                  Cancelled
+                </div>
+                <div className="text-lg font-semibold tabular-nums text-rose-700 mt-1">
+                  −{fmtMoney(summary.cancelledPremium)}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Your Cut — same layout as the panel on the left so the two
+              big numbers line up visually. We stop click propagation on
+              the inner button so its own dialog opens instead of the
+              outer "net" one. */}
+          <div
+            className="md:border-l md:pl-6"
+            role="button"
+            tabIndex={0}
+            onClick={(e) => {
+              e.stopPropagation();
+              setSalesDialog("yourCut");
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                e.stopPropagation();
+                setSalesDialog("yourCut");
+              }
+            }}
+            data-testid="tile-cut"
+          >
+            <div className="flex items-center justify-between mb-1">
+              <div className="flex items-center gap-2">
+                <Trophy className="w-4 h-4 text-amber-600" />
+                <h2 className="text-sm font-semibold text-foreground">
+                  Your Cut
+                </h2>
+              </div>
+              <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
+                {summary.commissionPercent}% commission
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground mb-3">
+              Your share of every net annual premium dollar {windowSubLabel}.
+            </p>
+            <div
+              className="text-5xl md:text-6xl font-bold text-foreground tabular-nums tracking-tight"
+              data-testid="tile-cut-amount"
+            >
+              {isLoading ? "—" : fmtMoney(summary.yourCut)}
+            </div>
+            <div className="pt-4 mt-4 border-t grid grid-cols-2 gap-4">
+              <div>
+                <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                  Net premium
+                </div>
+                <div className="text-lg font-semibold tabular-nums text-foreground mt-1">
+                  {fmtMoney(summary.netPremium)}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                  × {summary.commissionPercent}%
+                </div>
+                <div className="text-lg font-semibold tabular-nums text-amber-700 mt-1">
+                  {fmtMoney(summary.yourCut)}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Single drilldown dialog — re-rendered with whatever tile the
+          user just clicked. Lives at the page level so the override
+          tiles below could be hooked up the same way later. */}
+      <SalesBreakdownDialog
+        open={salesDialog !== null}
+        tile={salesDialog}
+        entries={summary.recentSold}
+        commissionPercent={summary.commissionPercent}
+        netPremium={summary.netPremium}
+        yourCut={summary.yourCut}
+        windowLabel={windowLabel}
+        onClose={() => setSalesDialog(null)}
+      />
 
       {/* Team overrides — only renders for team owners with at least
           one teammate sale (or cancellation) inside the active window. */}
@@ -778,6 +922,7 @@ function ActivitySection() {
   const selectedWeekSpend = spendRow?.amountDollars ?? 0;
 
   const [editingSpend, setEditingSpend] = useState(false);
+  const [spendDialogOpen, setSpendDialogOpen] = useState(false);
   const [spendDraft, setSpendDraft] = useState("0");
   // Empty string ("") means "no manual override — let the auto-count
   // from the leads table win." Numeric string means "use this".
@@ -893,8 +1038,29 @@ function ActivitySection() {
           )}
         </div>
 
-        {/* Lead spend — full-width, large format */}
-        <div className="bg-card border rounded-xl p-6" data-testid="tile-lead-spend">
+        {/* Lead spend — full-width, large format. The card itself is
+            clickable when not editing so it matches the other
+            dashboard tiles; the Edit button stops propagation so the
+            dialog doesn't fight the editor. */}
+        <div
+          className={cn(
+            "bg-card border rounded-xl p-6 transition-colors",
+            !editingSpend && "hover:border-primary/40 hover:shadow-sm cursor-pointer",
+          )}
+          data-testid="tile-lead-spend"
+          role={editingSpend ? undefined : "button"}
+          tabIndex={editingSpend ? undefined : 0}
+          onClick={() => {
+            if (!editingSpend) setSpendDialogOpen(true);
+          }}
+          onKeyDown={(e) => {
+            if (editingSpend) return;
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setSpendDialogOpen(true);
+            }
+          }}
+        >
           <div className="flex items-center justify-between mb-1">
             <div className="flex items-center gap-2">
               <Banknote className="w-4 h-4 text-emerald-600" />
@@ -905,7 +1071,10 @@ function ActivitySection() {
                 size="sm"
                 variant="outline"
                 className="h-7"
-                onClick={() => setEditingSpend(true)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setEditingSpend(true);
+                }}
                 data-testid="lead-spend-edit"
               >
                 <Pencil className="w-3 h-3 mr-1" /> Edit
@@ -1046,6 +1215,71 @@ function ActivitySection() {
           </div>
         </div>
       </div>
+
+      {/* Drilldown for Lead Spend. Shows the period total, the
+          underlying weekly amount the agent has on file, and a CTA
+          to open the inline editor for finer-grained changes. */}
+      <Dialog open={spendDialogOpen} onOpenChange={setSpendDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Lead Spend — {subTitle}</DialogTitle>
+            <DialogDescription>
+              {period === "day"
+                ? "Today's share is one-seventh of this week's recorded spend."
+                : period === "week"
+                ? "What you've spent acquiring leads this week (Mon–Sun)."
+                : "Sum of every weekly spend record that overlaps the active month."}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="rounded-lg border bg-muted/30 p-4 space-y-2 text-sm">
+            <Row label={`Spend ${sub}`} value={fmtMoney(spend)} bold />
+            <Row
+              label={
+                manualLeadsCount !== null
+                  ? `Leads ${sub} (manual count)`
+                  : `Leads added ${sub}`
+              }
+              value={String(leadsAdded)}
+            />
+            <Row
+              label="Cost per lead"
+              value={leadsAdded > 0 ? fmtMoney(costPerLead) : "—"}
+              bold
+            />
+          </div>
+
+          <div className="rounded-lg border p-4 text-xs text-muted-foreground space-y-1">
+            <div className="font-medium text-foreground text-sm mb-1">
+              Selected week ({fmtWeekRange(selectedWeek)})
+            </div>
+            <Row label="Recorded spend" value={fmtMoney(selectedWeekSpend)} />
+            <Row
+              label="Recorded leads"
+              value={
+                manualLeadsCount !== null
+                  ? String(manualLeadsCount)
+                  : "auto from leads table"
+              }
+            />
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setSpendDialogOpen(false)}>
+              Close
+            </Button>
+            <Button
+              onClick={() => {
+                setSpendDialogOpen(false);
+                setEditingSpend(true);
+              }}
+              data-testid="lead-spend-dialog-edit"
+            >
+              <Pencil className="w-3.5 h-3.5 mr-1" /> Edit weekly amounts
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -1105,6 +1339,7 @@ function Tile({
   accent,
   loading,
   testId,
+  onClick,
 }: {
   label: string;
   sub: string;
@@ -1113,6 +1348,10 @@ function Tile({
   accent: "emerald" | "rose" | "indigo" | "amber" | "violet";
   loading: boolean;
   testId?: string;
+  /** When provided, the tile becomes a button that opens a drilldown
+   *  dialog. The hover/focus styles only kick in when clickable so
+   *  read-only tiles still look static. */
+  onClick?: () => void;
 }) {
   const accentClass = {
     emerald: "bg-emerald-50 text-emerald-700",
@@ -1121,8 +1360,19 @@ function Tile({
     amber: "bg-amber-50 text-amber-700",
     violet: "bg-violet-50 text-violet-700",
   }[accent];
+  const clickable = typeof onClick === "function";
+  const Wrap: "button" | "div" = clickable ? "button" : "div";
   return (
-    <div className="bg-card border rounded-xl p-5" data-testid={testId}>
+    <Wrap
+      className={cn(
+        "bg-card border rounded-xl p-5 text-left w-full block transition-colors",
+        clickable && "hover:border-primary/40 hover:shadow-sm cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+      )}
+      data-testid={testId}
+      {...(clickable
+        ? { type: "button" as const, onClick }
+        : {})}
+    >
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
           {label}
@@ -1140,7 +1390,202 @@ function Tile({
         {loading ? "—" : value}
       </div>
       <div className="text-xs text-muted-foreground mt-0.5">{sub}</div>
-    </div>
+    </Wrap>
+  );
+}
+
+/**
+ * Drilldown dialog for the Sales tiles. Reuses `summary.recentSold`
+ * (sold + cancelled events in the active window) and filters/labels
+ * itself based on which tile the user clicked. Each row links to the
+ * lead profile and surfaces the lead's mortgage company + freshness
+ * tag as the closest available "where the lead came from" signal —
+ * the schema does not yet have a dedicated lead-source column.
+ */
+function SalesBreakdownDialog({
+  open,
+  tile,
+  entries,
+  commissionPercent,
+  netPremium,
+  yourCut,
+  windowLabel,
+  onClose,
+}: {
+  open: boolean;
+  tile: "sold" | "cancelled" | "net" | "yourCut" | null;
+  entries: SalesDashboardEntry[];
+  commissionPercent: number;
+  netPremium: number;
+  yourCut: number;
+  windowLabel: string;
+  onClose: () => void;
+}) {
+  // Filter the recent list to match what the clicked tile is showing.
+  // "net" and "yourCut" show everything (both sold + cancelled) since
+  // the headline number is computed from both.
+  const filtered = useMemo(() => {
+    if (!tile) return [];
+    if (tile === "sold") return entries.filter((e) => e.status === "sold");
+    if (tile === "cancelled")
+      return entries.filter((e) => e.status === "cancelled");
+    return entries;
+  }, [tile, entries]);
+
+  const meta = (() => {
+    switch (tile) {
+      case "sold":
+        return {
+          title: "Leads Sold",
+          description: `Each sale that landed in ${windowLabel}. Tap a lead to open the profile.`,
+        };
+      case "cancelled":
+        return {
+          title: "Cancellations",
+          description: `Sales that were clawed back in ${windowLabel}.`,
+        };
+      case "net":
+        return {
+          title: "Net Annual Premium",
+          description: `Sold premium minus cancelled premium for ${windowLabel}.`,
+        };
+      case "yourCut":
+        return {
+          title: "Your Cut",
+          description: `${commissionPercent}% of net annual premium for ${windowLabel}.`,
+        };
+      default:
+        return { title: "", description: "" };
+    }
+  })();
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle data-testid="sales-dialog-title">{meta.title}</DialogTitle>
+          <DialogDescription>{meta.description}</DialogDescription>
+        </DialogHeader>
+
+        {/* Quick math summary for the "net" / "yourCut" views so the
+            agent sees how the headline number is built up. */}
+        {(tile === "net" || tile === "yourCut") && (
+          <div className="rounded-lg border bg-muted/30 p-4 grid grid-cols-2 gap-3 text-sm">
+            <Row label="Net premium" value={fmtMoney(netPremium)} />
+            <Row
+              label={`× ${commissionPercent}% commission`}
+              value={fmtMoney(yourCut)}
+              bold
+            />
+          </div>
+        )}
+
+        {filtered.length === 0 ? (
+          <div className="py-10 text-center text-sm text-muted-foreground">
+            No matching leads in {windowLabel}.
+          </div>
+        ) : (
+          <ul className="divide-y" data-testid="sales-dialog-list">
+            {filtered.map((e) => (
+              <li key={e.leadId + e.soldAt} className="py-3">
+                <Link
+                  href={`/leads/${e.leadId}`}
+                  onClick={onClose}
+                  className="block -mx-2 px-2 py-1.5 rounded-md hover:bg-muted/50"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-medium text-sm text-foreground truncate">
+                          {e.leadName}
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "text-[10px] py-0 px-1.5 font-normal",
+                            e.status === "sold"
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              : "bg-rose-50 text-rose-700 border-rose-200",
+                          )}
+                        >
+                          {e.status === "sold" ? "Sold" : "Cancelled"}
+                        </Badge>
+                        {!e.isMine && (
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] py-0 px-1.5 font-normal bg-muted/60"
+                          >
+                            Teammate
+                          </Badge>
+                        )}
+                        <span className="text-[11px] text-muted-foreground">
+                          · {e.stage}
+                        </span>
+                      </div>
+
+                      {/* Profile + source row. We surface the
+                          mortgage company + freshness as the closest
+                          "where this lead came from" signal until a
+                          dedicated lead-source field is added. */}
+                      <div className="mt-1.5 flex items-center gap-3 flex-wrap text-[11px] text-muted-foreground">
+                        {e.phone && (
+                          <span className="inline-flex items-center gap-1">
+                            <Phone className="w-3 h-3" />
+                            {e.phone}
+                          </span>
+                        )}
+                        <span className="inline-flex items-center gap-1">
+                          <Building2 className="w-3 h-3" />
+                          {e.mortgageCompany || "No mortgage company on file"}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Sparkles className="w-3 h-3" />
+                          {e.freshness === "fresh" ? "Fresh lead" : "Aged lead"}
+                        </span>
+                      </div>
+
+                      <div className="text-[11px] text-muted-foreground mt-1">
+                        {new Date(e.soldAt).toLocaleString()}
+                      </div>
+                    </div>
+
+                    <div className="text-right flex-shrink-0">
+                      <div
+                        className={cn(
+                          "text-sm font-semibold tabular-nums",
+                          e.status === "sold"
+                            ? "text-emerald-700"
+                            : "text-rose-700",
+                        )}
+                      >
+                        {e.status === "cancelled" ? "−" : ""}
+                        {fmtMoney(e.annualPremium)}
+                      </div>
+                      <div className="text-[10px] text-muted-foreground">
+                        annual premium
+                      </div>
+                      {tile === "yourCut" && (
+                        <div className="text-[10px] text-amber-700 mt-0.5">
+                          your cut{" "}
+                          {fmtMoney(
+                            (e.status === "cancelled" ? -1 : 1) *
+                              (e.annualPremium * commissionPercent) /
+                              100,
+                          )}
+                        </div>
+                      )}
+                      <div className="text-[10px] text-primary mt-1 inline-flex items-center gap-1">
+                        Open profile <ExternalLink className="w-3 h-3" />
+                      </div>
+                    </div>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 

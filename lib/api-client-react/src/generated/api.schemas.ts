@@ -387,6 +387,17 @@ export const SalesDashboardEntryStatus = {
   cancelled: "cancelled",
 } as const;
 
+/**
+ * Whether the lead was imported as fresh or aged at intake.
+ */
+export type SalesDashboardEntryFreshness =
+  (typeof SalesDashboardEntryFreshness)[keyof typeof SalesDashboardEntryFreshness];
+
+export const SalesDashboardEntryFreshness = {
+  fresh: "fresh",
+  aged: "aged",
+} as const;
+
 export interface SalesDashboardEntry {
   leadId: string;
   leadName: string;
@@ -396,6 +407,17 @@ export interface SalesDashboardEntry {
   ownerId: string;
   isMine: boolean;
   status: SalesDashboardEntryStatus;
+  /** Lead's primary phone, included so the dashboard breakdown dialog can show profile info inline. */
+  phone: string;
+  /** Originating mortgage company for the lead — used as a "where the
+lead came from" hint in the dashboard breakdown dialog. Empty
+string when not recorded.
+ */
+  mortgageCompany: string;
+  /** Whether the lead was imported as fresh or aged at intake. */
+  freshness: SalesDashboardEntryFreshness;
+  /** Current pipeline stage of the lead. */
+  stage: string;
 }
 
 /**
