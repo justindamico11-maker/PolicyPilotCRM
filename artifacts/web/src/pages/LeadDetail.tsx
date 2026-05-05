@@ -159,7 +159,12 @@ export default function LeadDetail() {
     if (profile?.defaultMessageChannel) setSmsChannel(profile.defaultMessageChannel);
   }, [profile?.defaultMessageChannel]);
   const [apptOpen, setApptOpen] = useState(false);
-  const [apptDate, setApptDate] = useState("");
+  // Date and time are tracked separately so the dialog can show them
+  // side-by-side (easier to edit on a phone). They're recombined into
+  // an ISO-style "YYYY-MM-DDTHH:mm" string when we submit.
+  const [apptDateOnly, setApptDateOnly] = useState("");
+  const [apptTimeOnly, setApptTimeOnly] = useState("");
+  const apptDate = apptDateOnly && apptTimeOnly ? `${apptDateOnly}T${apptTimeOnly}` : "";
   const [apptNotes, setApptNotes] = useState("");
   const [agentPhone, setAgentPhone] = useState("");
   const [apptMeetingLink, setApptMeetingLink] = useState("");
@@ -408,7 +413,8 @@ export default function LeadDetail() {
           toast({ title: "Appointment scheduled!" });
           qc.invalidateQueries({ queryKey: getListAppointmentsQueryKey() });
           setApptOpen(false);
-          setApptDate(""); setApptNotes(""); setAgentPhone(""); setApptMeetingLink("");
+          setApptDateOnly(""); setApptTimeOnly("");
+          setApptNotes(""); setAgentPhone(""); setApptMeetingLink("");
           changeStage("Appt Set");
         },
         onError: () => toast({ title: "Failed to schedule", variant: "destructive" }),
@@ -1139,10 +1145,29 @@ export default function LeadDetail() {
         <DialogContent>
           <DialogHeader><DialogTitle>Schedule Appointment</DialogTitle></DialogHeader>
           <div className="space-y-3">
-            <div>
-              <Label className="text-xs text-muted-foreground mb-1 block">Date & Time *</Label>
-              <Input type="datetime-local" value={apptDate} onChange={e => setApptDate(e.target.value)} />
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-xs text-muted-foreground mb-1 block">Date *</Label>
+                <Input
+                  type="date"
+                  value={apptDateOnly}
+                  onChange={e => setApptDateOnly(e.target.value)}
+                  data-testid="input-appt-date"
+                />
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground mb-1 block">Time *</Label>
+                <Input
+                  type="time"
+                  value={apptTimeOnly}
+                  onChange={e => setApptTimeOnly(e.target.value)}
+                  data-testid="input-appt-time"
+                />
+              </div>
             </div>
+            <p className="text-[11px] text-muted-foreground/80 -mt-1">
+              Saved appointments are automatically pushed to your connected Google Calendar.
+            </p>
             <div>
               <Label className="text-xs text-muted-foreground mb-1 block">Your Phone (for reminders) *</Label>
               <Input placeholder="+1 555 000 0000" value={agentPhone} onChange={e => setAgentPhone(e.target.value)} />
