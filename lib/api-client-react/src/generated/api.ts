@@ -33,6 +33,8 @@ import type {
   Lead,
   ListLeadsParams,
   MapColumnsRequest,
+  MessageThread,
+  MessageThreadDetail,
   PipelineStats,
   SendSmsRequest,
   SmsResult,
@@ -1541,3 +1543,166 @@ export const useTwilioConnect = <
 > => {
   return useMutation(getTwilioConnectMutationOptions(options));
 };
+
+/**
+ * @summary Inbox-style list of SMS conversations across all visible leads
+ */
+export const getListMessageThreadsUrl = () => {
+  return `/api/messages/threads`;
+};
+
+export const listMessageThreads = async (
+  options?: RequestInit,
+): Promise<MessageThread[]> => {
+  return customFetch<MessageThread[]>(getListMessageThreadsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListMessageThreadsQueryKey = () => {
+  return [`/api/messages/threads`] as const;
+};
+
+export const getListMessageThreadsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listMessageThreads>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listMessageThreads>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListMessageThreadsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listMessageThreads>>
+  > = ({ signal }) => listMessageThreads({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listMessageThreads>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListMessageThreadsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listMessageThreads>>
+>;
+export type ListMessageThreadsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Inbox-style list of SMS conversations across all visible leads
+ */
+
+export function useListMessageThreads<
+  TData = Awaited<ReturnType<typeof listMessageThreads>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listMessageThreads>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListMessageThreadsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Full SMS-only thread for a single lead
+ */
+export const getGetMessageThreadUrl = (leadId: string) => {
+  return `/api/messages/threads/${leadId}`;
+};
+
+export const getMessageThread = async (
+  leadId: string,
+  options?: RequestInit,
+): Promise<MessageThreadDetail> => {
+  return customFetch<MessageThreadDetail>(getGetMessageThreadUrl(leadId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetMessageThreadQueryKey = (leadId: string) => {
+  return [`/api/messages/threads/${leadId}`] as const;
+};
+
+export const getGetMessageThreadQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMessageThread>>,
+  TError = ErrorType<unknown>,
+>(
+  leadId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getMessageThread>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetMessageThreadQueryKey(leadId);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getMessageThread>>
+  > = ({ signal }) => getMessageThread(leadId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!leadId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMessageThread>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetMessageThreadQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMessageThread>>
+>;
+export type GetMessageThreadQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Full SMS-only thread for a single lead
+ */
+
+export function useGetMessageThread<
+  TData = Awaited<ReturnType<typeof getMessageThread>>,
+  TError = ErrorType<unknown>,
+>(
+  leadId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getMessageThread>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetMessageThreadQueryOptions(leadId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}

@@ -2,7 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageCircle, Send, ChevronRight, Search, Inbox } from "lucide-react";
-import { customFetch, useSendSms } from "@workspace/api-client-react";
+import {
+  useSendSms,
+  useListMessageThreads,
+  useGetMessageThread,
+  getListMessageThreadsQueryKey,
+  getGetMessageThreadQueryKey,
+} from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -11,39 +17,17 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { fetchMyProfile, type UserProfile } from "@/lib/api-users";
 
-type Thread = {
-  leadId: string;
-  leadName: string;
-  leadPhone: string;
-  leadStage: string;
-  lastMessage: string;
-  lastDirection: "sms_in" | "sms_out";
-  lastAt: string;
-  messageCount: number;
-  inboundCount: number;
-};
-
-type ThreadDetail = {
-  lead: { id: string; name: string; phone: string; stage: string };
-  messages: Array<{
-    id: number;
-    direction: "sms_in" | "sms_out";
-    content: string;
-    createdAt: string;
-    success: boolean;
-  }>;
-};
-
 export default function MessagesPage() {
   const { toast } = useToast();
   const qc = useQueryClient();
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
 
-  const { data: threads = [], isLoading: threadsLoading } = useQuery<Thread[]>({
-    queryKey: ["message-threads"],
-    queryFn: () => customFetch<Thread[]>("/api/messages/threads"),
-    refetchInterval: 30_000,
+  const { data: threads = [], isLoading: threadsLoading } = useListMessageThreads({
+    query: {
+      queryKey: getListMessageThreadsQueryKey(),
+      refetchInterval: 30_000,
+    },
   });
 
   // Auto-select the first thread once loaded so the right pane isn't empty.
@@ -65,9 +49,11 @@ export default function MessagesPage() {
   }, [threads, search]);
 
   const refresh = () => {
-    qc.invalidateQueries({ queryKey: ["message-threads"] });
+    qc.invalidateQueries({ queryKey: getListMessageThreadsQueryKey() });
     if (selectedLeadId) {
-      qc.invalidateQueries({ queryKey: ["message-thread", selectedLeadId] });
+      qc.invalidateQueries({
+        queryKey: getGetMessageThreadQueryKey(selectedLeadId),
+      });
     }
   };
 
@@ -182,10 +168,11 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
     if (profile?.defaultMessageChannel) setChannel(profile.defaultMessageChannel);
   }, [profile?.defaultMessageChannel]);
 
-  const { data, isLoading } = useQuery<ThreadDetail>({
-    queryKey: ["message-thread", leadId],
-    queryFn: () => customFetch<ThreadDetail>(`/api/messages/threads/${leadId}`),
-    refetchInterval: 15_000,
+  const { data, isLoading } = useGetMessageThread(leadId, {
+    query: {
+      queryKey: getGetMessageThreadQueryKey(leadId),
+      refetchInterval: 15_000,
+    },
   });
 
   // Auto-scroll to bottom whenever messages change.

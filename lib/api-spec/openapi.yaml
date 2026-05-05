@@ -366,6 +366,40 @@ paths:
               schema:
                 type: string
 
+  /messages/threads:
+    get:
+      operationId: listMessageThreads
+      tags: [messages]
+      summary: Inbox-style list of SMS conversations across all visible leads
+      responses:
+        "200":
+          description: One entry per lead with sms activity, sorted by most recent
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MessageThread"
+
+  /messages/threads/{leadId}:
+    get:
+      operationId: getMessageThread
+      tags: [messages]
+      summary: Full SMS-only thread for a single lead
+      parameters:
+        - name: leadId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Lead summary plus oldest-to-newest messages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageThreadDetail"
+
 components:
   schemas:
     HealthStatus:
@@ -590,6 +624,60 @@ components:
           type: boolean
           description: True when SendBlue was requested but Twilio was used as fallback.
       required: [success]
+
+    MessageThread:
+      type: object
+      description: One conversation in the inbox view, summarising a lead's SMS activity.
+      properties:
+        leadId:
+          type: string
+        leadName:
+          type: string
+        leadPhone:
+          type: string
+        leadStage:
+          type: string
+        lastMessage:
+          type: string
+        lastDirection:
+          type: string
+          enum: [sms_in, sms_out]
+        lastAt:
+          type: string
+          format: date-time
+        messageCount:
+          type: integer
+        inboundCount:
+          type: integer
+      required:
+        [leadId, leadName, leadPhone, leadStage, lastMessage,
+         lastDirection, lastAt, messageCount, inboundCount]
+
+    MessageThreadDetail:
+      type: object
+      properties:
+        lead:
+          type: object
+          properties:
+            id: { type: string }
+            name: { type: string }
+            phone: { type: string }
+            stage: { type: string }
+          required: [id, name, phone, stage]
+        messages:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              direction:
+                type: string
+                enum: [sms_in, sms_out]
+              content: { type: string }
+              createdAt: { type: string, format: date-time }
+              success: { type: boolean }
+            required: [id, direction, content, createdAt, success]
+      required: [lead, messages]
 
     InitiateCallRequest:
       type: object

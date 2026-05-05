@@ -238,6 +238,57 @@ export interface SmsResult {
   fellBackToTwilio?: boolean;
 }
 
+export type MessageThreadLastDirection =
+  (typeof MessageThreadLastDirection)[keyof typeof MessageThreadLastDirection];
+
+export const MessageThreadLastDirection = {
+  sms_in: "sms_in",
+  sms_out: "sms_out",
+} as const;
+
+/**
+ * One conversation in the inbox view, summarising a lead's SMS activity.
+ */
+export interface MessageThread {
+  leadId: string;
+  leadName: string;
+  leadPhone: string;
+  leadStage: string;
+  lastMessage: string;
+  lastDirection: MessageThreadLastDirection;
+  lastAt: string;
+  messageCount: number;
+  inboundCount: number;
+}
+
+export type MessageThreadDetailLead = {
+  id: string;
+  name: string;
+  phone: string;
+  stage: string;
+};
+
+export type MessageThreadDetailMessagesItemDirection =
+  (typeof MessageThreadDetailMessagesItemDirection)[keyof typeof MessageThreadDetailMessagesItemDirection];
+
+export const MessageThreadDetailMessagesItemDirection = {
+  sms_in: "sms_in",
+  sms_out: "sms_out",
+} as const;
+
+export type MessageThreadDetailMessagesItem = {
+  id: number;
+  direction: MessageThreadDetailMessagesItemDirection;
+  content: string;
+  createdAt: string;
+  success: boolean;
+};
+
+export interface MessageThreadDetail {
+  lead: MessageThreadDetailLead;
+  messages: MessageThreadDetailMessagesItem[];
+}
+
 export interface InitiateCallRequest {
   to: string;
   leadId?: string;

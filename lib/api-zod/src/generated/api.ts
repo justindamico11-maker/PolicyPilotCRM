@@ -383,3 +383,50 @@ export const DeleteAppointmentParams = zod.object({
 export const DeleteAppointmentResponse = zod.object({
   success: zod.boolean(),
 });
+
+/**
+ * @summary Inbox-style list of SMS conversations across all visible leads
+ */
+export const ListMessageThreadsResponseItem = zod
+  .object({
+    leadId: zod.string(),
+    leadName: zod.string(),
+    leadPhone: zod.string(),
+    leadStage: zod.string(),
+    lastMessage: zod.string(),
+    lastDirection: zod.enum(["sms_in", "sms_out"]),
+    lastAt: zod.coerce.date(),
+    messageCount: zod.number(),
+    inboundCount: zod.number(),
+  })
+  .describe(
+    "One conversation in the inbox view, summarising a lead's SMS activity.",
+  );
+export const ListMessageThreadsResponse = zod.array(
+  ListMessageThreadsResponseItem,
+);
+
+/**
+ * @summary Full SMS-only thread for a single lead
+ */
+export const GetMessageThreadParams = zod.object({
+  leadId: zod.coerce.string(),
+});
+
+export const GetMessageThreadResponse = zod.object({
+  lead: zod.object({
+    id: zod.string(),
+    name: zod.string(),
+    phone: zod.string(),
+    stage: zod.string(),
+  }),
+  messages: zod.array(
+    zod.object({
+      id: zod.number(),
+      direction: zod.enum(["sms_in", "sms_out"]),
+      content: zod.string(),
+      createdAt: zod.coerce.date(),
+      success: zod.boolean(),
+    }),
+  ),
+});

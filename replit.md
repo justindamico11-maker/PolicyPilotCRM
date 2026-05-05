@@ -238,3 +238,9 @@ open each lead one by one.
   lead via "Open lead →" in the header.
 - **Sidebar nav**: added between **Pipeline** and **Appointments**
   (`Layout.tsx` `NAV`), routed at `/messages` in `App.tsx`.
+- **API contract**: `lib/api-spec/openapi.yaml` defines
+  `listMessageThreads` / `getMessageThread` operations and
+  `MessageThread` / `MessageThreadDetail` schemas; the generated
+  `useListMessageThreads` / `useGetMessageThread` hooks from
+  `@workspace/api-client-react` are what the page consumes (rather
+  than `customFetch` directly).
