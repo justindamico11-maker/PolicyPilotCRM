@@ -216,6 +216,31 @@ send) picks the agent's channel consistently.
   `channel` / `service` / `wasDowngraded` / `fellBackToTwilio` so the
   client can show "delivered as iMessage" vs "fell back to SMS".
 
+## Team Overrides (`schema/teams.ts`, `lib/overrides.ts`, `routes/teams.ts`, `pages/Team.tsx`, `pages/Home.tsx`)
+
+- **`teams.overridePercent` (real, default 0)** — % of every member's
+  annual premium that the team owner earns as override income.
+  Editable on the Team page (owner only) via `PATCH /api/teams/:id`.
+- **`lead_overrides` table** — one row per (member sale → owner)
+  attribution, snapshotting `premiumCents`, `overridePercent`,
+  `overrideAmountCents` at sale time so editing the team's override %
+  later doesn't rewrite history. Unique on `(leadId, teamId)`,
+  indexed on `(ownerUserId, soldAt)`. `cancelledAt` is set (not
+  deleted) when the underlying sale is cancelled, and the row is
+  deleted when the seller clears the sale entirely.
+- **Sale hook** — `PATCH /api/leads/:id/sale` calls
+  `applySaleOverrides` / `cancelSaleOverrides` / `clearSaleOverrides`
+  in `lib/overrides.ts`. Re-marking sold reuses the same row via
+  `onConflictDoUpdate` so flipping sold↔cancelled doesn't pile up
+  duplicates.
+- **Dashboard** — `GET /api/dashboard/sales` adds `overrideEarned`
+  (net), `overrideSold`, `overrideCancelled`, and
+  `overridesByTeammate[]` (per-sale breakdown with seller emails
+  hydrated from Clerk best-effort). The Home page renders a
+  violet-accented "Team Overrides" section conditionally — only when
+  the user has at least one override row in the active window — so
+  solo agents and members see no extra clutter.
+
 ## Sales Dashboard (Home page, `pages/Home.tsx`, `routes/dashboard.ts`)
 
 The signed-in landing page (`/`) is now a sales-roll-up dashboard. The

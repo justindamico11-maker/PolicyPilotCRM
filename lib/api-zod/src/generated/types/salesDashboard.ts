@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { OverrideEntry } from "./overrideEntry";
 import type { SalesDashboardEntry } from "./salesDashboardEntry";
 import type { SalesDashboardPeriod } from "./salesDashboardPeriod";
 
@@ -31,4 +32,12 @@ export interface SalesDashboard {
   /** netPremium × commissionPercent / 100. */
   yourCut: number;
   recentSold: SalesDashboardEntry[];
+  /** Net override income for the caller in this window (overrideSold − overrideCancelled, dollars). Only non-zero for team owners whose teammates have sold leads. */
+  overrideEarned: number;
+  /** Sum of override income from teammate sales inside the window (dollars). */
+  overrideSold: number;
+  /** Sum of override income clawed back because the underlying teammate sale was cancelled inside the window (dollars). */
+  overrideCancelled: number;
+  /** Per-sale breakdown of override income inside the window, newest first. Empty for non-owners. */
+  overridesByTeammate: OverrideEntry[];
 }

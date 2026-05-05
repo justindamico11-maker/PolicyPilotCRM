@@ -5,6 +5,7 @@ import type { LeadStage, LeadFreshness, LeadStatus } from "@workspace/db";
 import { randomUUID } from "crypto";
 import { logger } from "../lib/logger";
 import { getVisibleUserIds, getUserTeamIds } from "../lib/team";
+import { applySaleOverrides, cancelSaleOverrides, clearSaleOverrides } from "../lib/overrides";
 import { personalize } from "../lib/personalize";
 import { sendMessage } from "../lib/messageSend";
 import { getUserDefaultChannel } from "../lib/userChannel";
@@ -451,6 +452,27 @@ router.patch("/leads/:id/sale", async (req, res) => {
       success: true,
     }).catch((e: unknown) =>
       logger.warn({ err: e, leadId: lead.id }, "Failed to log sale status_change"));
+
+    // Roll override income for the team owner(s) up/down to match the
+    // new sale state. Failures here shouldn't block the user-visible
+    // sale update, but we do log them so they're visible if a team
+    // owner reports missing overrides.
+    try {
+      if (status === "sold" && lead.userId) {
+        await applySaleOverrides({
+          leadId: lead.id,
+          sellerUserId: lead.userId,
+          premiumCents: annualPremiumCents ?? 0,
+          soldAt: now,
+        });
+      } else if (status === "cancelled") {
+        await cancelSaleOverrides({ leadId: lead.id, cancelledAt: now });
+      } else {
+        await clearSaleOverrides({ leadId: lead.id });
+      }
+    } catch (err) {
+      logger.warn({ err, leadId: lead.id }, "Failed to update lead overrides");
+    }
 
     res.json(serializeLead(lead));
   } catch (err) {

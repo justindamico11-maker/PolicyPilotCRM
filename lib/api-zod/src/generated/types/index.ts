@@ -49,6 +49,7 @@ export * from "./messageThreadDetailLead";
 export * from "./messageThreadDetailMessagesItem";
 export * from "./messageThreadDetailMessagesItemDirection";
 export * from "./messageThreadLastDirection";
+export * from "./overrideEntry";
 export * from "./pipelineStats";
 export * from "./pipelineStatsByStage";
 export * from "./salesDashboard";

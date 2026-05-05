@@ -1022,9 +1022,54 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SalesDashboardEntry"
+        overrideEarned:
+          type: number
+          description: Net override income for the caller in this window (overrideSold − overrideCancelled, dollars). Only non-zero for team owners whose teammates have sold leads.
+        overrideSold:
+          type: number
+          description: Sum of override income from teammate sales inside the window (dollars).
+        overrideCancelled:
+          type: number
+          description: Sum of override income clawed back because the underlying teammate sale was cancelled inside the window (dollars).
+        overridesByTeammate:
+          type: array
+          items:
+            $ref: "#/components/schemas/OverrideEntry"
+          description: Per-sale breakdown of override income inside the window, newest first. Empty for non-owners.
       required:
         [period, periodStart, periodEnd, soldCount, cancelledCount, soldPremium,
-         cancelledPremium, netPremium, commissionPercent, yourCut, recentSold]
+         cancelledPremium, netPremium, commissionPercent, yourCut, recentSold,
+         overrideEarned, overrideSold, overrideCancelled, overridesByTeammate]
+
+    OverrideEntry:
+      type: object
+      description: A single (member sale → owner override) attribution row inside the dashboard window.
+      properties:
+        sellerUserId:
+          type: string
+        sellerEmail:
+          type: string
+          description: Member's email if Clerk lookup succeeded, otherwise empty.
+        teamId:
+          type: string
+        leadId:
+          type: string
+        premium:
+          type: number
+          description: Annual premium of the underlying sale (dollars).
+        override:
+          type: number
+          description: Override income earned by the team owner from this sale (dollars).
+        overridePercent:
+          type: number
+          description: Override % snapshotted at sale time (0-100).
+        soldAt:
+          type: string
+        cancelledAt:
+          type: string
+          nullable: true
+          description: Set when the underlying sale was later cancelled.
+      required: [sellerUserId, sellerEmail, teamId, leadId, premium, override, overridePercent, soldAt, cancelledAt]
 
     ActivityDashboard:
       type: object

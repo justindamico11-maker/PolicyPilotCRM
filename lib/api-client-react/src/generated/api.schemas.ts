@@ -408,6 +408,26 @@ export const SalesDashboardPeriod = {
 } as const;
 
 /**
+ * A single (member sale → owner override) attribution row inside the dashboard window.
+ */
+export interface OverrideEntry {
+  sellerUserId: string;
+  /** Member's email if Clerk lookup succeeded, otherwise empty. */
+  sellerEmail: string;
+  teamId: string;
+  leadId: string;
+  /** Annual premium of the underlying sale (dollars). */
+  premium: number;
+  /** Override income earned by the team owner from this sale (dollars). */
+  override: number;
+  /** Override % snapshotted at sale time (0-100). */
+  overridePercent: number;
+  soldAt: string;
+  /** Set when the underlying sale was later cancelled. */
+  cancelledAt: string | null;
+}
+
+/**
  * Sold / cancelled premium summary for the requested window.
  */
 export interface SalesDashboard {
@@ -430,6 +450,14 @@ export interface SalesDashboard {
   /** netPremium × commissionPercent / 100. */
   yourCut: number;
   recentSold: SalesDashboardEntry[];
+  /** Net override income for the caller in this window (overrideSold − overrideCancelled, dollars). Only non-zero for team owners whose teammates have sold leads. */
+  overrideEarned: number;
+  /** Sum of override income from teammate sales inside the window (dollars). */
+  overrideSold: number;
+  /** Sum of override income clawed back because the underlying teammate sale was cancelled inside the window (dollars). */
+  overrideCancelled: number;
+  /** Per-sale breakdown of override income inside the window, newest first. Empty for non-owners. */
+  overridesByTeammate: OverrideEntry[];
 }
 
 export type ActivityDashboardPeriod =

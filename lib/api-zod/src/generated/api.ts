@@ -501,6 +501,57 @@ export const GetSalesDashboardResponse = zod
         status: zod.enum(["sold", "cancelled"]),
       }),
     ),
+    overrideEarned: zod
+      .number()
+      .describe(
+        "Net override income for the caller in this window (overrideSold − overrideCancelled, dollars). Only non-zero for team owners whose teammates have sold leads.",
+      ),
+    overrideSold: zod
+      .number()
+      .describe(
+        "Sum of override income from teammate sales inside the window (dollars).",
+      ),
+    overrideCancelled: zod
+      .number()
+      .describe(
+        "Sum of override income clawed back because the underlying teammate sale was cancelled inside the window (dollars).",
+      ),
+    overridesByTeammate: zod
+      .array(
+        zod
+          .object({
+            sellerUserId: zod.string(),
+            sellerEmail: zod
+              .string()
+              .describe(
+                "Member's email if Clerk lookup succeeded, otherwise empty.",
+              ),
+            teamId: zod.string(),
+            leadId: zod.string(),
+            premium: zod
+              .number()
+              .describe("Annual premium of the underlying sale (dollars)."),
+            override: zod
+              .number()
+              .describe(
+                "Override income earned by the team owner from this sale (dollars).",
+              ),
+            overridePercent: zod
+              .number()
+              .describe("Override % snapshotted at sale time (0-100)."),
+            soldAt: zod.string(),
+            cancelledAt: zod
+              .string()
+              .nullable()
+              .describe("Set when the underlying sale was later cancelled."),
+          })
+          .describe(
+            "A single (member sale → owner override) attribution row inside the dashboard window.",
+          ),
+      )
+      .describe(
+        "Per-sale breakdown of override income inside the window, newest first. Empty for non-owners.",
+      ),
   })
   .describe("Sold \/ cancelled premium summary for the requested window.");
 

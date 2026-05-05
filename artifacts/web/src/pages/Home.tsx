@@ -159,7 +159,17 @@ export default function HomePage() {
     commissionPercent: dashboard?.commissionPercent ?? 0,
     yourCut: dashboard?.yourCut ?? 0,
     recentSold: dashboard?.recentSold ?? [],
+    overrideEarned: dashboard?.overrideEarned ?? 0,
+    overrideSold: dashboard?.overrideSold ?? 0,
+    overrideCancelled: dashboard?.overrideCancelled ?? 0,
+    overridesByTeammate: dashboard?.overridesByTeammate ?? [],
   }), [dashboard]);
+
+  // Only show the team-overrides section once the user is actually
+  // earning overrides (they own a team with paid-in members) — keeps
+  // the dashboard quiet for solo agents and team members.
+  const hasOverrides =
+    summary.overrideEarned !== 0 || summary.overridesByTeammate.length > 0;
 
   // The label that appears in the tile sub-text and the recent-list
   // header. In live mode it tracks the dropdown; in month mode it
@@ -300,6 +310,92 @@ export default function HomePage() {
           testId="tile-cut"
         />
       </div>
+
+      {/* Team overrides — only renders for team owners with at least
+          one teammate sale (or cancellation) inside the active window. */}
+      {hasOverrides && (
+        <div className="bg-card border rounded-xl p-5">
+          <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+            <div className="flex items-center gap-2">
+              <Users className="w-4 h-4 text-violet-600" />
+              <h2 className="text-sm font-semibold text-foreground">
+                Team Overrides
+              </h2>
+              <span className="text-xs text-muted-foreground">{windowLabel}</span>
+            </div>
+            <Link
+              href="/team"
+              className="text-xs text-primary hover:underline flex items-center gap-1"
+            >
+              Edit override % <ChevronRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+            <Tile
+              label="Override Earned"
+              sub="From teammate sales"
+              value={fmtMoney(summary.overrideEarned)}
+              accent="violet"
+              Icon={Banknote}
+              loading={isLoading}
+              testId="tile-override-earned"
+            />
+            <Tile
+              label="Override (Sold)"
+              sub={`${summary.overridesByTeammate.filter((o) => !o.cancelledAt).length} sales`}
+              value={fmtMoney(summary.overrideSold)}
+              accent="emerald"
+              Icon={TrendingUp}
+              loading={isLoading}
+              testId="tile-override-sold"
+            />
+            <Tile
+              label="Override (Clawed Back)"
+              sub="From cancellations"
+              value={fmtMoney(summary.overrideCancelled)}
+              accent="rose"
+              Icon={TrendingDown}
+              loading={isLoading}
+              testId="tile-override-cancelled"
+            />
+          </div>
+
+          {summary.overridesByTeammate.length > 0 && (
+            <ul className="divide-y" data-testid="overrides-list">
+              {summary.overridesByTeammate.map((o, idx) => (
+                <li
+                  key={`${o.leadId}-${o.teamId}-${idx}`}
+                  className="py-2.5 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium truncate">
+                      {o.sellerEmail || o.sellerUserId}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {fmtMoney(o.premium)} premium · {o.overridePercent}% override
+                      {o.cancelledAt ? " · cancelled" : ""}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p
+                      className={cn(
+                        "text-sm font-semibold tabular-nums",
+                        o.cancelledAt ? "text-rose-600 line-through" : "text-violet-700",
+                      )}
+                    >
+                      {fmtMoney(o.override)}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {new Date(o.soldAt).toLocaleDateString()}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       {/* Activity analytics — independent of the period selector. The
           phone-call card is always "today" and the spend card is always
@@ -842,7 +938,7 @@ function Tile({
   sub: string;
   value: string;
   Icon: typeof TrendingUp;
-  accent: "emerald" | "rose" | "indigo" | "amber";
+  accent: "emerald" | "rose" | "indigo" | "amber" | "violet";
   loading: boolean;
   testId?: string;
 }) {
@@ -851,6 +947,7 @@ function Tile({
     rose: "bg-rose-50 text-rose-700",
     indigo: "bg-indigo-50 text-indigo-700",
     amber: "bg-amber-50 text-amber-700",
+    violet: "bg-violet-50 text-violet-700",
   }[accent];
   return (
     <div className="bg-card border rounded-xl p-5" data-testid={testId}>

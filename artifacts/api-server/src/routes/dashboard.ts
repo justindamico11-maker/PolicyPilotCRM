@@ -1,8 +1,9 @@
 import { Router } from "express";
 import { and, desc, eq, gte, inArray, isNotNull, lt, or } from "drizzle-orm";
-import { db, leads, users } from "@workspace/db";
-import { getVisibleUserIds } from "../lib/team";
+import { db, leads, users, leadOverrides } from "@workspace/db";
+import { getVisibleUserIds, getUserEmail } from "../lib/team";
 import { upsertUserFromClerk } from "../lib/users";
+import { clerkClient } from "@clerk/express";
 
 const router = Router();
 
@@ -184,6 +185,80 @@ router.get("/dashboard/sales", async (req, res) => {
     const netPremium = (soldPremiumCents - cancelledPremiumCents) / 100;
     const yourCut = (netPremium * commissionPercent) / 100;
 
+    // Override income: rows where I'm the team owner and a member sold
+    // a lead in this window. We pull all rows for me up-front (small
+    // table, indexed on ownerUserId) and bucket by window — same
+    // technique as the leads scan above.
+    const overrideRows = await db
+      .select()
+      .from(leadOverrides)
+      .where(eq(leadOverrides.ownerUserId, userId));
+
+    let overrideEarnedCents = 0; // sold-in-window minus cancelled-in-window
+    let overrideSoldCents = 0;
+    let overrideCancelledCents = 0;
+    type OverrideEntry = {
+      sellerUserId: string;
+      sellerEmail: string;
+      teamId: string;
+      premium: number;
+      override: number;
+      overridePercent: number;
+      soldAt: string;
+      cancelledAt: string | null;
+      leadId: string;
+    };
+    const overridesByTeammate: OverrideEntry[] = [];
+    const sellerIds = new Set<string>();
+
+    for (const r of overrideRows) {
+      const soldHit = inWindow(r.soldAt);
+      const cancelledHit = inWindow(r.cancelledAt ?? null);
+      if (soldHit) {
+        overrideSoldCents += r.overrideAmountCents;
+        overrideEarnedCents += r.overrideAmountCents;
+      }
+      if (cancelledHit) {
+        overrideCancelledCents += r.overrideAmountCents;
+        overrideEarnedCents -= r.overrideAmountCents;
+      }
+      if (soldHit || cancelledHit) {
+        sellerIds.add(r.sellerUserId);
+        overridesByTeammate.push({
+          sellerUserId: r.sellerUserId,
+          sellerEmail: "",
+          teamId: r.teamId,
+          premium: r.premiumCents / 100,
+          override: r.overrideAmountCents / 100,
+          overridePercent: r.overridePercent,
+          soldAt: r.soldAt.toISOString(),
+          cancelledAt: r.cancelledAt ? r.cancelledAt.toISOString() : null,
+          leadId: r.leadId,
+        });
+      }
+    }
+    overridesByTeammate.sort((a, b) => (a.soldAt < b.soldAt ? 1 : -1));
+
+    // Hydrate seller emails so the UI can show "Jane sold $X" without
+    // a second round-trip. Best-effort — Clerk lookups can fail; fall
+    // back to empty string in that case.
+    if (sellerIds.size > 0) {
+      const emailById = new Map<string, string>();
+      await Promise.all(
+        Array.from(sellerIds).map(async (sid) => {
+          try {
+            const u = await clerkClient.users.getUser(sid);
+            emailById.set(sid, u.primaryEmailAddress?.emailAddress ?? "");
+          } catch {
+            emailById.set(sid, "");
+          }
+        }),
+      );
+      for (const e of overridesByTeammate) {
+        e.sellerEmail = emailById.get(e.sellerUserId) ?? "";
+      }
+    }
+
     res.json({
       period: useCustom ? "custom" : period,
       periodStart: start.toISOString(),
@@ -199,6 +274,10 @@ router.get("/dashboard/sales", async (req, res) => {
       commissionPercent,
       yourCut,
       recentSold: recentSold.slice(0, 20),
+      overrideEarned: overrideEarnedCents / 100,
+      overrideSold: overrideSoldCents / 100,
+      overrideCancelled: overrideCancelledCents / 100,
+      overridesByTeammate: overridesByTeammate.slice(0, 50),
     });
   } catch (err) {
     req.log.error({ err }, "Failed to load sales dashboard");
@@ -206,9 +285,8 @@ router.get("/dashboard/sales", async (req, res) => {
   }
 });
 
-// Mark `users` as referenced for the linter — the import is needed
-// because the activity table references it conceptually elsewhere.
+// Mark `users` / `getUserEmail` as referenced for the linter.
 void users;
-void eq;
+void getUserEmail;
 
 export default router;

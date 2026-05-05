@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Users, Mail, Trash2, UserPlus, Crown, Check, X, LogOut as LeaveIcon } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Users, Mail, Trash2, UserPlus, Crown, Check, X, Pencil, LogOut as LeaveIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -7,7 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { customFetch } from "@workspace/api-client-react";
 
-type TeamRow = { id: string; name: string; ownerId: string; createdAt: string };
+type TeamRow = { id: string; name: string; ownerId: string; overridePercent: number; createdAt: string };
 type MemberRow = {
   id: number;
   teamId: string;
@@ -114,6 +114,27 @@ export default function TeamPage() {
     },
     onError: (e: Error) =>
       toast({ title: "Failed to remove", description: e.message, variant: "destructive" }),
+  });
+
+  // Owner-only: edit the override % for the team. PATCHes
+  // /api/teams/:id and refreshes the team list + the home dashboard
+  // so the new % shows up immediately. Note: this only affects sales
+  // made *after* the edit — past lead_overrides rows snapshot the %
+  // at sale time so historical earnings aren't rewritten.
+  const updateOverride = useMutation({
+    mutationFn: ({ teamId, overridePercent }: { teamId: string; overridePercent: number }) =>
+      customFetch(`/api/teams/${teamId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ overridePercent }),
+      }),
+    onSuccess: () => {
+      toast({ title: "Override % updated" });
+      invalidate();
+      qc.invalidateQueries({ queryKey: ["/api/dashboard/sales"] });
+    },
+    onError: (e: Error) =>
+      toast({ title: "Failed to save override", description: e.message, variant: "destructive" }),
   });
 
   const deleteTeam = useMutation({
@@ -287,6 +308,17 @@ export default function TeamPage() {
               ))}
             </div>
 
+            {/* Override % editor (owner only). When a teammate marks a
+                lead Sold, the owner automatically receives this % of the
+                annual premium as override income on the home dashboard. */}
+            {isOwner && (
+              <OverrideEditor
+                team={team}
+                onSave={(pct) => updateOverride.mutate({ teamId: team.id, overridePercent: pct })}
+                saving={updateOverride.isPending}
+              />
+            )}
+
             {/* Invite (owner only) */}
             {isOwner && (
               <div>
@@ -347,6 +379,7 @@ export default function TeamPage() {
         );
       })}
 
+      {/* (kept here so the function ends right below) */}
       {/* Empty hint when not in any team */}
       {teams.length === 0 && invitations.length === 0 && (
         <p className="text-center text-xs text-muted-foreground mt-6">
@@ -354,6 +387,111 @@ export default function TeamPage() {
           you'll all share the same leads, appointments, and notes.
         </p>
       )}
+    </div>
+  );
+}
+
+/**
+ * Inline editor for a team's override %. Renders a friendly read-only
+ * display (e.g. "10% override on every member sale") with an Edit
+ * button that swaps in a number input + Save/Cancel. Validates 0-100
+ * client-side; the server re-validates.
+ */
+function OverrideEditor({
+  team,
+  onSave,
+  saving,
+}: {
+  team: TeamRow;
+  onSave: (pct: number) => void;
+  saving: boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(String(team.overridePercent ?? 0));
+
+  // Re-sync the draft if the team's override % changes from the
+  // server (e.g. another tab edited it) and we're not actively
+  // typing.
+  useEffect(() => {
+    if (!editing) setDraft(String(team.overridePercent ?? 0));
+  }, [team.overridePercent, editing]);
+
+  const commit = () => {
+    const n = Number(draft);
+    if (!Number.isFinite(n) || n < 0 || n > 100) {
+      // Defer to the server toast on bad input by short-circuiting
+      // here — keep the UI consistent with the existing patterns.
+      return;
+    }
+    onSave(n);
+    setEditing(false);
+  };
+
+  return (
+    <div className="mb-4 bg-violet-50/60 border border-violet-200 rounded-lg p-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-violet-900 uppercase tracking-wide">
+            Owner override
+          </p>
+          <p className="text-xs text-violet-900/80 mt-0.5">
+            You earn this % of every annual premium your teammates sell.
+            New % only affects future sales.
+          </p>
+        </div>
+        {editing ? (
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            <div className="relative">
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                step={0.5}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                disabled={saving}
+                className="w-24 pr-7 h-9"
+                data-testid={`override-input-${team.id}`}
+              />
+              <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none">
+                %
+              </span>
+            </div>
+            <Button size="sm" onClick={commit} disabled={saving} data-testid={`override-save-${team.id}`}>
+              <Check className="w-4 h-4" />
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setEditing(false);
+                setDraft(String(team.overridePercent ?? 0));
+              }}
+              disabled={saving}
+            >
+              <X className="w-4 h-4" />
+            </Button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <span
+              className="text-2xl font-bold text-violet-700 tabular-nums"
+              data-testid={`override-value-${team.id}`}
+            >
+              {team.overridePercent ?? 0}%
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setEditing(true)}
+              data-testid={`override-edit-${team.id}`}
+            >
+              <Pencil className="w-3.5 h-3.5 mr-1" />
+              Edit
+            </Button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

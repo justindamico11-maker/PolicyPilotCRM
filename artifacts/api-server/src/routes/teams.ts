@@ -288,6 +288,51 @@ router.delete("/teams/:teamId/members/:memberUserId", async (req, res) => {
   }
 });
 
+// Update team settings (owner only). Currently the editable fields
+// are the team `name` and the `overridePercent` — the % of every
+// member's sale that the owner earns as override income. New
+// override % only affects future sales (existing lead_overrides
+// rows snapshot the % at sale time).
+router.patch("/teams/:teamId", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    const { teamId } = req.params;
+    const [team] = await db.select().from(teams).where(eq(teams.id, teamId));
+    if (!team) { res.status(404).json({ error: "Team not found" }); return; }
+    if (team.ownerId !== userId) {
+      res.status(403).json({ error: "Only the owner can edit the team" }); return;
+    }
+
+    const update: Partial<typeof teams.$inferInsert> = {};
+    if (typeof req.body?.name === "string") {
+      const name = req.body.name.trim();
+      if (!name) { res.status(400).json({ error: "Team name cannot be empty" }); return; }
+      update.name = name;
+    }
+    if (req.body?.overridePercent !== undefined) {
+      const pct = Number(req.body.overridePercent);
+      if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
+        res.status(400).json({ error: "overridePercent must be between 0 and 100" });
+        return;
+      }
+      update.overridePercent = pct;
+    }
+    if (Object.keys(update).length === 0) {
+      res.json(serializeTeam(team));
+      return;
+    }
+    const [updated] = await db
+      .update(teams)
+      .set(update)
+      .where(eq(teams.id, teamId))
+      .returning();
+    res.json(serializeTeam(updated));
+  } catch (err) {
+    req.log.error({ err }, "Failed to update team");
+    res.status(500).json({ error: "Failed to update team" });
+  }
+});
+
 // Delete team (owner only) — also removes members and invitations
 router.delete("/teams/:teamId", async (req, res) => {
   try {
