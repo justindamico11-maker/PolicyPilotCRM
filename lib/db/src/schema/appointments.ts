@@ -16,6 +16,10 @@ export const appointments = pgTable("appointments", {
   // clickable link on the appointment row and pushed to Google Calendar
   // so the same link is present on both sides.
   meetingLink: text("meeting_link").default("").notNull(),
+  // When set, the agent has manually checked the appointment off as
+  // done. Stays nullable so we can also use it as a sort key
+  // ("completed at 3:14pm yesterday") for activity timelines.
+  completedAt: timestamp("completed_at", { withTimezone: true }),
   reminderSent24h: boolean("reminder_sent_24h").default(false).notNull(),
   reminderSent1h: boolean("reminder_sent_1h").default(false).notNull(),
   // Google Calendar sync — googleEventId is set once we've successfully

@@ -13,6 +13,7 @@ import {
   Pencil,
   Video,
   ExternalLink,
+  Check,
 } from "lucide-react";
 import {
   addMonths,
@@ -87,6 +88,26 @@ export default function AppointmentsPage() {
     setEditNotes(a.notes ?? "");
     setEditMeetingLink(a.meetingLink ?? "");
     setEditAgentPhone(a.agentPhone ?? "");
+  };
+
+  // Flip the completed state. Optimistic invalidate keeps the UI
+  // responsive — the server's PATCH stamps/clears completedAt and
+  // returns the canonical row.
+  const toggleComplete = (a: Appt) => {
+    const next = !a.completedAt;
+    updateMut.mutate(
+      { id: a.id, data: { completed: next } } as any,
+      {
+        onSuccess: () => {
+          qc.invalidateQueries({ queryKey: getListAppointmentsQueryKey() });
+        },
+        onError: () =>
+          toast({
+            title: next ? "Couldn't mark complete" : "Couldn't reopen",
+            variant: "destructive",
+          }),
+      },
+    );
   };
 
   const saveEdit = () => {
@@ -265,16 +286,43 @@ export default function AppointmentsPage() {
 
   const ApptRow = ({ a, isPast }: { a: Appt; isPast?: boolean }) => {
     const d = new Date(a.date);
+    const done = !!a.completedAt;
     return (
       <div
         className={cn(
           "flex items-start gap-3 rounded-lg border bg-card p-3 hover:border-primary/40 transition-colors",
-          isPast && "opacity-60",
+          isPast && !done && "opacity-60",
+          done && "bg-muted/30 border-emerald-200",
         )}
       >
+        {/* Tick circle — click to mark the appointment complete /
+            reopen it. Sits before the time column so it reads like a
+            todo-list checkbox. */}
+        <button
+          type="button"
+          onClick={() => toggleComplete(a)}
+          disabled={updateMut.isPending}
+          aria-pressed={done}
+          aria-label={done ? "Mark as not done" : "Mark as complete"}
+          title={done ? "Mark as not done" : "Mark as complete"}
+          className={cn(
+            "mt-0.5 flex-shrink-0 w-5 h-5 rounded-full border flex items-center justify-center transition-colors",
+            done
+              ? "bg-emerald-500 border-emerald-500 text-white hover:bg-emerald-600"
+              : "border-muted-foreground/40 text-transparent hover:border-emerald-500 hover:text-emerald-500",
+          )}
+          data-testid={`appt-toggle-${a.id}`}
+        >
+          <Check className="w-3 h-3" strokeWidth={3} />
+        </button>
         {/* Time column on the left so the schedule reads top-to-bottom by time. */}
         <div className="flex-shrink-0 w-16 text-right">
-          <div className="text-sm font-bold tabular-nums text-foreground leading-tight">
+          <div
+            className={cn(
+              "text-sm font-bold tabular-nums leading-tight",
+              done ? "text-muted-foreground line-through" : "text-foreground",
+            )}
+          >
             {format(d, "h:mm")}
           </div>
           <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
@@ -283,10 +331,20 @@ export default function AppointmentsPage() {
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <p className="font-semibold text-foreground truncate">
+            <p
+              className={cn(
+                "font-semibold truncate",
+                done ? "text-muted-foreground line-through" : "text-foreground",
+              )}
+            >
               {a.leadName || "Unnamed lead"}
             </p>
-            {(a.reminderSent24h || a.reminderSent1h) && (
+            {done && (
+              <span className="text-[10px] bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded">
+                Done
+              </span>
+            )}
+            {!done && (a.reminderSent24h || a.reminderSent1h) && (
               <span className="text-[10px] bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded">
                 Reminded
               </span>
@@ -490,12 +548,22 @@ export default function AppointmentsPage() {
                 const isSel = isSameDay(day, selectedDay);
                 const isTod = isToday(day);
                 return (
-                  <button
-                    type="button"
+                  // Use a div + role=button (not <button>) so we can
+                  // nest the per-event toggle buttons inside without
+                  // producing nested-interactive HTML.
+                  <div
+                    role="button"
+                    tabIndex={0}
                     key={key}
                     onClick={() => setSelectedDay(startOfDay(day))}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelectedDay(startOfDay(day));
+                      }
+                    }}
                     className={cn(
-                      "min-h-[110px] sm:min-h-[128px] border-b border-r p-1.5 text-left flex flex-col gap-1 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40 focus:relative",
+                      "min-h-[110px] sm:min-h-[128px] border-b border-r p-1.5 text-left flex flex-col gap-1 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40 focus:relative cursor-pointer",
                       !inMonth && "bg-muted/20",
                       isSel ? "bg-primary/5" : "hover:bg-muted/40",
                     )}
@@ -520,17 +588,41 @@ export default function AppointmentsPage() {
                     <div className="flex-1 flex flex-col gap-[2px] overflow-hidden">
                       {dayAppts.slice(0, 3).map((a) => {
                         const past = new Date(a.date) < now;
+                        const done = !!a.completedAt;
                         return (
-                          <div
+                          <button
+                            type="button"
                             key={a.id}
+                            onClick={(e) => {
+                              // Don't let the click bubble up to the
+                              // day cell — clicking the chip should
+                              // toggle the appointment, not change
+                              // the selected day.
+                              e.stopPropagation();
+                              toggleComplete(a);
+                            }}
+                            disabled={updateMut.isPending}
+                            title={
+                              done
+                                ? "Click to reopen"
+                                : `${format(new Date(a.date), "h:mm a")} ${a.leadName} — click to mark complete`
+                            }
                             className={cn(
-                              "text-[10px] leading-tight rounded-sm px-1.5 py-[2px] truncate flex items-center gap-1",
-                              past
-                                ? "bg-muted text-muted-foreground"
-                                : "bg-primary text-primary-foreground",
+                              "text-[10px] leading-tight rounded-sm px-1.5 py-[2px] truncate flex items-center gap-1 text-left hover:ring-1 hover:ring-emerald-400/60 transition-shadow",
+                              done
+                                ? "bg-emerald-100 text-emerald-700 line-through"
+                                : past
+                                  ? "bg-muted text-muted-foreground"
+                                  : "bg-primary text-primary-foreground",
                             )}
-                            title={`${format(new Date(a.date), "h:mm a")} ${a.leadName}`}
+                            data-testid={`cal-appt-${a.id}`}
                           >
+                            {done && (
+                              <Check
+                                className="w-2.5 h-2.5 shrink-0"
+                                strokeWidth={3}
+                              />
+                            )}
                             <span className="font-semibold tabular-nums shrink-0">
                               {format(new Date(a.date), "h:mma")
                                 .replace(":00", "")
@@ -539,7 +631,7 @@ export default function AppointmentsPage() {
                             <span className="truncate">
                               {a.leadName || "Lead"}
                             </span>
-                          </div>
+                          </button>
                         );
                       })}
                       {dayAppts.length > 3 && (
@@ -548,7 +640,7 @@ export default function AppointmentsPage() {
                         </div>
                       )}
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>

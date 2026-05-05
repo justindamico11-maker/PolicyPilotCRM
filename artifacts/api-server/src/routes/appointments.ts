@@ -88,6 +88,12 @@ router.patch("/appointments/:id", async (req, res) => {
     if (typeof body.leadName === "string") patch.leadName = body.leadName;
     if (typeof body.phone === "string") patch.phone = body.phone;
     if (typeof body.agentPhone === "string") patch.agentPhone = body.agentPhone;
+    // `completed` is a convenience boolean: true stamps now, false
+    // clears the timestamp. Lets the UI just send `{ completed: true }`
+    // when the agent ticks the checkbox.
+    if (typeof body.completed === "boolean") {
+      patch.completedAt = body.completed ? new Date() : null;
+    }
 
     if (Object.keys(patch).length === 0) {
       res.status(400).json({ error: "No updatable fields supplied" });
@@ -160,7 +166,11 @@ router.delete("/appointments/:id", async (req, res) => {
 });
 
 function serialize(a: typeof appointments.$inferSelect) {
-  return { ...a, createdAt: a.createdAt.toISOString() };
+  return {
+    ...a,
+    createdAt: a.createdAt.toISOString(),
+    completedAt: a.completedAt ? a.completedAt.toISOString() : null,
+  };
 }
 
 // ─── Reminder SMS ─────────────────────────────────────────────────────────────

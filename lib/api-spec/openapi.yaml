@@ -994,6 +994,9 @@ components:
           type: string
         agentPhone:
           type: string
+        completed:
+          type: boolean
+          description: Toggle the completed state of the appointment. true sets completedAt to now, false clears it.
 
     AppointmentReminder:
       type: object
@@ -1016,6 +1019,9 @@ components:
           type: string
         meetingLink:
           type: string
+        completedAt:
+          type: string
+          nullable: true
         reminderSent24h:
           type: boolean
         reminderSent1h:

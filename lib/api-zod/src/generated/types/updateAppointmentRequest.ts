@@ -14,4 +14,6 @@ export interface UpdateAppointmentRequest {
   leadName?: string;
   phone?: string;
   agentPhone?: string;
+  /** Toggle the completed state of the appointment. true sets completedAt to now, false clears it. */
+  completed?: boolean;
 }

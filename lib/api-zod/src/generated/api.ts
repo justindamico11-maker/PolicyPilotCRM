@@ -829,6 +829,7 @@ export const ListAppointmentsResponseItem = zod.object({
   notes: zod.string().optional(),
   agentPhone: zod.string(),
   meetingLink: zod.string(),
+  completedAt: zod.string().nullish(),
   reminderSent24h: zod.boolean(),
   reminderSent1h: zod.boolean(),
   createdAt: zod.string(),
@@ -865,6 +866,12 @@ export const UpdateAppointmentBody = zod.object({
   leadName: zod.string().optional(),
   phone: zod.string().optional(),
   agentPhone: zod.string().optional(),
+  completed: zod
+    .boolean()
+    .optional()
+    .describe(
+      "Toggle the completed state of the appointment. true sets completedAt to now, false clears it.",
+    ),
 });
 
 export const UpdateAppointmentResponse = zod.object({
@@ -877,6 +884,7 @@ export const UpdateAppointmentResponse = zod.object({
   notes: zod.string().optional(),
   agentPhone: zod.string(),
   meetingLink: zod.string(),
+  completedAt: zod.string().nullish(),
   reminderSent24h: zod.boolean(),
   reminderSent1h: zod.boolean(),
   createdAt: zod.string(),
