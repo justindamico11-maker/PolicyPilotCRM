@@ -463,6 +463,48 @@ export default function LeadDetailScreen() {
             {serverActivity.map((entry) => {
               const isInbound = entry.type === "call_in" || entry.type === "sms_in";
               const isCall = entry.type === "call_out" || entry.type === "call_in";
+              const isSms = entry.type === "sms_in" || entry.type === "sms_out";
+
+              if (isSms && entry.content) {
+                const isOut = entry.type === "sms_out";
+                const timeStr = new Date(entry.createdAt).toLocaleString([], {
+                  month: "short",
+                  day: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                });
+                return (
+                  <View
+                    key={entry.id}
+                    style={[styles.bubbleRow, { alignItems: isOut ? "flex-end" : "flex-start" }]}
+                  >
+                    <View
+                      style={[
+                        styles.bubble,
+                        isOut
+                          ? { backgroundColor: "#007AFF", borderBottomRightRadius: 6 }
+                          : { backgroundColor: "#E9E9EB", borderBottomLeftRadius: 6 },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.bubbleText,
+                          { color: isOut ? "#FFFFFF" : "#000000" },
+                        ]}
+                      >
+                        {entry.content}
+                      </Text>
+                    </View>
+                    <Text style={[styles.bubbleMeta, { color: colors.mutedForeground }]}>
+                      {isOut ? "Sent" : "Received"} · {timeStr}
+                      {!entry.success ? (
+                        <Text style={{ color: colors.destructive }}> (failed)</Text>
+                      ) : null}
+                    </Text>
+                  </View>
+                );
+              }
+
               const label =
                 entry.type === "call_out" ? "Call initiated" :
                 entry.type === "call_in" ? "Called back!" :
@@ -839,6 +881,23 @@ const styles = StyleSheet.create({
   historyBody: { flex: 1, gap: 2 },
   historyTitle: { fontSize: 13, fontFamily: "Inter_500Medium" },
   historyTime: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  bubbleRow: { gap: 4, marginVertical: 2 },
+  bubble: {
+    maxWidth: "78%",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 18,
+  },
+  bubbleText: {
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 20,
+  },
+  bubbleMeta: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    paddingHorizontal: 4,
+  },
   notesCard: { borderWidth: 1, padding: 14, gap: 10 },
   notesInput: {
     fontSize: 14,

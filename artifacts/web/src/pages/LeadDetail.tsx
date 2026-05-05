@@ -837,6 +837,35 @@ export default function LeadDetail() {
 
               const isInbound = entry.type === "call_in" || entry.type === "sms_in";
               const isCall = entry.type === "call_out" || entry.type === "call_in";
+              const isSms = entry.type === "sms_in" || entry.type === "sms_out";
+
+              // iMessage-style chat bubble for SMS entries.
+              if (isSms && entry.content) {
+                const isOut = entry.type === "sms_out";
+                const timeStr = new Date(entry.createdAt).toLocaleString([], {
+                  month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
+                });
+                return (
+                  <div key={`act-${entry.id}`} className={`flex flex-col ${isOut ? "items-end" : "items-start"}`}>
+                    <div
+                      className={`max-w-[78%] px-3.5 py-2 rounded-2xl text-sm whitespace-pre-wrap break-words shadow-sm ${
+                        isOut
+                          ? "bg-[#007AFF] text-white rounded-br-md"
+                          : "bg-[#E9E9EB] text-black rounded-bl-md"
+                      }`}
+                    >
+                      {entry.content}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground mt-1 px-1">
+                      {isOut ? "Sent" : "Received"}
+                      {entry.userName && isOut && <span> by {entry.userName}</span>}
+                      {" · "}{timeStr}
+                      {!entry.success && <span className="text-destructive ml-1">(failed)</span>}
+                    </p>
+                  </div>
+                );
+              }
+
               const label =
                 entry.type === "call_out" ? "Call initiated" :
                 entry.type === "call_in" ? "Called back!" :
