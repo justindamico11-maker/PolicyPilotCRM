@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParams, useLocation } from "wouter";
-import { ArrowLeft, Phone, MessageSquare, Calendar, UserCheck, Trash2, Save, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X } from "lucide-react";
+import { ArrowLeft, Phone, MessageSquare, Calendar, UserCheck, Trash2, Save, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -222,7 +222,7 @@ export default function LeadDetail() {
       </div>
 
       {/* Action buttons */}
-      <div className="flex gap-2 mb-6">
+      <div className="flex gap-2 mb-3">
         <Button onClick={doCall} className="flex-1">
           <Phone className="w-4 h-4 mr-2" />
           Call
@@ -236,6 +236,28 @@ export default function LeadDetail() {
           Schedule
         </Button>
       </div>
+
+      {/* AI Live Conversation Coach — dedicated entry point */}
+      <button
+        onClick={doCall}
+        className="w-full mb-6 group relative overflow-hidden rounded-xl border border-amber-300 bg-gradient-to-r from-amber-50 via-yellow-50 to-orange-50 hover:from-amber-100 hover:via-yellow-100 hover:to-orange-100 transition-all px-4 py-3 text-left shadow-sm"
+      >
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center flex-shrink-0 shadow-md">
+            <Sparkles className="w-5 h-5 text-white" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="text-sm font-bold text-foreground">Live Conversation Script Response</span>
+              <span className="text-[10px] uppercase tracking-wider font-semibold text-amber-700 bg-amber-200/70 px-1.5 py-0.5 rounded">AI</span>
+            </div>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Opens a live transcript with AI-recommended responses tailored to your script and {lead.name.split(" ")[0]}'s profile.
+            </p>
+          </div>
+          <Phone className="w-4 h-4 text-amber-700 group-hover:translate-x-0.5 transition-transform" />
+        </div>
+      </button>
 
       {/* Stage selector */}
       <div className="bg-white border rounded-xl p-4 mb-4">

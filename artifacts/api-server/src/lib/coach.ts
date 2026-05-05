@@ -33,6 +33,69 @@ function openaiClient(): OpenAI | null {
   return new OpenAI({ baseURL, apiKey });
 }
 
+/** Build a rich, multi-section context string from the lead's CRM profile.
+ *  The AI uses this to personalize every coaching suggestion. */
+function buildLeadContext(lead: typeof leads.$inferSelect): string {
+  const sections: string[] = [];
+  const fmt = (label: string, val: string | null | undefined) =>
+    val && String(val).trim() ? `  - ${label}: ${val}` : null;
+  const collect = (title: string, lines: (string | null)[]) => {
+    const ok = lines.filter((l): l is string => Boolean(l));
+    if (ok.length > 0) sections.push(`${title}\n${ok.join("\n")}`);
+  };
+
+  collect("CONTACT", [
+    fmt("Name", lead.name),
+    fmt("Phone", lead.phone),
+    fmt("Secondary phone", lead.secondaryPhone),
+    fmt("Email", lead.email),
+    fmt("Address", lead.address),
+    fmt("Pipeline stage", lead.stage),
+  ]);
+  collect("DEMOGRAPHICS", [
+    fmt("Date of birth", lead.dateOfBirth),
+    fmt("Gender", lead.gender),
+    fmt("Marital status", lead.maritalStatus),
+    fmt("Occupation", lead.occupation),
+    fmt("Employer", lead.employer),
+    fmt("Annual income", lead.annualIncome),
+  ]);
+  collect("MORTGAGE", [
+    fmt("Mortgage company", lead.mortgageCompany),
+    fmt("Loan amount", lead.loanAmount),
+  ]);
+  collect("BENEFICIARY", [
+    fmt("Name", lead.beneficiaryName),
+    fmt("Relationship", lead.beneficiaryRelationship),
+    fmt("Date of birth", lead.beneficiaryDob),
+  ]);
+  collect("EXISTING POLICY", [
+    fmt("Carrier", lead.carrier),
+    fmt("Product type", lead.productType),
+    fmt("Coverage amount", lead.coverageAmount),
+    fmt("Premium", lead.premiumAmount),
+    fmt("Premium frequency", lead.premiumFrequency),
+    fmt("Policy number", lead.policyNumber),
+    fmt("Effective date", lead.effectiveDate),
+    fmt("Expiration date", lead.expirationDate),
+  ]);
+  collect("HEALTH", [
+    fmt("Height", lead.height),
+    fmt("Weight", lead.weight),
+    fmt("Tobacco use", lead.tobaccoUse),
+    fmt("Medical conditions", lead.medicalConditions),
+    fmt("Medications", lead.medications),
+    fmt("Prior surgeries", lead.priorSurgeries),
+    fmt("Family medical history", lead.familyMedicalHistory),
+    fmt("Doctor", lead.doctorName),
+    fmt("Last physical", lead.lastPhysicalDate),
+  ]);
+  if (lead.notes && lead.notes.trim()) {
+    sections.push(`AGENT NOTES\n${lead.notes.trim()}`);
+  }
+  return sections.length > 0 ? sections.join("\n\n") : `Lead: ${lead.name} (${lead.phone})`;
+}
+
 class CallCoach {
   sessionId: string;
   leadId: string;
@@ -64,12 +127,7 @@ class CallCoach {
 
   async hydrate() {
     const [lead] = await db.select().from(leads).where(eq(leads.id, this.leadId));
-    if (lead) {
-      this.leadContext = `Lead: ${lead.name} (${lead.phone})${lead.address ? `, ${lead.address}` : ""}`
-        + (lead.mortgageCompany ? ` — Mortgage with ${lead.mortgageCompany}` : "")
-        + (lead.loanAmount ? ` (loan ${lead.loanAmount})` : "")
-        + (lead.stage ? ` — Stage: ${lead.stage}` : "");
-    }
+    if (lead) this.leadContext = buildLeadContext(lead);
     if (this.scriptId) {
       const [s] = await db.select().from(callScripts).where(eq(callScripts.id, this.scriptId));
       if (s) this.scriptContent = s.content;
@@ -175,13 +233,16 @@ class CallCoach {
         .map((l) => `${l.speaker.toUpperCase()}: ${l.text}`)
         .join("\n");
       const system = `You are a real-time sales-call coach for a mortgage protection / life insurance agent.\n`
-        + `Listen to the live conversation, compare with the agent's script, and respond with ONE short, actionable suggestion the agent can use right now.\n`
-        + `Be concise (max 2 sentences, ~25 words). If the agent should acknowledge or pause, say so.\n`
-        + `If the lead raises an objection, give a one-line response idea.\n`
-        + `If the agent is on track, give a brief reinforcement or the next script step.\n`
-        + `Never say "as an AI". Speak like a coach in their ear.`;
-      const user = `LEAD CONTEXT:\n${this.leadContext || "(no lead context)"}\n\n`
-        + `SCRIPT:\n${this.scriptContent || "(no script imported)"}\n\n`
+        + `Listen to the live conversation, compare it with the agent's script, AND personalize every suggestion using the lead's profile (name, family, mortgage, health, existing policy, beneficiary, agent notes).\n`
+        + `Respond with ONE short, actionable suggestion the agent can say or do RIGHT NOW.\n`
+        + `Rules:\n`
+        + `- Max 2 sentences, ~25 words.\n`
+        + `- Reference the lead by first name and use specific facts from their profile when relevant (e.g. "Ask about her son Jacob — he's listed as beneficiary").\n`
+        + `- If the lead raises an objection, give a tailored one-line rebuttal grounded in their situation.\n`
+        + `- If the agent is on track, give the next script step.\n`
+        + `- Never say "as an AI". Speak like a coach in their ear.`;
+      const user = `LEAD PROFILE:\n${this.leadContext || "(no profile data)"}\n\n`
+        + `SALES SCRIPT:\n${this.scriptContent || "(no script imported — coach from the profile and best practices)"}\n\n`
         + `RECENT CONVERSATION (most recent last):\n${recent}\n\n`
         + `What should the agent say or do next? Respond with the suggestion only — no preamble.`;
       const completion = await openai.chat.completions.create({
