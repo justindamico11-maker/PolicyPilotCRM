@@ -526,6 +526,87 @@ export interface ActivityDashboard {
   costPerLead: number;
 }
 
+export type CallBreakdownEntryFreshness =
+  (typeof CallBreakdownEntryFreshness)[keyof typeof CallBreakdownEntryFreshness];
+
+export const CallBreakdownEntryFreshness = {
+  fresh: "fresh",
+  aged: "aged",
+} as const;
+
+export type CallBreakdownEntryOutcome =
+  (typeof CallBreakdownEntryOutcome)[keyof typeof CallBreakdownEntryOutcome];
+
+export const CallBreakdownEntryOutcome = {
+  contacted: "contacted",
+  voicemail: "voicemail",
+  no_answer: "no_answer",
+  appointment_set: "appointment_set",
+  wrong_number: "wrong_number",
+  untagged: "untagged",
+} as const;
+
+/**
+ * A single outbound-call event joined with the lead's profile bits
+the dashboard breakdown page surfaces. `outcome` echoes the
+call outcome the agent tagged, or the literal string
+`"untagged"` for calls that haven't been classified yet — so
+the client never has to special-case nulls.
+
+ */
+export interface CallBreakdownEntry {
+  /** Primary key of the underlying lead_activity row. */
+  activityId: number;
+  leadId: string;
+  leadName: string;
+  phone: string;
+  mortgageCompany: string;
+  freshness: CallBreakdownEntryFreshness;
+  stage: string;
+  ownerId: string;
+  isMine: boolean;
+  outcome: CallBreakdownEntryOutcome;
+  /** ISO timestamp of the call. */
+  callAt: string;
+}
+
+export type ActivityCallsResponsePeriod =
+  (typeof ActivityCallsResponsePeriod)[keyof typeof ActivityCallsResponsePeriod];
+
+export const ActivityCallsResponsePeriod = {
+  day: "day",
+  week: "week",
+  month: "month",
+} as const;
+
+/**
+ * Echoes the requested outcome filter (or "all" when none was specified).
+ */
+export type ActivityCallsResponseOutcome =
+  (typeof ActivityCallsResponseOutcome)[keyof typeof ActivityCallsResponseOutcome];
+
+export const ActivityCallsResponseOutcome = {
+  contacted: "contacted",
+  voicemail: "voicemail",
+  no_answer: "no_answer",
+  appointment_set: "appointment_set",
+  wrong_number: "wrong_number",
+  untagged: "untagged",
+  all: "all",
+} as const;
+
+/**
+ * Per-call drilldown for the dashboard's phone-call strip.
+ */
+export interface ActivityCallsResponse {
+  period: ActivityCallsResponsePeriod;
+  periodStart: string;
+  periodEnd: string;
+  /** Echoes the requested outcome filter (or "all" when none was specified). */
+  outcome: ActivityCallsResponseOutcome;
+  calls: CallBreakdownEntry[];
+}
+
 export interface LeadSpend {
   weekStart: string;
   amountDollars: number;
@@ -600,6 +681,40 @@ export const GetActivityDashboardPeriod = {
   day: "day",
   week: "week",
   month: "month",
+} as const;
+
+export type GetActivityCallsParams = {
+  period?: GetActivityCallsPeriod;
+  /**
+ * Outcome filter for the calls list. Pass one of the
+`CallOutcome` values, `untagged` to match calls that
+haven't been classified yet, or `all` (or omit) to return
+every outbound call in the window.
+
+ */
+  outcome?: GetActivityCallsOutcome;
+};
+
+export type GetActivityCallsPeriod =
+  (typeof GetActivityCallsPeriod)[keyof typeof GetActivityCallsPeriod];
+
+export const GetActivityCallsPeriod = {
+  day: "day",
+  week: "week",
+  month: "month",
+} as const;
+
+export type GetActivityCallsOutcome =
+  (typeof GetActivityCallsOutcome)[keyof typeof GetActivityCallsOutcome];
+
+export const GetActivityCallsOutcome = {
+  contacted: "contacted",
+  voicemail: "voicemail",
+  no_answer: "no_answer",
+  appointment_set: "appointment_set",
+  wrong_number: "wrong_number",
+  untagged: "untagged",
+  all: "all",
 } as const;
 
 export type GetLeadSpendParams = {

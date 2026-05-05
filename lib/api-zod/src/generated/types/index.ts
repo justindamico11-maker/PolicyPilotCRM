@@ -6,12 +6,18 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./activityCallsResponse";
+export * from "./activityCallsResponseOutcome";
+export * from "./activityCallsResponsePeriod";
 export * from "./activityDashboard";
 export * from "./activityDashboardCalls";
 export * from "./activityDashboardPeriod";
 export * from "./appointmentReminder";
 export * from "./bulkSmsRequest";
 export * from "./bulkSmsResult";
+export * from "./callBreakdownEntry";
+export * from "./callBreakdownEntryFreshness";
+export * from "./callBreakdownEntryOutcome";
 export * from "./callResult";
 export * from "./columnMapping";
 export * from "./columnMappingResult";
@@ -22,6 +28,9 @@ export * from "./createLeadRequestStage";
 export * from "./createLeadRequestStatus";
 export * from "./deleteResponse";
 export * from "./errorResponse";
+export * from "./getActivityCallsOutcome";
+export * from "./getActivityCallsParams";
+export * from "./getActivityCallsPeriod";
 export * from "./getActivityDashboardParams";
 export * from "./getActivityDashboardPeriod";
 export * from "./getLeadSpendParams";

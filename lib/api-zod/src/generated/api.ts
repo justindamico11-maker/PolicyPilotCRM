@@ -426,6 +426,76 @@ export const GetActivityDashboardResponse = zod
   );
 
 /**
+ * @summary Per-call drilldown for the home dashboard's phone-call strip, filterable by outcome
+ */
+export const GetActivityCallsQueryParams = zod.object({
+  period: zod.enum(["day", "week", "month"]).optional(),
+  outcome: zod
+    .enum([
+      "contacted",
+      "voicemail",
+      "no_answer",
+      "appointment_set",
+      "wrong_number",
+      "untagged",
+      "all",
+    ])
+    .optional()
+    .describe(
+      "Outcome filter for the calls list. Pass one of the\n`CallOutcome` values, `untagged` to match calls that\nhaven't been classified yet, or `all` (or omit) to return\nevery outbound call in the window.\n",
+    ),
+});
+
+export const GetActivityCallsResponse = zod
+  .object({
+    period: zod.enum(["day", "week", "month"]),
+    periodStart: zod.string(),
+    periodEnd: zod.string(),
+    outcome: zod
+      .enum([
+        "contacted",
+        "voicemail",
+        "no_answer",
+        "appointment_set",
+        "wrong_number",
+        "untagged",
+        "all",
+      ])
+      .describe(
+        'Echoes the requested outcome filter (or \"all\" when none was specified).',
+      ),
+    calls: zod.array(
+      zod
+        .object({
+          activityId: zod
+            .number()
+            .describe("Primary key of the underlying lead_activity row."),
+          leadId: zod.string(),
+          leadName: zod.string(),
+          phone: zod.string(),
+          mortgageCompany: zod.string(),
+          freshness: zod.enum(["fresh", "aged"]),
+          stage: zod.string(),
+          ownerId: zod.string(),
+          isMine: zod.boolean(),
+          outcome: zod.enum([
+            "contacted",
+            "voicemail",
+            "no_answer",
+            "appointment_set",
+            "wrong_number",
+            "untagged",
+          ]),
+          callAt: zod.string().describe("ISO timestamp of the call."),
+        })
+        .describe(
+          "A single outbound-call event joined with the lead's profile bits\nthe dashboard breakdown page surfaces. `outcome` echoes the\ncall outcome the agent tagged, or the literal string\n`\"untagged\"` for calls that haven't been classified yet — so\nthe client never has to special-case nulls.\n",
+        ),
+    ),
+  })
+  .describe("Per-call drilldown for the dashboard's phone-call strip.");
+
+/**
  * @summary Get the caller's recorded lead spend for a given week
  */
 export const GetLeadSpendQueryParams = zod.object({

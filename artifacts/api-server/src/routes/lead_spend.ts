@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { and, eq, gte, lt, inArray, isNotNull, sql } from "drizzle-orm";
-import { db, leadSpend, leads, leadActivity } from "@workspace/db";
+import { and, eq, gte, lt, inArray, isNotNull, sql, desc } from "drizzle-orm";
+import { db, leadSpend, leads, leadActivity, CALL_OUTCOMES, type CallOutcome } from "@workspace/db";
 import { getVisibleUserIds } from "../lib/team";
 
 const router = Router();
@@ -328,6 +328,113 @@ router.put("/lead-spend", async (req, res) => {
   } catch (err) {
     req.log.error({ err }, "Failed to save lead spend");
     res.status(500).json({ error: "Failed to save lead spend" });
+  }
+});
+
+/**
+ * GET /api/dashboard/activity/calls?period=&outcome=
+ *
+ * Per-call drilldown for the home dashboard's phone-call strip. For
+ * each outbound call inside the active window, returns the call
+ * (timestamp + outcome) joined with the lead's profile bits the
+ * breakdown page surfaces (name, phone, mortgage company, freshness,
+ * stage). Filterable by outcome so each call-tile on the dashboard
+ * can link to its own focused list. `outcome=untagged` matches NULL
+ * outcomes; `outcome=all` (or omitted) returns every outbound call.
+ *
+ * Capped at 200 rows — same order of magnitude as `recentSold` on
+ * the sales dashboard, plenty for one window's worth of activity.
+ */
+router.get("/dashboard/activity/calls", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    const visibleIds = await getVisibleUserIds(userId);
+
+    const periodParam = req.query["period"];
+    const period: "day" | "week" | "month" =
+      periodParam === "day" || periodParam === "week" || periodParam === "month"
+        ? periodParam
+        : "day";
+
+    // "untagged" → null outcome, "all"/missing → every outcome,
+    // anything else must be a known CallOutcome value.
+    const outcomeRaw = req.query["outcome"];
+    let outcomeFilter:
+      | { kind: "all" }
+      | { kind: "untagged" }
+      | { kind: "value"; value: CallOutcome };
+    if (!outcomeRaw || outcomeRaw === "all") {
+      outcomeFilter = { kind: "all" };
+    } else if (outcomeRaw === "untagged") {
+      outcomeFilter = { kind: "untagged" };
+    } else if (CALL_OUTCOMES.includes(outcomeRaw as CallOutcome)) {
+      outcomeFilter = { kind: "value", value: outcomeRaw as CallOutcome };
+    } else {
+      res.status(400).json({
+        error: `Invalid outcome. Must be one of: ${[...CALL_OUTCOMES, "untagged", "all"].join(", ")}`,
+      });
+      return;
+    }
+
+    const now = new Date();
+    const { start, end } = periodWindow(period, now);
+
+    const baseConditions = [
+      isNotNull(leads.userId),
+      inArray(leads.userId, visibleIds),
+      eq(leadActivity.type, "call_out"),
+      gte(leadActivity.createdAt, start),
+      lt(leadActivity.createdAt, end),
+    ];
+    if (outcomeFilter.kind === "untagged") {
+      baseConditions.push(sql`${leadActivity.outcome} IS NULL`);
+    } else if (outcomeFilter.kind === "value") {
+      baseConditions.push(eq(leadActivity.outcome, outcomeFilter.value));
+    }
+
+    const rows = await db
+      .select({
+        activityId: leadActivity.id,
+        leadId: leads.id,
+        leadName: leads.name,
+        phone: leads.phone,
+        mortgageCompany: leads.mortgageCompany,
+        freshness: leads.freshness,
+        stage: leads.stage,
+        ownerId: leads.userId,
+        outcome: leadActivity.outcome,
+        callAt: leadActivity.createdAt,
+      })
+      .from(leadActivity)
+      .innerJoin(leads, eq(leads.id, leadActivity.leadId))
+      .where(and(...baseConditions))
+      .orderBy(desc(leadActivity.createdAt))
+      .limit(200);
+
+    res.json({
+      period,
+      periodStart: start.toISOString(),
+      periodEnd: end.toISOString(),
+      outcome: outcomeFilter.kind === "value" ? outcomeFilter.value : outcomeFilter.kind,
+      calls: rows.map((r) => ({
+        activityId: r.activityId,
+        leadId: r.leadId,
+        leadName: r.leadName,
+        phone: r.phone ?? "",
+        mortgageCompany: r.mortgageCompany ?? "",
+        freshness: r.freshness,
+        stage: r.stage,
+        ownerId: r.ownerId ?? "",
+        isMine: r.ownerId === userId,
+        // Echo "untagged" as the outcome value for null rows so the
+        // client doesn't have to special-case nulls in its rendering.
+        outcome: r.outcome ?? "untagged",
+        callAt: r.callAt.toISOString(),
+      })),
+    });
+  } catch (err) {
+    req.log.error({ err }, "Failed to load activity calls breakdown");
+    res.status(500).json({ error: "Failed to load activity calls breakdown" });
   }
 });
 

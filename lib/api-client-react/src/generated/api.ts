@@ -17,6 +17,7 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  ActivityCallsResponse,
   ActivityDashboard,
   AppointmentReminder,
   BulkSmsRequest,
@@ -27,6 +28,7 @@ import type {
   CreateLeadRequest,
   DeleteResponse,
   ErrorResponse,
+  GetActivityCallsParams,
   GetActivityDashboardParams,
   GetLeadSpendParams,
   GetSalesDashboardParams,
@@ -916,6 +918,106 @@ export function useGetActivityDashboard<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetActivityDashboardQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Per-call drilldown for the home dashboard's phone-call strip, filterable by outcome
+ */
+export const getGetActivityCallsUrl = (params?: GetActivityCallsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/dashboard/activity/calls?${stringifiedParams}`
+    : `/api/dashboard/activity/calls`;
+};
+
+export const getActivityCalls = async (
+  params?: GetActivityCallsParams,
+  options?: RequestInit,
+): Promise<ActivityCallsResponse> => {
+  return customFetch<ActivityCallsResponse>(getGetActivityCallsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetActivityCallsQueryKey = (
+  params?: GetActivityCallsParams,
+) => {
+  return [
+    `/api/dashboard/activity/calls`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetActivityCallsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getActivityCalls>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetActivityCallsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getActivityCalls>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetActivityCallsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getActivityCalls>>
+  > = ({ signal }) => getActivityCalls(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getActivityCalls>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetActivityCallsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getActivityCalls>>
+>;
+export type GetActivityCallsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Per-call drilldown for the home dashboard's phone-call strip, filterable by outcome
+ */
+
+export function useGetActivityCalls<
+  TData = Awaited<ReturnType<typeof getActivityCalls>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetActivityCallsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getActivityCalls>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetActivityCallsQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

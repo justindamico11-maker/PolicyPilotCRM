@@ -1026,12 +1026,12 @@ function ActivitySection() {
             </span>
           </div>
           <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-            <CallChip icon={PhoneCall}     label="Contacted"    value={calls.contacted}      tone="emerald" testId="calls-contacted"  />
-            <CallChip icon={CalendarCheck} label="Appt set"     value={calls.appointmentSet} tone="amber"   testId="calls-appt"       />
-            <CallChip icon={Voicemail}     label="Voicemail"    value={calls.voicemail}      tone="indigo"  testId="calls-voicemail"  />
-            <CallChip icon={PhoneMissed}   label="No answer"    value={calls.noAnswer}       tone="slate"   testId="calls-no-answer"  />
-            <CallChip icon={PhoneOff}      label="Wrong number" value={calls.wrongNumber}    tone="rose"    testId="calls-wrong"      />
-            <CallChip icon={PhoneCall}     label="Untagged"     value={calls.untagged}       tone="muted"   testId="calls-untagged"   />
+            <CallChip icon={PhoneCall}     label="Contacted"    value={calls.contacted}      tone="emerald" testId="calls-contacted"  outcome="contacted"       period={period} />
+            <CallChip icon={CalendarCheck} label="Appt set"     value={calls.appointmentSet} tone="amber"   testId="calls-appt"       outcome="appointment_set" period={period} />
+            <CallChip icon={Voicemail}     label="Voicemail"    value={calls.voicemail}      tone="indigo"  testId="calls-voicemail"  outcome="voicemail"       period={period} />
+            <CallChip icon={PhoneMissed}   label="No answer"    value={calls.noAnswer}       tone="slate"   testId="calls-no-answer"  outcome="no_answer"       period={period} />
+            <CallChip icon={PhoneOff}      label="Wrong number" value={calls.wrongNumber}    tone="rose"    testId="calls-wrong"      outcome="wrong_number"    period={period} />
+            <CallChip icon={PhoneCall}     label="Untagged"     value={calls.untagged}       tone="muted"   testId="calls-untagged"   outcome="untagged"        period={period} />
           </div>
           {calls.untagged > 0 && (
             <p className="text-[11px] text-muted-foreground mt-3">
@@ -1308,18 +1308,59 @@ function CallChip({
   value,
   tone,
   testId,
+  outcome,
+  period,
 }: {
   icon: typeof PhoneCall;
   label: string;
   value: number;
   tone: CallTone;
   testId?: string;
+  /** Which outcome bucket this chip represents. When provided, the
+   *  chip becomes a button that opens the per-outcome breakdown
+   *  page for the active period. */
+  outcome?:
+    | "contacted"
+    | "voicemail"
+    | "no_answer"
+    | "appointment_set"
+    | "wrong_number"
+    | "untagged"
+    | "all";
+  /** Active period on the dashboard — round-tripped on the URL so
+   *  the breakdown page renders the same window. */
+  period?: Period;
 }) {
   const t = CALL_TONE[tone];
+  const [, navigate] = useLocation();
+  const clickable = !!outcome;
+  const go = () => {
+    if (!outcome) return;
+    const sp = new URLSearchParams();
+    if (period) sp.set("period", period);
+    navigate(`/calls/${outcome}?${sp.toString()}`);
+  };
   return (
-    <div
-      className="flex items-center gap-2 rounded-lg border bg-background/40 px-2.5 py-2"
+    <button
+      type={clickable ? "button" : undefined}
+      className={cn(
+        "flex items-center gap-2 rounded-lg border bg-background/40 px-2.5 py-2 text-left w-full",
+        clickable &&
+          "hover:border-primary/40 hover:shadow-sm cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+      )}
       data-testid={testId}
+      onClick={clickable ? go : undefined}
+      onKeyDown={
+        clickable
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                go();
+              }
+            }
+          : undefined
+      }
+      disabled={!clickable}
     >
       <div className={cn("w-7 h-7 rounded-md flex items-center justify-center shrink-0", t.bg, t.text)}>
         <Icon className="w-3.5 h-3.5" />
@@ -1328,7 +1369,7 @@ function CallChip({
         <div className="text-base font-bold tabular-nums text-foreground">{value}</div>
         <div className="text-[11px] text-muted-foreground truncate">{label}</div>
       </div>
-    </div>
+    </button>
   );
 }
 

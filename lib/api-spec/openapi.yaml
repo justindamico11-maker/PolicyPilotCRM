@@ -234,6 +234,35 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActivityDashboard"
 
+  /dashboard/activity/calls:
+    get:
+      operationId: getActivityCalls
+      tags: [dashboard]
+      summary: Per-call drilldown for the home dashboard's phone-call strip, filterable by outcome
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [day, week, month]
+        - name: outcome
+          in: query
+          description: |
+            Outcome filter for the calls list. Pass one of the
+            `CallOutcome` values, `untagged` to match calls that
+            haven't been classified yet, or `all` (or omit) to return
+            every outbound call in the window.
+          schema:
+            type: string
+            enum: [contacted, voicemail, no_answer, appointment_set, wrong_number, untagged, all]
+      responses:
+        "200":
+          description: Calls in the active window matching the outcome filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityCallsResponse"
+
   /lead-spend:
     get:
       operationId: getLeadSpend
@@ -1134,6 +1163,66 @@ components:
       required:
         [period, periodStart, periodEnd, leadsContacted, calls,
          leadsAdded, spend, costPerLead]
+
+    CallBreakdownEntry:
+      type: object
+      description: |
+        A single outbound-call event joined with the lead's profile bits
+        the dashboard breakdown page surfaces. `outcome` echoes the
+        call outcome the agent tagged, or the literal string
+        `"untagged"` for calls that haven't been classified yet — so
+        the client never has to special-case nulls.
+      properties:
+        activityId:
+          type: integer
+          description: Primary key of the underlying lead_activity row.
+        leadId:
+          type: string
+        leadName:
+          type: string
+        phone:
+          type: string
+        mortgageCompany:
+          type: string
+        freshness:
+          type: string
+          enum: [fresh, aged]
+        stage:
+          type: string
+        ownerId:
+          type: string
+        isMine:
+          type: boolean
+        outcome:
+          type: string
+          enum: [contacted, voicemail, no_answer, appointment_set, wrong_number, untagged]
+        callAt:
+          type: string
+          description: ISO timestamp of the call.
+      required:
+        [activityId, leadId, leadName, phone, mortgageCompany,
+         freshness, stage, ownerId, isMine, outcome, callAt]
+
+    ActivityCallsResponse:
+      type: object
+      description: Per-call drilldown for the dashboard's phone-call strip.
+      properties:
+        period:
+          type: string
+          enum: [day, week, month]
+        periodStart:
+          type: string
+        periodEnd:
+          type: string
+        outcome:
+          type: string
+          enum: [contacted, voicemail, no_answer, appointment_set, wrong_number, untagged, all]
+          description: Echoes the requested outcome filter (or "all" when none was specified).
+        calls:
+          type: array
+          items:
+            $ref: "#/components/schemas/CallBreakdownEntry"
+      required: [period, periodStart, periodEnd, outcome, calls]
 
     LeadSpend:
       type: object
