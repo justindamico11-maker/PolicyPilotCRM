@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { useGetPipelineStats } from "@workspace/api-client-react";
 import { useUser, useClerk } from "@clerk/react";
 import ThemeToggle from "@/components/ThemeToggle";
+import Logo from "@/components/Logo";
 
 const NAV = [
   { href: "/", label: "Pipeline", icon: BarChart3 },
@@ -34,7 +35,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <aside className="w-60 flex-shrink-0 bg-sidebar flex flex-col">
         {/* Brand */}
         <div className="px-4 pt-4 pb-3 flex items-center gap-2.5">
-          <img src="/logo.png" alt="PolicyPilot" className="w-7 h-7 object-contain flex-shrink-0" />
+          <Logo size={28} className="text-sidebar-primary flex-shrink-0" />
           <div className="font-display text-sm text-sidebar-foreground">PolicyPilot</div>
           <span className="ml-auto font-mono-label text-sidebar-foreground/40">v1.0</span>
         </div>

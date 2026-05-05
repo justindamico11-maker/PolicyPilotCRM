@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import { Users, Calendar, Sparkles, Zap } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
+import Logo from "@/components/Logo";
 
 export default function LandingPage() {
   return (
@@ -8,7 +9,7 @@ export default function LandingPage() {
       {/* Header */}
       <header className="px-6 py-4 flex items-center gap-3 border-b border-border">
         <div className="flex items-center gap-2">
-          <img src="/logo.png" alt="PolicyPilot" className="w-7 h-7 object-contain" />
+          <Logo size={28} />
           <span className="font-display text-base">PolicyPilot</span>
         </div>
         <span className="font-mono-label text-muted-foreground ml-2">v1.0</span>
