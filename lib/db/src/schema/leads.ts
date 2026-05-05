@@ -61,6 +61,19 @@ export const leads = pgTable("leads", {
   beneficiaryRelationship: text("beneficiary_relationship").default("").notNull(),
   beneficiaryDob: text("beneficiary_dob").default("").notNull(),
 
+  // ── Current insurance (what the lead already has, if anything) ───
+  // These describe coverage the lead is *currently* paying for with
+  // another carrier — separate from the policy fields below, which
+  // describe the policy we're selling/wrote for them. Used during the
+  // call to gauge whether a switch makes sense and to compare premiums.
+  // `hasCurrentInsurance` is a free-text "yes" / "no" / "" tri-state so
+  // it plays nicely with the existing SelectField pattern (and matches
+  // the rest of the lead's all-text columns).
+  hasCurrentInsurance: text("has_current_insurance").default("").notNull(),
+  currentInsuranceCarrier: text("current_insurance_carrier").default("").notNull(),
+  currentInsuranceMonthlyPayment: text("current_insurance_monthly_payment").default("").notNull(),
+  currentInsuranceAnnualPremium: text("current_insurance_annual_premium").default("").notNull(),
+
   // ── Policy info ──────────────────────────────────────────────────
   policyNumber: text("policy_number").default("").notNull(),
   carrier: text("carrier").default("").notNull(),

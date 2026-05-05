@@ -322,6 +322,8 @@ router.put("/leads/:id", async (req, res) => {
       "dateOfBirth", "email", "secondaryPhone", "gender", "maritalStatus",
       "occupation", "employer", "annualIncome", "ssnLast4",
       "beneficiaryName", "beneficiaryRelationship", "beneficiaryDob",
+      "hasCurrentInsurance", "currentInsuranceCarrier",
+      "currentInsuranceMonthlyPayment", "currentInsuranceAnnualPremium",
       "policyNumber", "carrier", "productType", "coverageAmount",
       "premiumAmount", "premiumFrequency", "effectiveDate",
       "expirationDate", "applicationDate",

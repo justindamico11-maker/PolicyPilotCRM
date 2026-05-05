@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ChevronDown, Save, User, Heart, FileText, Stethoscope } from "lucide-react";
+import { ChevronDown, Save, User, Heart, FileText, Stethoscope, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -34,6 +34,12 @@ const FIELDS = {
     "ssnLast4",
   ],
   beneficiary: ["beneficiaryName", "beneficiaryRelationship", "beneficiaryDob"],
+  currentInsurance: [
+    "hasCurrentInsurance",
+    "currentInsuranceCarrier",
+    "currentInsuranceMonthlyPayment",
+    "currentInsuranceAnnualPremium",
+  ],
   policy: [
     "policyNumber",
     "carrier",
@@ -62,6 +68,7 @@ const FIELDS = {
 const ALL_FIELDS = [
   ...FIELDS.customer,
   ...FIELDS.beneficiary,
+  ...FIELDS.currentInsurance,
   ...FIELDS.policy,
   ...FIELDS.health,
 ] as const;
@@ -352,6 +359,50 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
           </Field>
         </div>
         <SaveButton keys={FIELDS.beneficiary} />
+      </Section>
+
+      {/* Current Insurance — what the lead already has, separate
+          from the policy we're selling them. Carrier / monthly /
+          annual fields only render when "Has Current Insurance" is
+          set to "Yes" so the form stays compact for the common case
+          where the lead is uninsured. */}
+      <Section
+        title="Current Insurance"
+        icon={ShieldCheck}
+        filledCount={filledCount(FIELDS.currentInsurance)}
+        totalCount={FIELDS.currentInsurance.length}
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Field label="Has Current Insurance">
+            <SelectField
+              name="hasCurrentInsurance"
+              options={["Yes", "No"]}
+            />
+          </Field>
+          {get("hasCurrentInsurance") === "Yes" && (
+            <>
+              <Field label="Insurance Company">
+                <TextInput
+                  name="currentInsuranceCarrier"
+                  placeholder="e.g., State Farm"
+                />
+              </Field>
+              <Field label="Monthly Payment">
+                <TextInput
+                  name="currentInsuranceMonthlyPayment"
+                  placeholder="$0"
+                />
+              </Field>
+              <Field label="Annual Premium">
+                <TextInput
+                  name="currentInsuranceAnnualPremium"
+                  placeholder="$0"
+                />
+              </Field>
+            </>
+          )}
+        </div>
+        <SaveButton keys={FIELDS.currentInsurance} />
       </Section>
 
       {/* Policy Info */}
