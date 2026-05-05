@@ -11,13 +11,12 @@ const DEFAULT_TEMPLATES = {
   appointmentConfirmation: "Hi {{name}}, your appointment is confirmed for {{date}} at {{address}}. See you then!",
 };
 
-const SINGLETON_ID = "singleton";
-
 router.get("/templates", async (req, res) => {
   try {
-    const [row] = await db.select().from(templates).where(eq(templates.id, SINGLETON_ID));
+    const userId = req.userId!;
+    const [row] = await db.select().from(templates).where(eq(templates.id, userId));
     if (!row) {
-      await db.insert(templates).values({ id: SINGLETON_ID, ...DEFAULT_TEMPLATES });
+      await db.insert(templates).values({ id: userId, ...DEFAULT_TEMPLATES });
       res.json(DEFAULT_TEMPLATES);
       return;
     }
@@ -35,13 +34,14 @@ router.get("/templates", async (req, res) => {
 
 router.put("/templates", async (req, res) => {
   try {
+    const userId = req.userId!;
     const body = req.body;
-    const [existing] = await db.select().from(templates).where(eq(templates.id, SINGLETON_ID));
+    const [existing] = await db.select().from(templates).where(eq(templates.id, userId));
     if (!existing) {
-      const [row] = await db.insert(templates).values({ id: SINGLETON_ID, ...DEFAULT_TEMPLATES, ...body }).returning();
+      const [row] = await db.insert(templates).values({ id: userId, ...DEFAULT_TEMPLATES, ...body }).returning();
       res.json({ initialOutreach: row.initialOutreach, followUp: row.followUp, appointmentReminder: row.appointmentReminder, appointmentConfirmation: row.appointmentConfirmation });
     } else {
-      const [row] = await db.update(templates).set(body).where(eq(templates.id, SINGLETON_ID)).returning();
+      const [row] = await db.update(templates).set(body).where(eq(templates.id, userId)).returning();
       res.json({ initialOutreach: row.initialOutreach, followUp: row.followUp, appointmentReminder: row.appointmentReminder, appointmentConfirmation: row.appointmentConfirmation });
     }
   } catch (err) {

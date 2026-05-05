@@ -1,5 +1,7 @@
-import { Switch, Route, Router as WouterRouter } from "wouter";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+import { ClerkProvider, SignIn, SignUp, Show, useClerk } from "@clerk/react";
+import { Switch, Route, useLocation, Router as WouterRouter, Redirect } from "wouter";
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import Layout from "@/components/Layout";
@@ -9,6 +11,22 @@ import ImportPage from "@/pages/Import";
 import AppointmentsPage from "@/pages/Appointments";
 import SettingsPage from "@/pages/Settings";
 import NotFound from "@/pages/not-found";
+import LandingPage from "@/pages/Landing";
+
+const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string;
+const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL as string | undefined;
+
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+function stripBase(path: string): string {
+  return basePath && path.startsWith(basePath)
+    ? path.slice(basePath.length) || "/"
+    : path;
+}
+
+if (!clerkPubKey) {
+  throw new Error("Missing VITE_CLERK_PUBLISHABLE_KEY");
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -16,31 +34,175 @@ const queryClient = new QueryClient({
   },
 });
 
-function Router() {
+const clerkAppearance = {
+  cssLayerName: "clerk",
+  options: {
+    logoPlacement: "inside" as const,
+    logoLinkUrl: basePath || "/",
+    logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
+  },
+  variables: {
+    colorPrimary: "#1F457A",
+    colorForeground: "#1A2540",
+    colorMutedForeground: "#687A8F",
+    colorDanger: "#DC2626",
+    colorBackground: "#F5F8FC",
+    colorInput: "#D8E3EF",
+    colorInputForeground: "#1A2540",
+    colorNeutral: "#8899AA",
+    fontFamily: "'Inter', system-ui, -apple-system, sans-serif",
+    borderRadius: "0.5rem",
+  },
+  elements: {
+    rootBox: "w-full flex justify-center",
+    cardBox: "bg-white rounded-2xl w-[440px] max-w-full overflow-hidden shadow-lg",
+    card: "!shadow-none !border-0 !bg-transparent !rounded-none",
+    footer: "!shadow-none !border-0 !bg-transparent !rounded-none",
+    headerTitle: "text-[#1A2540] font-bold",
+    headerSubtitle: "text-[#687A8F]",
+    socialButtonsBlockButtonText: "text-[#1A2540]",
+    formFieldLabel: "text-[#1A2540] font-medium",
+    footerActionLink: "text-[#1F457A] font-semibold",
+    footerActionText: "text-[#687A8F]",
+    dividerText: "text-[#8899AA]",
+    identityPreviewEditButton: "text-[#1F457A]",
+    formFieldSuccessText: "text-green-600",
+    alertText: "text-[#1A2540]",
+    logoBox: "mb-2",
+    logoImage: "h-10 w-auto",
+    socialButtonsBlockButton: "border border-[#D8E3EF] bg-white hover:bg-[#F5F8FC]",
+    formButtonPrimary: "bg-[#1F457A] hover:bg-[#17355E] text-white",
+    formFieldInput: "border-[#D8E3EF] bg-white text-[#1A2540] focus:border-[#1F457A]",
+    footerAction: "bg-[#F5F8FC]",
+    dividerLine: "bg-[#D8E3EF]",
+    alert: "border-[#D8E3EF]",
+    otpCodeFieldInput: "border-[#D8E3EF] text-[#1A2540]",
+    formFieldRow: "gap-3",
+    main: "gap-4",
+  },
+};
+
+function SignInPage() {
   return (
-    <Layout>
-      <Switch>
-        <Route path="/" component={Pipeline} />
-        <Route path="/leads/:id" component={LeadDetail} />
-        <Route path="/import" component={ImportPage} />
-        <Route path="/appointments" component={AppointmentsPage} />
-        <Route path="/settings" component={SettingsPage} />
-        <Route component={NotFound} />
-      </Switch>
-    </Layout>
+    <div className="flex min-h-screen items-center justify-center bg-[#F5F8FC] px-4">
+      <SignIn
+        routing="path"
+        path={`${basePath}/sign-in`}
+        signUpUrl={`${basePath}/sign-up`}
+        fallbackRedirectUrl={`${basePath}/`}
+      />
+    </div>
+  );
+}
+
+function SignUpPage() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#F5F8FC] px-4">
+      <SignUp
+        routing="path"
+        path={`${basePath}/sign-up`}
+        signInUrl={`${basePath}/sign-in`}
+        fallbackRedirectUrl={`${basePath}/`}
+        initialValues={{ emailAddress: ".pinnacle@gmail.com" }}
+      />
+    </div>
+  );
+}
+
+function ClerkQueryClientCacheInvalidator() {
+  const { addListener } = useClerk();
+  const qc = useQueryClient();
+  const prevUserIdRef = useRef<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    const unsubscribe = addListener(({ user }) => {
+      const userId = user?.id ?? null;
+      if (prevUserIdRef.current !== undefined && prevUserIdRef.current !== userId) {
+        qc.clear();
+      }
+      prevUserIdRef.current = userId;
+    });
+    return unsubscribe;
+  }, [addListener, qc]);
+
+  return null;
+}
+
+function AuthenticatedApp() {
+  return (
+    <>
+      <Show when="signed-in">
+        <Layout>
+          <Switch>
+            <Route path="/" component={Pipeline} />
+            <Route path="/leads/:id" component={LeadDetail} />
+            <Route path="/import" component={ImportPage} />
+            <Route path="/appointments" component={AppointmentsPage} />
+            <Route path="/settings" component={SettingsPage} />
+            <Route component={NotFound} />
+          </Switch>
+        </Layout>
+      </Show>
+      <Show when="signed-out">
+        <LandingPage />
+      </Show>
+    </>
+  );
+}
+
+function AppRouter() {
+  return (
+    <Switch>
+      <Route path="/sign-in/*?" component={SignInPage} />
+      <Route path="/sign-up/*?" component={SignUpPage} />
+      <Route component={AuthenticatedApp} />
+    </Switch>
+  );
+}
+
+function ClerkProviderWithRoutes() {
+  const [, setLocation] = useLocation();
+
+  return (
+    <ClerkProvider
+      publishableKey={clerkPubKey}
+      proxyUrl={clerkProxyUrl}
+      appearance={clerkAppearance}
+      signInUrl={`${basePath}/sign-in`}
+      signUpUrl={`${basePath}/sign-up`}
+      localization={{
+        signUp: {
+          start: {
+            title: "Create your account",
+            subtitle: "Use your name.pinnacle@gmail.com email",
+          },
+        },
+        signIn: {
+          start: {
+            title: "Welcome back",
+            subtitle: "Sign in to MortgageShield CRM",
+          },
+        },
+      }}
+      routerPush={(to) => setLocation(stripBase(to))}
+      routerReplace={(to) => setLocation(stripBase(to), { replace: true })}
+    >
+      <QueryClientProvider client={queryClient}>
+        <ClerkQueryClientCacheInvalidator />
+        <TooltipProvider>
+          <AppRouter />
+          <Toaster />
+        </TooltipProvider>
+      </QueryClientProvider>
+    </ClerkProvider>
   );
 }
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <Router />
-        </WouterRouter>
-        <Toaster />
-      </TooltipProvider>
-    </QueryClientProvider>
+    <WouterRouter base={basePath}>
+      <ClerkProviderWithRoutes />
+    </WouterRouter>
   );
 }
 

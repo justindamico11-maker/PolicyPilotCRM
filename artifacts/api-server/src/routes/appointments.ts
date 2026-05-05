@@ -1,17 +1,20 @@
 import { Router } from "express";
 import { db, appointments } from "@workspace/db";
-import { eq, gte } from "drizzle-orm";
+import { eq, gte, and } from "drizzle-orm";
 import twilio from "twilio";
 import { logger } from "../lib/logger";
-import { jwtGuard, twilioRateLimit } from "../middleware/rateLimit";
+import { twilioRateLimit } from "../middleware/rateLimit";
 
 const router = Router();
 
 // ─── HTTP handlers ───────────────────────────────────────────────────────────
 
-router.get("/appointments", jwtGuard, async (_req, res) => {
+router.get("/appointments", async (req, res) => {
   try {
-    const rows = await db.select().from(appointments).orderBy(appointments.date);
+    const userId = req.userId!;
+    const rows = await db.select().from(appointments)
+      .where(eq(appointments.userId, userId))
+      .orderBy(appointments.date);
     res.json(rows.map(serialize));
   } catch (err) {
     logger.error({ err }, "Failed to list appointments");
@@ -21,10 +24,10 @@ router.get("/appointments", jwtGuard, async (_req, res) => {
 
 router.post(
   "/appointments",
-  jwtGuard,
-  twilioRateLimit(20, 60_000), // guard the reminder-triggering create endpoint
+  twilioRateLimit(20, 60_000),
   async (req, res) => {
     try {
+      const userId = req.userId!;
       const body = req.body;
       if (!body.id || !body.leadId || !body.date || !body.agentPhone) {
         res.status(400).json({ error: "id, leadId, date, and agentPhone are required" });
@@ -32,6 +35,7 @@ router.post(
       }
       const [appt] = await db.insert(appointments).values({
         id: body.id,
+        userId,
         leadId: body.leadId,
         leadName: body.leadName ?? "",
         phone: body.phone ?? "",
@@ -51,10 +55,13 @@ router.post(
   },
 );
 
-router.delete("/appointments/:id", jwtGuard, async (req, res) => {
+router.delete("/appointments/:id", async (req, res) => {
   try {
+    const userId = req.userId!;
     const id = String(req.params["id"]);
-    await db.delete(appointments).where(eq(appointments.id, id));
+    await db.delete(appointments).where(
+      and(eq(appointments.id, id), eq(appointments.userId, userId))
+    );
     res.json({ success: true });
   } catch (err) {
     logger.error({ err }, "Failed to delete appointment");
@@ -136,7 +143,6 @@ async function checkReminders(): Promise<void> {
   }
 }
 
-// Run immediately on startup to recover any missed reminders, then every 15 min
 checkReminders();
 setInterval(checkReminders, 15 * 60 * 1000);
 

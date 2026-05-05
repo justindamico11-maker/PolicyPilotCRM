@@ -15,6 +15,7 @@ export type LeadStage = (typeof LEAD_STAGES)[number];
 
 export const leads = pgTable("leads", {
   id: text("id").primaryKey(),
+  userId: text("user_id"),
   name: text("name").notNull(),
   phone: text("phone").notNull(),
   address: text("address").default("").notNull(),

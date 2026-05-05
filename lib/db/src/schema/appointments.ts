@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 
 export const appointments = pgTable("appointments", {
   id: text("id").primaryKey(),
+  userId: text("user_id"),
   leadId: text("lead_id").notNull(),
   leadName: text("lead_name").notNull(),
   phone: text("phone").notNull(),

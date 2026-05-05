@@ -4,7 +4,6 @@ import { db, leads, LEAD_STAGES } from "@workspace/db";
 import type { LeadStage } from "@workspace/db";
 import { randomUUID } from "crypto";
 import { logger } from "../lib/logger";
-import { jwtGuard } from "../middleware/rateLimit";
 
 const router = Router();
 
@@ -14,6 +13,7 @@ function validateStage(stage: unknown): stage is LeadStage {
 
 router.get("/leads", async (req, res) => {
   try {
+    const userId = req.userId!;
     const { stage, search } = req.query as { stage?: string; search?: string };
 
     if (stage && !validateStage(stage)) {
@@ -22,7 +22,7 @@ router.get("/leads", async (req, res) => {
     }
 
     let query = db.select().from(leads).$dynamic();
-    const conditions = [];
+    const conditions = [eq(leads.userId, userId)];
     if (stage) conditions.push(eq(leads.stage, stage as LeadStage));
     if (search) {
       conditions.push(
@@ -30,10 +30,10 @@ router.get("/leads", async (req, res) => {
           ilike(leads.name, `%${search}%`),
           ilike(leads.phone, `%${search}%`),
           ilike(leads.address, `%${search}%`),
-        ),
+        )!,
       );
     }
-    if (conditions.length > 0) query = query.where(and(...conditions));
+    query = query.where(and(...conditions));
     const result = await query.orderBy(leads.createdAt);
     res.json(result.map(serializeLead));
   } catch (err) {
@@ -44,18 +44,19 @@ router.get("/leads", async (req, res) => {
 
 router.post("/leads", async (req, res) => {
   try {
+    const userId = req.userId!;
     const body = req.body;
     if (!body.name || !body.phone) {
       res.status(400).json({ error: "name and phone are required" });
       return;
     }
     const stage: LeadStage = validateStage(body.stage) ? body.stage : "New Lead";
-    // Accept a caller-provided id (e.g. from mobile) or generate one
     const id = body.id && typeof body.id === "string" && body.id.length > 0
       ? body.id
       : randomUUID();
     const [lead] = await db.insert(leads).values({
       id,
+      userId,
       name: String(body.name),
       phone: String(body.phone),
       address: body.address ? String(body.address) : "",
@@ -74,6 +75,7 @@ router.post("/leads", async (req, res) => {
 
 router.post("/leads/import", async (req, res) => {
   try {
+    const userId = req.userId!;
     const { leads: rows } = req.body as { leads: unknown[] };
     if (!Array.isArray(rows)) {
       res.status(400).json({ error: "leads array is required" });
@@ -89,6 +91,7 @@ router.post("/leads/import", async (req, res) => {
         const stage: LeadStage = validateStage(r.stage) ? r.stage : "New Lead";
         await db.insert(leads).values({
           id: randomUUID(),
+          userId,
           name: String(r.name),
           phone: String(r.phone),
           address: r.address ? String(r.address) : "",
@@ -111,8 +114,9 @@ router.post("/leads/import", async (req, res) => {
   }
 });
 
-router.post("/leads/bulk-sms", jwtGuard, async (req, res) => {
+router.post("/leads/bulk-sms", async (req, res) => {
   try {
+    const userId = req.userId!;
     const { leadIds, message } = req.body as { leadIds: string[]; message: string };
     if (!Array.isArray(leadIds) || leadIds.length === 0 || !message) {
       res.status(400).json({ error: "leadIds and message are required" });
@@ -136,7 +140,9 @@ router.post("/leads/bulk-sms", jwtGuard, async (req, res) => {
     const sentLeadIds: string[] = [];
     for (const leadId of leadIds) {
       try {
-        const [lead] = await db.select().from(leads).where(eq(leads.id, leadId));
+        const [lead] = await db.select().from(leads).where(
+          and(eq(leads.id, leadId), eq(leads.userId, userId))
+        );
         if (!lead) { failed++; continue; }
         await client.messages.create({ body: message, to: lead.phone, from: TWILIO_FROM_NUMBER });
         sent++;
@@ -155,7 +161,10 @@ router.post("/leads/bulk-sms", jwtGuard, async (req, res) => {
 
 router.get("/leads/:id", async (req, res) => {
   try {
-    const [lead] = await db.select().from(leads).where(eq(leads.id, req.params.id));
+    const userId = req.userId!;
+    const [lead] = await db.select().from(leads).where(
+      and(eq(leads.id, req.params.id), eq(leads.userId, userId))
+    );
     if (!lead) { res.status(404).json({ error: "Lead not found" }); return; }
     res.json(serializeLead(lead));
   } catch (err) {
@@ -166,6 +175,7 @@ router.get("/leads/:id", async (req, res) => {
 
 router.put("/leads/:id", async (req, res) => {
   try {
+    const userId = req.userId!;
     const body = req.body;
     if (body.stage !== undefined && !validateStage(body.stage)) {
       res.status(400).json({ error: `Invalid stage: ${body.stage}` });
@@ -188,7 +198,7 @@ router.put("/leads/:id", async (req, res) => {
     const [lead] = await db
       .update(leads)
       .set(update)
-      .where(eq(leads.id, req.params.id))
+      .where(and(eq(leads.id, req.params.id), eq(leads.userId, userId)))
       .returning();
     if (!lead) { res.status(404).json({ error: "Lead not found" }); return; }
     res.json(serializeLead(lead));
@@ -200,7 +210,10 @@ router.put("/leads/:id", async (req, res) => {
 
 router.delete("/leads/:id", async (req, res) => {
   try {
-    await db.delete(leads).where(eq(leads.id, req.params.id));
+    const userId = req.userId!;
+    await db.delete(leads).where(
+      and(eq(leads.id, req.params.id), eq(leads.userId, userId))
+    );
     res.json({ success: true });
   } catch (err) {
     req.log.error({ err }, "Failed to delete lead");
