@@ -704,17 +704,6 @@ function ActivitySection() {
       refetchInterval: 60_000,
     },
   });
-  // Lead spend is recorded weekly, so the spend tile always shows the
-  // current week regardless of which period the agent has selected
-  // for contacts/calls above.
-  const weekInput = useMemo(() => ({ period: "week" as const }), []);
-  const { data: weekData } = useGetActivityDashboard(weekInput, {
-    query: {
-      queryKey: getGetActivityDashboardQueryKey(weekInput),
-      refetchInterval: 60_000,
-    },
-  });
-
   const setSpend = useSetLeadSpend({
     mutation: {
       onSuccess: () => {
@@ -735,10 +724,13 @@ function ActivitySection() {
     total: 0, contacted: 0, voicemail: 0, noAnswer: 0,
     appointmentSet: 0, wrongNumber: 0, untagged: 0,
   };
-  // Spend metrics always reflect the current week — see weekInput above.
-  const spend = weekData?.spend ?? 0;
-  const leadsAdded = weekData?.leadsAdded ?? 0;
-  const costPerLead = weekData?.costPerLead ?? 0;
+  // Spend metrics follow the active period. The backend prorates the
+  // weekly spend record by the overlap fraction (1/7 for a single day,
+  // sum-of-weeks for a month), so the tile always shows the right
+  // amount for the chosen window.
+  const spend = data?.spend ?? 0;
+  const leadsAdded = data?.leadsAdded ?? 0;
+  const costPerLead = data?.costPerLead ?? 0;
   // Whether the agent has imported a manual lead count for this week.
   const manualLeadsCount =
     typeof spendRow?.leadsCount === "number" ? spendRow.leadsCount : null;
@@ -869,7 +861,7 @@ function ActivitySection() {
           <div className="flex items-center justify-between mb-1">
             <div className="flex items-center gap-2">
               <Banknote className="w-4 h-4 text-emerald-600" />
-              <h2 className="text-sm font-semibold text-foreground">Lead Spend — This Week</h2>
+              <h2 className="text-sm font-semibold text-foreground">Lead Spend — {subTitle}</h2>
             </div>
             {!editingSpend && (
               <Button
@@ -884,9 +876,12 @@ function ActivitySection() {
             )}
           </div>
           <p className="text-xs text-muted-foreground mb-3">
-            What you spent acquiring leads this week (Mon–Sun) and how
-            many leads you bought. Leave the leads field blank to use
-            the auto-count from your Pipeline.
+            {period === "day"
+              ? "Today's share of this week's lead spend (weekly total ÷ 7)."
+              : period === "week"
+              ? "What you spent acquiring leads this week (Mon–Sun)."
+              : "Sum of weekly spend records overlapping this month."}
+            {" "}You enter the totals weekly — daily/monthly are calculated.
           </p>
           {editingSpend ? (
             <div className="space-y-2 mb-3">
@@ -953,8 +948,8 @@ function ActivitySection() {
             <Row
               label={
                 manualLeadsCount !== null
-                  ? "Leads this week (imported)"
-                  : "Leads added this week"
+                  ? `Leads ${sub} (imported)`
+                  : `Leads added ${sub}`
               }
               value={leadsAdded.toString()}
             />

@@ -159,13 +159,17 @@ router.get("/dashboard/activity", async (req, res) => {
     const autoLeadsAdded = Number(leadsAddedRow?.count ?? 0);
 
     // Spend — sum of weekly rows whose week [weekStart, weekStart+7)
-    // overlaps the window. Lead spend is a personal cost so we don't
-    // aggregate across the team. We compute "weekStart + 7 days" in
-    // SQL via interval arithmetic so the index on week_start can still
-    // be used for the `< end` clause. We also pull `leadsCount` so a
-    // manually-entered import overrides the auto-count.
+    // overlaps the window, prorated by the overlap so a single day
+    // gets 1/7 of the week's spend, a full week gets 100%, and a month
+    // sums all overlapping weeks (boundary weeks at fractional weight).
+    // Lead spend is a personal cost so we don't aggregate across the
+    // team. We compute "weekStart + 7 days" in SQL via interval
+    // arithmetic so the index on week_start can still be used for the
+    // `< end` clause. `leadsCount` rides along so a manually-entered
+    // import can override the auto-count (also prorated).
     const spendRows = await db
       .select({
+        weekStart: leadSpend.weekStart,
         amountCents: leadSpend.amountCents,
         leadsCount: leadSpend.leadsCount,
       })
@@ -177,17 +181,36 @@ router.get("/dashboard/activity", async (req, res) => {
           sql`${leadSpend.weekStart} + interval '7 days' > ${start}`,
         ),
       );
-    const spendCents = spendRows.reduce((acc, r) => acc + (r.amountCents ?? 0), 0);
+
+    const MS_PER_DAY = 24 * 60 * 60 * 1000;
+    /** Fraction of the week [ws, ws+7) that lies inside [start, end). */
+    const weekOverlapFraction = (ws: Date): number => {
+      const weekEnd = new Date(ws.getTime() + 7 * MS_PER_DAY);
+      const overlapStart = ws < start ? start : ws;
+      const overlapEnd = weekEnd > end ? end : weekEnd;
+      const overlapMs = overlapEnd.getTime() - overlapStart.getTime();
+      if (overlapMs <= 0) return 0;
+      return overlapMs / (7 * MS_PER_DAY);
+    };
+
+    let spendCents = 0;
+    let manualLeadsProrated = 0;
+    let anyManual = false;
+    for (const r of spendRows) {
+      const f = weekOverlapFraction(r.weekStart);
+      spendCents += (r.amountCents ?? 0) * f;
+      if (typeof r.leadsCount === "number") {
+        anyManual = true;
+        manualLeadsProrated += r.leadsCount * f;
+      }
+    }
     const spend = spendCents / 100;
-    // If the agent recorded a manual import count for any week in the
-    // window, sum those (a month-long window may cover several weeks).
-    // Otherwise fall back to the auto-count of leads created. Never
-    // mix the two so cost-per-lead stays meaningful.
-    const manualCounts = spendRows
-      .map((r) => r.leadsCount)
-      .filter((n): n is number => typeof n === "number");
-    const leadsAdded = manualCounts.length > 0
-      ? manualCounts.reduce((a, b) => a + b, 0)
+    // If any overlapping week has a manually-entered count, the manual
+    // numbers win (also prorated). Otherwise fall back to the auto-
+    // count from the leads table. Never mix the two so cost-per-lead
+    // stays meaningful. Round at the end so the UI shows whole leads.
+    const leadsAdded = anyManual
+      ? Math.round(manualLeadsProrated)
       : autoLeadsAdded;
     const costPerLead = leadsAdded > 0 ? spend / leadsAdded : 0;
 
