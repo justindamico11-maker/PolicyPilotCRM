@@ -1,5 +1,6 @@
 import { Link } from "wouter";
 import { Users, Calendar, Sparkles, Zap } from "lucide-react";
+import ThemeToggle from "@/components/ThemeToggle";
 
 export default function LandingPage() {
   return (
@@ -12,6 +13,7 @@ export default function LandingPage() {
         </div>
         <span className="font-mono-label text-muted-foreground ml-2">v1.0</span>
         <div className="flex-1" />
+        <ThemeToggle variant="header" className="w-9 h-9" />
         <Link href="/sign-in">
           <button className="text-sm text-muted-foreground hover:text-foreground transition-colors px-3 py-1.5">
             Sign in
