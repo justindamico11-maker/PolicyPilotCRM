@@ -605,77 +605,6 @@ export default function LeadDetail() {
           flip is logged in the activity timeline below.
           Sold / Cancelled are special: they open a small modal to capture
           the policy's annual premium, which feeds the Dashboard's roll-up. */}
-      <div className="bg-card border rounded-xl p-4 mb-4">
-        <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-2 block">Outcome</Label>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {(["sold", "in_progress", "dead", "cancelled"] as LeadStatus[]).map((s) => {
-            const meta = STATUS_META[s];
-            const active = currentStatus === s;
-            const Icon = meta.icon;
-            const isSale = s === "sold" || s === "cancelled";
-            const onClick = () => {
-              if (!isSale) {
-                setStatus(s);
-                return;
-              }
-              if (active) {
-                // Tapping the active Sold/Cancelled clears it (and zeros the
-                // premium) without prompting — same toggle UX as the others.
-                markSaleMut.mutate(
-                  { id: id!, data: { status: null } },
-                  {
-                    onSuccess: () => {
-                      invalidate();
-                      qc.invalidateQueries({ queryKey: ["lead-activity", id] });
-                      qc.invalidateQueries({ queryKey: ["/api/dashboard/sales"] });
-                      toast({ title: "Status cleared" });
-                    },
-                    onError: () => toast({ title: "Failed to update", variant: "destructive" }),
-                  },
-                );
-                return;
-              }
-              // Seed the dialog with whatever premium is already on the lead
-              // (if any) so re-confirming a value is one click.
-              const existingCents = (lead as unknown as { annualPremiumCents?: number | null }).annualPremiumCents;
-              setSalePremium(existingCents != null ? String(existingCents / 100) : "");
-              setSaleStatus(s as "sold" | "cancelled");
-              setSaleOpen(true);
-            };
-            return (
-              <button
-                key={s}
-                type="button"
-                onClick={onClick}
-                disabled={updateMut.isPending || markSaleMut.isPending}
-                aria-pressed={active}
-                data-testid={`status-toggle-${s}`}
-                className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition-all disabled:opacity-60 ${active ? meta.buttonOn : meta.buttonOff}`}
-              >
-                <Icon className={`w-4 h-4 ${active && s === "in_progress" ? "animate-spin" : ""}`} />
-                {meta.label}
-              </button>
-            );
-          })}
-        </div>
-        {/* Show the recorded premium when present so the agent has visible
-            confirmation that the dashboard will pick up this lead. */}
-        {(() => {
-          const cents = (lead as unknown as { annualPremiumCents?: number | null }).annualPremiumCents;
-          if (cents == null || (currentStatus !== "sold" && currentStatus !== "cancelled")) return null;
-          const dollars = cents / 100;
-          const fmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: dollars % 1 === 0 ? 0 : 2 });
-          return (
-            <p className="mt-3 text-xs text-muted-foreground" data-testid="sale-premium-display">
-              Annual premium recorded:{" "}
-              <span className="font-semibold text-foreground">{fmt.format(dollars)}</span>
-            </p>
-          );
-        })()}
-        <p className="mt-2 text-[11px] text-muted-foreground/80">
-          Tap the active label again to clear it. Sold &amp; Cancelled prompt for an annual premium so totals roll up on your dashboard.
-        </p>
-      </div>
       {/* Unified Activity — composer + chronological feed of notes/calls/texts */}
       <div className="bg-card border rounded-xl p-4 mb-4">
         <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-2">
@@ -903,7 +832,6 @@ export default function LeadDetail() {
         )}
       </div>
 
-
       {/* Stage selector + Fresh/Aged label */}
       <div className="bg-card border rounded-xl p-4 mb-4 space-y-4">
         <div>
@@ -952,6 +880,78 @@ export default function LeadDetail() {
             </button>
           </div>
         </div>
+      </div>
+
+      <div className="bg-card border rounded-xl p-4 mb-4">
+        <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-2 block">Outcome</Label>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {(["sold", "in_progress", "dead", "cancelled"] as LeadStatus[]).map((s) => {
+            const meta = STATUS_META[s];
+            const active = currentStatus === s;
+            const Icon = meta.icon;
+            const isSale = s === "sold" || s === "cancelled";
+            const onClick = () => {
+              if (!isSale) {
+                setStatus(s);
+                return;
+              }
+              if (active) {
+                // Tapping the active Sold/Cancelled clears it (and zeros the
+                // premium) without prompting — same toggle UX as the others.
+                markSaleMut.mutate(
+                  { id: id!, data: { status: null } },
+                  {
+                    onSuccess: () => {
+                      invalidate();
+                      qc.invalidateQueries({ queryKey: ["lead-activity", id] });
+                      qc.invalidateQueries({ queryKey: ["/api/dashboard/sales"] });
+                      toast({ title: "Status cleared" });
+                    },
+                    onError: () => toast({ title: "Failed to update", variant: "destructive" }),
+                  },
+                );
+                return;
+              }
+              // Seed the dialog with whatever premium is already on the lead
+              // (if any) so re-confirming a value is one click.
+              const existingCents = (lead as unknown as { annualPremiumCents?: number | null }).annualPremiumCents;
+              setSalePremium(existingCents != null ? String(existingCents / 100) : "");
+              setSaleStatus(s as "sold" | "cancelled");
+              setSaleOpen(true);
+            };
+            return (
+              <button
+                key={s}
+                type="button"
+                onClick={onClick}
+                disabled={updateMut.isPending || markSaleMut.isPending}
+                aria-pressed={active}
+                data-testid={`status-toggle-${s}`}
+                className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition-all disabled:opacity-60 ${active ? meta.buttonOn : meta.buttonOff}`}
+              >
+                <Icon className={`w-4 h-4 ${active && s === "in_progress" ? "animate-spin" : ""}`} />
+                {meta.label}
+              </button>
+            );
+          })}
+        </div>
+        {/* Show the recorded premium when present so the agent has visible
+            confirmation that the dashboard will pick up this lead. */}
+        {(() => {
+          const cents = (lead as unknown as { annualPremiumCents?: number | null }).annualPremiumCents;
+          if (cents == null || (currentStatus !== "sold" && currentStatus !== "cancelled")) return null;
+          const dollars = cents / 100;
+          const fmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: dollars % 1 === 0 ? 0 : 2 });
+          return (
+            <p className="mt-3 text-xs text-muted-foreground" data-testid="sale-premium-display">
+              Annual premium recorded:{" "}
+              <span className="font-semibold text-foreground">{fmt.format(dollars)}</span>
+            </p>
+          );
+        })()}
+        <p className="mt-2 text-[11px] text-muted-foreground/80">
+          Tap the active label again to clear it. Sold &amp; Cancelled prompt for an annual premium so totals roll up on your dashboard.
+        </p>
       </div>
 
       {/* Save as contact */}
