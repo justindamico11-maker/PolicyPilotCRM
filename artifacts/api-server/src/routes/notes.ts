@@ -187,6 +187,63 @@ router.post("/leads/:id/notes", async (req, res) => {
   }
 });
 
+router.patch("/leads/:id/notes/:noteId", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    const leadId = req.params.id;
+    const noteId = Number(req.params.noteId);
+    if (!Number.isFinite(noteId)) {
+      res.status(400).json({ error: "Invalid note id" });
+      return;
+    }
+    const content = String(req.body?.content ?? "").trim();
+    if (!content) {
+      res.status(400).json({ error: "Note content is required" });
+      return;
+    }
+
+    const visibleIds = await getVisibleUserIds(userId);
+    const [lead] = await db
+      .select({ id: leads.id })
+      .from(leads)
+      .where(and(eq(leads.id, leadId), inArray(leads.userId, visibleIds)));
+    if (!lead) {
+      res.status(404).json({ error: "Lead not found" });
+      return;
+    }
+
+    const [existing] = await db
+      .select()
+      .from(leadNotes)
+      .where(and(eq(leadNotes.id, noteId), eq(leadNotes.leadId, leadId)));
+    if (!existing) {
+      res.status(404).json({ error: "Note not found" });
+      return;
+    }
+    // Only the original author can edit their own note.
+    if (existing.authorUserId !== userId) {
+      res.status(403).json({ error: "You can only edit your own notes" });
+      return;
+    }
+
+    const [updated] = await db
+      .update(leadNotes)
+      .set({ content })
+      .where(eq(leadNotes.id, noteId))
+      .returning();
+
+    res.json({
+      id: updated!.id,
+      leadId: updated!.leadId,
+      content: updated!.content,
+      createdAt: updated!.createdAt.toISOString(),
+    });
+  } catch (err) {
+    req.log.error({ err }, "Failed to edit note");
+    res.status(500).json({ error: "Failed to edit note" });
+  }
+});
+
 router.delete("/leads/:id/notes/:noteId", async (req, res) => {
   try {
     const userId = req.userId!;

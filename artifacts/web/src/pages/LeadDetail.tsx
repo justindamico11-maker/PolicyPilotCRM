@@ -243,6 +243,25 @@ export default function LeadDetail() {
     onError: () => toast({ title: "Failed to delete note", variant: "destructive" }),
   });
 
+  // Edit-in-place: tracks which note row is currently in edit mode plus
+  // its draft buffer so we can save/cancel without a modal.
+  const [editingNoteId, setEditingNoteId] = useState<number | null>(null);
+  const [editingNoteDraft, setEditingNoteDraft] = useState("");
+  const editNote = useMutation({
+    mutationFn: ({ noteId, content }: { noteId: number; content: string }) =>
+      customFetch(`/api/leads/${id}/notes/${noteId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content }),
+      }),
+    onSuccess: () => {
+      setEditingNoteId(null);
+      setEditingNoteDraft("");
+      qc.invalidateQueries({ queryKey: notesKey });
+    },
+    onError: () => toast({ title: "Failed to save note", variant: "destructive" }),
+  });
+
   if (isLoading) return <div className="flex items-center justify-center h-64 text-muted-foreground text-sm">Loading...</div>;
   if (!lead) return <div className="flex items-center justify-center h-64 text-muted-foreground text-sm">Lead not found</div>;
 
@@ -262,9 +281,21 @@ export default function LeadDetail() {
     | { kind: "activity"; createdAt: string; data: ActivityEntry }
     | { kind: "legacyNote"; createdAt: string; content: string };
 
+  // The most recent outcome (status_change) gets pinned to the very top
+  // of the feed regardless of when it was logged, so an agent can see at
+  // a glance whether the lead is Sold / In Progress / Dead. We pluck it
+  // out here and exclude it from the chronological list below to avoid
+  // showing the same row twice.
+  const sortedStatusChanges = [...activity]
+    .filter((a) => a.type === "status_change")
+    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+  const pinnedOutcome = sortedStatusChanges[0] ?? null;
+
   const feed: FeedItem[] = [
     ...leadNotes.map<FeedItem>((n) => ({ kind: "note", createdAt: n.createdAt, data: n })),
-    ...activity.map<FeedItem>((a) => ({ kind: "activity", createdAt: a.createdAt, data: a })),
+    ...activity
+      .filter((a) => !pinnedOutcome || a.id !== pinnedOutcome.id)
+      .map<FeedItem>((a) => ({ kind: "activity", createdAt: a.createdAt, data: a })),
   ];
   // Preserve any legacy free-text note that was saved before the threaded
   // notes UI existed, so we don't silently lose data. Shown as the oldest
@@ -644,9 +675,50 @@ export default function LeadDetail() {
           Type <span className="font-mono">@</span> to tag a teammate. Calls and texts also appear below automatically.
         </p>
 
+        {/* Pinned outcome — most recent status_change, always rendered at
+            the very top of the feed regardless of its timestamp. */}
+        {pinnedOutcome && (() => {
+          const raw = (pinnedOutcome.content ?? "").toLowerCase();
+          const meta = (raw === "sold" || raw === "in_progress" || raw === "dead")
+            ? STATUS_META[raw as LeadStatus]
+            : null;
+          const Icon = meta?.icon ?? Tag;
+          const labelText = meta ? `Marked as ${meta.label}` : "Status cleared";
+          const dotColor = meta?.feedDot ?? "text-muted-foreground";
+          const bg =
+            raw === "sold" ? "bg-green-50 dark:bg-green-950/30 border-green-200 dark:border-green-900" :
+            raw === "dead" ? "bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900" :
+            raw === "in_progress" ? "bg-yellow-50 dark:bg-yellow-950/30 border-yellow-200 dark:border-yellow-900" :
+            "bg-muted/40 border-border";
+          return (
+            <div
+              className={`flex items-start gap-3 rounded-lg border p-3 mb-2 ${bg}`}
+              data-testid="pinned-outcome"
+            >
+              <div className={`mt-0.5 shrink-0 ${dotColor}`}>
+                <Icon className="w-4 h-4" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-foreground flex items-center gap-2">
+                  {labelText}
+                  <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-background/70 text-muted-foreground border">
+                    Pinned · Outcome
+                  </span>
+                </p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {pinnedOutcome.userName && <>by {pinnedOutcome.userName} · </>}
+                  {new Date(pinnedOutcome.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                </p>
+              </div>
+            </div>
+          );
+        })()}
+
         {feed.length === 0 ? (
           <p className="text-xs text-muted-foreground italic">
-            Nothing here yet. Add the first note above, or call/text the lead.
+            {pinnedOutcome
+              ? "No notes, calls, or texts yet."
+              : "Nothing here yet. Add the first note above, or call/text the lead."}
           </p>
         ) : (
           <div className="space-y-2">
@@ -673,20 +745,77 @@ export default function LeadDetail() {
                               month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
                             })}
                           </p>
-                          <button
-                            onClick={() => {
-                              if (confirm("Delete this note?")) deleteNote.mutate(n.id);
-                            }}
-                            className="text-muted-foreground hover:text-destructive transition-colors"
-                            aria-label="Delete note"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
+                          {/* Edit/delete are only offered to the original author. */}
+                          {profile?.id === n.authorUserId && editingNoteId !== n.id && (
+                            <>
+                              <button
+                                onClick={() => {
+                                  setEditingNoteId(n.id);
+                                  setEditingNoteDraft(n.content);
+                                }}
+                                className="text-muted-foreground hover:text-primary transition-colors"
+                                aria-label="Edit note"
+                                data-testid={`button-edit-note-${n.id}`}
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={() => {
+                                  if (confirm("Delete this note?")) deleteNote.mutate(n.id);
+                                }}
+                                className="text-muted-foreground hover:text-destructive transition-colors"
+                                aria-label="Delete note"
+                                data-testid={`button-delete-note-${n.id}`}
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
                         </div>
                       </div>
-                      <p className="text-sm text-foreground whitespace-pre-wrap break-words">
-                        {n.content}
-                      </p>
+                      {editingNoteId === n.id ? (
+                        <div className="space-y-2">
+                          <Textarea
+                            rows={3}
+                            value={editingNoteDraft}
+                            onChange={(e) => setEditingNoteDraft(e.target.value)}
+                            className="text-sm"
+                            data-testid={`input-edit-note-${n.id}`}
+                          />
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setEditingNoteId(null);
+                                setEditingNoteDraft("");
+                              }}
+                            >
+                              Cancel
+                            </Button>
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                const next = editingNoteDraft.trim();
+                                if (!next || next === n.content) {
+                                  setEditingNoteId(null);
+                                  setEditingNoteDraft("");
+                                  return;
+                                }
+                                editNote.mutate({ noteId: n.id, content: next });
+                              }}
+                              disabled={editNote.isPending || !editingNoteDraft.trim()}
+                              data-testid={`button-save-note-${n.id}`}
+                            >
+                              {editNote.isPending ? "Saving…" : "Save"}
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="text-sm text-foreground whitespace-pre-wrap break-words">
+                          {n.content}
+                        </p>
+                      )}
                       {n.mentions && n.mentions.length > 0 && (
                         <div className="mt-2 flex flex-wrap gap-1.5">
                           {n.mentions.map((m) => (
