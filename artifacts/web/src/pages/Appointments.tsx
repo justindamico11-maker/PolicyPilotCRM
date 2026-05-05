@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Calendar as CalendarIcon,
   Phone,
@@ -41,6 +41,7 @@ import {
   type AppointmentReminder,
 } from "@workspace/api-client-react";
 import { GoogleCalendarBanner } from "@/components/GoogleCalendarBanner";
+import CopyButton from "@/components/CopyButton";
 import { cn } from "@/lib/utils";
 import {
   Dialog,
@@ -68,6 +69,33 @@ export default function AppointmentsPage() {
   // grid or the side list) opens a read-only summary with quick
   // actions (call / text / open lead / edit / mark done / cancel).
   const [viewing, setViewing] = useState<Appt | null>(null);
+  // Inline phone editor inside the detail dialog. We keep a draft
+  // buffer so the user can tweak the number and either commit (blur or
+  // Save) or revert (Cancel) without going through the full Edit dialog.
+  const [phoneDraft, setPhoneDraft] = useState("");
+  // Reset the draft whenever the dialog opens (or switches appts) so
+  // it always reflects the persisted value, never a stale buffer.
+  useEffect(() => {
+    setPhoneDraft(viewing?.phone ?? "");
+  }, [viewing?.id, viewing?.phone]);
+  const phoneDirty = !!viewing && phoneDraft.trim() !== (viewing.phone ?? "").trim();
+  const savePhone = () => {
+    if (!viewing || !phoneDirty) return;
+    const next = phoneDraft.trim();
+    updateMut.mutate(
+      { id: viewing.id, data: { phone: next } },
+      {
+        onSuccess: (updated) => {
+          // Mirror the saved value back into both the dialog state
+          // and the cached list so reopening shows the latest number.
+          setViewing(updated as Appt);
+          qc.invalidateQueries({ queryKey: getListAppointmentsQueryKey() });
+          toast({ title: "Phone updated" });
+        },
+        onError: () => toast({ title: "Failed to update phone", variant: "destructive" }),
+      },
+    );
+  };
 
   // Edit dialog state. `editing` doubles as the open flag; while it
   // is non-null we render the controlled form bound to these fields.
@@ -865,18 +893,68 @@ export default function AppointmentsPage() {
                 </div>
 
                 <div className="space-y-2 text-sm">
-                  <div className="flex items-start gap-2">
-                    <Phone className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
-                    {hasPhone ? (
-                      <a
-                        href={`tel:${phoneDigits}`}
-                        className="text-primary hover:underline break-all"
-                        data-testid="appt-detail-call-link"
-                      >
-                        {v.phone}
-                      </a>
-                    ) : (
-                      <span className="text-muted-foreground">No phone</span>
+                  <div>
+                    <Label className="text-xs text-muted-foreground mb-1 flex items-center gap-1.5">
+                      <Phone className="w-3.5 h-3.5" /> Phone
+                    </Label>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        type="tel"
+                        value={phoneDraft}
+                        onChange={(e) => setPhoneDraft(e.target.value)}
+                        onBlur={savePhone}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            (e.target as HTMLInputElement).blur();
+                          } else if (e.key === "Escape") {
+                            setPhoneDraft(v.phone ?? "");
+                          }
+                        }}
+                        placeholder="No phone"
+                        className="flex-1"
+                        data-testid="input-appt-phone"
+                      />
+                      {hasPhone && (
+                        <CopyButton value={v.phone} label="Phone" testId="copy-appt-phone" />
+                      )}
+                      {hasPhone && (
+                        <Button
+                          asChild
+                          variant="outline"
+                          size="icon"
+                          className="h-9 w-9 shrink-0"
+                          title="Call"
+                        >
+                          <a
+                            href={`tel:${phoneDigits}`}
+                            data-testid="appt-detail-call-link"
+                          >
+                            <Phone className="w-4 h-4" />
+                          </a>
+                        </Button>
+                      )}
+                    </div>
+                    {phoneDirty && (
+                      <div className="mt-1.5 flex items-center gap-2 text-[11px] text-muted-foreground">
+                        <span>Unsaved change</span>
+                        <button
+                          type="button"
+                          onClick={savePhone}
+                          disabled={updateMut.isPending}
+                          className="text-primary font-medium hover:underline disabled:opacity-60"
+                          data-testid="save-appt-phone"
+                        >
+                          {updateMut.isPending ? "Saving…" : "Save"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPhoneDraft(v.phone ?? "")}
+                          className="text-muted-foreground hover:text-foreground"
+                        >
+                          Cancel
+                        </button>
+                      </div>
                     )}
                   </div>
                   {v.address && (
