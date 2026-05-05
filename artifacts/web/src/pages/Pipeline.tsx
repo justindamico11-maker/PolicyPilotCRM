@@ -23,12 +23,12 @@ import type { Lead } from "@workspace/api-client-react";
 const STAGES = ["New Lead", "Contacted", "Appt Set", "Presented", "Closed Won", "Not Interested"] as const;
 
 const STAGE_COLORS: Record<string, string> = {
-  "New Lead": "bg-blue-100 text-blue-800 border-blue-200",
-  "Contacted": "bg-yellow-100 text-yellow-800 border-yellow-200",
-  "Appt Set": "bg-purple-100 text-purple-800 border-purple-200",
-  "Presented": "bg-orange-100 text-orange-800 border-orange-200",
-  "Closed Won": "bg-green-100 text-green-800 border-green-200",
-  "Not Interested": "bg-gray-100 text-gray-600 border-gray-200",
+  "New Lead": "bg-[hsl(220,40%,96%)] text-[hsl(220,50%,28%)] border-[hsl(220,30%,86%)]",
+  "Contacted": "bg-[hsl(38,55%,94%)] text-[hsl(35,55%,32%)] border-[hsl(38,40%,84%)]",
+  "Appt Set": "bg-[hsl(280,30%,95%)] text-[hsl(280,40%,32%)] border-[hsl(280,25%,86%)]",
+  "Presented": "bg-[hsl(20,55%,94%)] text-[hsl(20,55%,32%)] border-[hsl(20,40%,84%)]",
+  "Closed Won": "bg-[hsl(158,40%,93%)] text-[hsl(158,55%,24%)] border-[hsl(158,30%,80%)]",
+  "Not Interested": "bg-[hsl(35,15%,94%)] text-[hsl(220,10%,42%)] border-[hsl(35,15%,86%)]",
 };
 
 export default function Pipeline() {
@@ -99,16 +99,24 @@ export default function Pipeline() {
   return (
     <div className="flex flex-col h-full">
       {/* Header */}
-      <div className="border-b bg-white px-6 py-4 flex items-center gap-4">
+      <div className="border-b border-card-border bg-card px-8 py-6 flex items-end gap-6">
         <div>
-          <h1 className="text-xl font-bold text-foreground">Pipeline</h1>
-          <p className="text-sm text-muted-foreground">{leads.length} total leads</p>
+          <div className="text-[10px] uppercase tracking-[0.22em] text-muted-foreground mb-1.5">
+            Workspace
+          </div>
+          <h1 className="font-display text-3xl text-foreground leading-none">Pipeline</h1>
+          <div className="mt-2 flex items-center gap-2">
+            <div className="w-6 h-px bg-[hsl(38,65%,55%)]" />
+            <p className="text-xs text-muted-foreground">
+              {leads.length} {leads.length === 1 ? "lead" : "leads"} in your book
+            </p>
+          </div>
         </div>
-        <div className="flex-1 max-w-sm">
+        <div className="flex-1 max-w-sm ml-6">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
-              className="pl-9"
+              className="pl-9 bg-background"
               placeholder="Search leads..."
               value={search}
               onChange={e => setSearch(e.target.value)}
@@ -131,31 +139,38 @@ export default function Pipeline() {
 
       {/* Stats bar */}
       {stats && (
-        <div className="border-b bg-muted/30 px-6 py-3 flex gap-6 overflow-x-auto">
+        <div className="border-b border-card-border bg-secondary/40 px-8 py-4 flex gap-10 overflow-x-auto">
           {STAGES.map(stage => (
-            <div key={stage} className="flex-shrink-0 text-center">
-              <div className="text-lg font-bold text-foreground">{stats.byStage?.[stage] ?? 0}</div>
-              <div className="text-xs text-muted-foreground whitespace-nowrap">{stage}</div>
+            <div key={stage} className="flex-shrink-0">
+              <div className="font-display text-2xl text-foreground leading-none">
+                {stats.byStage?.[stage] ?? 0}
+              </div>
+              <div className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground whitespace-nowrap mt-1.5">
+                {stage}
+              </div>
             </div>
           ))}
         </div>
       )}
 
       {/* Stage filter tabs */}
-      <div className="border-b bg-white px-6 flex gap-1 overflow-x-auto">
+      <div className="border-b border-card-border bg-card px-8 flex gap-6 overflow-x-auto">
         {["All", ...STAGES].map(stage => (
           <button
             key={stage}
             onClick={() => setActiveStage(stage)}
-            className={`px-3 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition-colors ${
+            className={`relative py-3.5 text-sm whitespace-nowrap transition-colors ${
               activeStage === stage
-                ? "border-primary text-primary"
-                : "border-transparent text-muted-foreground hover:text-foreground"
+                ? "text-foreground font-medium"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
             {stage}
             {stage !== "All" && stats?.byStage?.[stage] !== undefined && (
-              <span className="ml-1.5 text-xs opacity-70">({stats.byStage[stage]})</span>
+              <span className="ml-1.5 text-xs opacity-60">({stats.byStage[stage]})</span>
+            )}
+            {activeStage === stage && (
+              <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[hsl(38,65%,55%)]" />
             )}
           </button>
         ))}
