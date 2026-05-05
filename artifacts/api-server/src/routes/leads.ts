@@ -200,6 +200,22 @@ router.put("/leads/:id", async (req, res) => {
     if (body.smsSent !== undefined) update.smsSent = Boolean(body.smsSent);
     if (body.called !== undefined) update.called = Boolean(body.called);
 
+    // Customer / Beneficiary / Policy / Health fields (all optional text)
+    const TEXT_FIELDS = [
+      "dateOfBirth", "email", "secondaryPhone", "gender", "maritalStatus",
+      "occupation", "employer", "annualIncome", "ssnLast4",
+      "beneficiaryName", "beneficiaryRelationship", "beneficiaryDob",
+      "policyNumber", "carrier", "productType", "coverageAmount",
+      "premiumAmount", "premiumFrequency", "effectiveDate",
+      "expirationDate", "applicationDate",
+      "height", "weight", "tobaccoUse", "medicalConditions", "medications",
+      "priorSurgeries", "familyMedicalHistory",
+      "doctorName", "doctorPhone", "lastPhysicalDate",
+    ] as const;
+    for (const f of TEXT_FIELDS) {
+      if (body[f] !== undefined) (update as Record<string, unknown>)[f] = String(body[f] ?? "");
+    }
+
     const visibleIds = await getVisibleUserIds(userId);
     const [lead] = await db
       .update(leads)

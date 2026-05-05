@@ -26,6 +26,46 @@ export const leads = pgTable("leads", {
   isContact: boolean("is_contact").default(false).notNull(),
   smsSent: boolean("sms_sent").default(false).notNull(),
   called: boolean("called").default(false).notNull(),
+
+  // ── Customer details ─────────────────────────────────────────────
+  dateOfBirth: text("date_of_birth").default("").notNull(),
+  email: text("email").default("").notNull(),
+  secondaryPhone: text("secondary_phone").default("").notNull(),
+  gender: text("gender").default("").notNull(),
+  maritalStatus: text("marital_status").default("").notNull(),
+  occupation: text("occupation").default("").notNull(),
+  employer: text("employer").default("").notNull(),
+  annualIncome: text("annual_income").default("").notNull(),
+  ssnLast4: text("ssn_last4").default("").notNull(),
+
+  // ── Beneficiary ──────────────────────────────────────────────────
+  beneficiaryName: text("beneficiary_name").default("").notNull(),
+  beneficiaryRelationship: text("beneficiary_relationship").default("").notNull(),
+  beneficiaryDob: text("beneficiary_dob").default("").notNull(),
+
+  // ── Policy info ──────────────────────────────────────────────────
+  policyNumber: text("policy_number").default("").notNull(),
+  carrier: text("carrier").default("").notNull(),
+  productType: text("product_type").default("").notNull(),
+  coverageAmount: text("coverage_amount").default("").notNull(),
+  premiumAmount: text("premium_amount").default("").notNull(),
+  premiumFrequency: text("premium_frequency").default("").notNull(),
+  effectiveDate: text("effective_date").default("").notNull(),
+  expirationDate: text("expiration_date").default("").notNull(),
+  applicationDate: text("application_date").default("").notNull(),
+
+  // ── Health & medical ─────────────────────────────────────────────
+  height: text("height").default("").notNull(),
+  weight: text("weight").default("").notNull(),
+  tobaccoUse: text("tobacco_use").default("").notNull(),
+  medicalConditions: text("medical_conditions").default("").notNull(),
+  medications: text("medications").default("").notNull(),
+  priorSurgeries: text("prior_surgeries").default("").notNull(),
+  familyMedicalHistory: text("family_medical_history").default("").notNull(),
+  doctorName: text("doctor_name").default("").notNull(),
+  doctorPhone: text("doctor_phone").default("").notNull(),
+  lastPhysicalDate: text("last_physical_date").default("").notNull(),
+
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });

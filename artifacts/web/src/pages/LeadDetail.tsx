@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
+import InsurancePolicyEditor from "@/components/InsurancePolicyEditor";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   useGetLead,
@@ -280,6 +281,9 @@ export default function LeadDetail() {
           </div>
         ) : null)}
       </div>
+
+      {/* Insurance / Customer / Policy / Health */}
+      <InsurancePolicyEditor lead={lead as unknown as Record<string, unknown>} />
 
       {/* Notes */}
       <div className="bg-white border rounded-xl p-4 mb-4">
