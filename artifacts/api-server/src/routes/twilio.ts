@@ -15,10 +15,18 @@ function getWebhookBase(): string {
 
 function validateTwilioRequest(req: Request): boolean {
   const authToken = process.env["TWILIO_AUTH_TOKEN"];
-  if (!authToken) return true;
+  if (!authToken) {
+    logger.warn("TWILIO_AUTH_TOKEN not set — rejecting webhook for safety");
+    return false;
+  }
   const webhookBase = getWebhookBase();
   const fullUrl = `${webhookBase}${req.originalUrl}`;
   return twilio.validateExpressRequest(req, authToken, { url: fullUrl });
+}
+
+/** Strip everything except digits, +, and leading + for safe TwiML embedding */
+function sanitizePhone(phone: string): string {
+  return phone.replace(/[^\d+\-().\s]/g, "").trim();
 }
 
 /** Extract last 10 digits from any phone string for fuzzy matching */
@@ -93,7 +101,8 @@ router.post("/twilio/connect", (req, res) => {
     return;
   }
 
-  const leadPhone = req.query["leadPhone"] as string;
+  const rawLeadPhone = req.query["leadPhone"] as string;
+  const leadPhone = rawLeadPhone ? sanitizePhone(rawLeadPhone) : "";
 
   if (!leadPhone) {
     const twiml = `<?xml version="1.0" encoding="UTF-8"?>
