@@ -22,6 +22,12 @@ import {
   Loader2,
   XCircle,
   CalendarCheck,
+  CalendarDays,
+  TrendingUp,
+  TrendingDown,
+  DollarSign,
+  Trophy,
+  ChevronLeft as ChevronLeftIcon,
 } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { markTutorialSeen, type UserProfile } from "@/lib/api-users";
@@ -39,6 +45,7 @@ type ChapterKey =
   | "bulkOutreach"
   | "aiReplies"
   | "outcomeLabels"
+  | "salesDashboard"
   | "notifications"
   | "done";
 
@@ -58,7 +65,8 @@ const CHAPTERS: Chapter[] = [
   { key: "texts", title: "Two-way texting built in", subtitle: "Send SMS to leads and see their replies in the timeline.", Scene: TextsScene },
   { key: "bulkOutreach", title: "Outreach on autopilot", subtitle: "Pick a Fresh and an Aged script — PolicyPilot personalizes and sends each lead the right one.", Scene: BulkOutreachScene },
   { key: "aiReplies", title: "AI handles the replies", subtitle: "When a lead writes back, the AI drafts a response and can even book the appointment for you.", Scene: AiRepliesScene },
-  { key: "outcomeLabels", title: "Track every outcome", subtitle: "Mark each lead Sold, In Progress, or Dead — the colored badge and full history follow them everywhere.", Scene: OutcomeLabelsScene },
+  { key: "outcomeLabels", title: "Mark Sold or Cancelled", subtitle: "Tap Sold or Cancelled on any lead and enter the annual premium — it flows straight to your dashboard.", Scene: OutcomeLabelsScene },
+  { key: "salesDashboard", title: "See your cut at a glance", subtitle: "The Home dashboard shows sold premium, cancellations, net, and your commission. Pop open the calendar to look back at any past month.", Scene: SalesDashboardScene },
   { key: "notifications", title: "Never miss a reply", subtitle: "The bell up top lights up when a teammate tags you or a lead writes back.", Scene: NotificationsScene },
   { key: "done", title: "You're ready to go", subtitle: "Replay this tutorial any time from the Tutorial tab in the sidebar.", Scene: DoneScene },
 ];
@@ -874,48 +882,26 @@ function AiRepliesScene() {
 }
 
 function OutcomeLabelsScene() {
-  const states: Array<{
-    key: "in_progress" | "sold" | "dead";
+  // Four outcome buttons exactly as they appear on the LeadDetail
+  // Outcome card. Sold and Cancelled are highlighted because tapping
+  // them prompts for the annual premium — the key new behavior we
+  // want the agent to learn.
+  const buttons: Array<{
+    key: "sold" | "in_progress" | "dead" | "cancelled";
     label: string;
     Icon: typeof BadgeCheck;
-    pill: string;
-    chip: string;
-    note: string;
-    delay: number;
-    spin?: boolean;
+    tint: string;
+    activeTint: string;
   }> = [
-    {
-      key: "in_progress",
-      label: "In Progress",
-      Icon: Loader2,
-      pill: "bg-amber-500/15 text-amber-700 border-amber-500/30",
-      chip: "bg-amber-500/15 text-amber-700",
-      note: "Marked as In Progress · 2:14 PM",
-      delay: 0.4,
-      spin: true,
-    },
-    {
-      key: "sold",
-      label: "Sold",
-      Icon: BadgeCheck,
-      pill: "bg-emerald-500/15 text-emerald-700 border-emerald-500/30",
-      chip: "bg-emerald-500/15 text-emerald-700",
-      note: "Marked as Sold · 4:02 PM",
-      delay: 2.1,
-    },
-    {
-      key: "dead",
-      label: "Dead",
-      Icon: XCircle,
-      pill: "bg-rose-500/15 text-rose-700 border-rose-500/30",
-      chip: "bg-rose-500/15 text-rose-700",
-      note: "Marked as Dead · later",
-      delay: 3.6,
-    },
+    { key: "sold", label: "Sold", Icon: BadgeCheck, tint: "text-emerald-700", activeTint: "bg-emerald-500/15 border-emerald-500/40" },
+    { key: "in_progress", label: "In Progress", Icon: Loader2, tint: "text-amber-700", activeTint: "bg-amber-500/15 border-amber-500/40" },
+    { key: "dead", label: "Dead", Icon: XCircle, tint: "text-rose-700", activeTint: "bg-rose-500/15 border-rose-500/40" },
+    { key: "cancelled", label: "Cancelled", Icon: XCircle, tint: "text-rose-700", activeTint: "bg-rose-500/15 border-rose-500/40" },
   ];
+
   return (
     <SceneFrame>
-      <div className="w-full max-w-md">
+      <div className="w-full max-w-md relative">
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -927,43 +913,232 @@ function OutcomeLabelsScene() {
               <div className="text-sm font-semibold text-foreground">Marcus Bennett</div>
               <div className="text-[10px] text-muted-foreground">Mortgage protection · $385K</div>
             </div>
-            <div className="relative h-6 w-24">
-              <AnimatePresence>
-                {states.map((s) => (
-                  <motion.span
-                    key={s.key}
-                    initial={{ opacity: 0, y: -6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 6 }}
-                    transition={{ duration: 0.35, delay: s.delay }}
-                    className={cn(
-                      "absolute inset-0 flex items-center justify-center gap-1 px-2 rounded-full border text-[11px] font-semibold",
-                      s.pill,
-                    )}
-                  >
-                    <s.Icon className={cn("w-3 h-3", s.spin && "animate-spin")} />
-                    {s.label}
-                  </motion.span>
-                ))}
-              </AnimatePresence>
-            </div>
+            <span className="text-[9px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700">
+              Sold
+            </span>
           </div>
           <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1.5">
-            Activity history
+            Outcome
           </div>
-          <div className="space-y-1.5">
-            {states.map((s) => (
+          <div className="grid grid-cols-2 gap-2">
+            {buttons.map((b, i) => (
               <motion.div
-                key={s.key}
-                initial={{ opacity: 0, x: -8 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: s.delay + 0.15, duration: 0.3 }}
-                className={cn("flex items-center gap-2 rounded-md px-2 py-1.5", s.chip)}
+                key={b.key}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{
+                  opacity: 1,
+                  y: 0,
+                  // Sold (i=0) lights up at 1.0s to show the user "tapping" it.
+                  // Cancelled (i=3) lights up at 3.7s so the dialog flow can
+                  // feature a second outcome and reinforce the pattern.
+                  ...(i === 0 || i === 3
+                    ? { boxShadow: ["0 0 0 0 rgba(16,185,129,0)", "0 0 0 4px rgba(16,185,129,0.15)", "0 0 0 0 rgba(16,185,129,0)"] }
+                    : {}),
+                }}
+                transition={{
+                  delay: 0.15 + i * 0.08,
+                  duration: 0.35,
+                  ...(i === 0 ? { boxShadow: { delay: 1.0, duration: 0.6 } } : {}),
+                  ...(i === 3 ? { boxShadow: { delay: 3.7, duration: 0.6 } } : {}),
+                }}
+                className={cn(
+                  "rounded-md border px-2 py-2 flex items-center gap-1.5 text-[11px] font-medium",
+                  // The "active" tint on Sold lights on after the first tap.
+                  i === 0 ? `${b.activeTint} ${b.tint}` : "border-border bg-card text-muted-foreground",
+                )}
               >
-                <s.Icon className={cn("w-3 h-3", s.spin && "animate-spin")} />
-                <span className="text-[10px] font-medium">{s.note}</span>
+                <b.Icon className={cn("w-3.5 h-3.5", b.key === "in_progress" && "animate-spin")} />
+                {b.label}
+                {b.key === "sold" && (
+                  <span className="ml-auto text-[9px] font-semibold text-emerald-700">$3,840</span>
+                )}
               </motion.div>
             ))}
+          </div>
+        </motion.div>
+
+        {/* Premium-entry dialog pops up the first time Sold is tapped */}
+        <motion.div
+          initial={{ opacity: 0, y: 14, scale: 0.96 }}
+          animate={{
+            opacity: [0, 1, 1, 0],
+            y: [14, 0, 0, -6],
+            scale: [0.96, 1, 1, 0.97],
+          }}
+          transition={{ duration: 2.4, delay: 1.3, times: [0, 0.2, 0.85, 1] }}
+          className="absolute left-1/2 -translate-x-1/2 -bottom-2 w-64 rounded-xl bg-card border border-emerald-500/40 shadow-2xl p-3 z-10"
+        >
+          <div className="flex items-center gap-2 mb-2">
+            <BadgeCheck className="w-3.5 h-3.5 text-emerald-600" />
+            <span className="text-xs font-semibold text-foreground">Mark as Sold</span>
+          </div>
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
+            Annual premium
+          </div>
+          <div className="rounded-md border border-border bg-muted/30 px-2 py-1.5 text-xs flex items-center gap-1">
+            <span className="text-muted-foreground">$</span>
+            <motion.span
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 1.7, duration: 0.3 }}
+              className="font-semibold text-foreground"
+            >
+              3,840
+            </motion.span>
+          </div>
+          <button
+            type="button"
+            className="mt-2 w-full rounded-md bg-primary text-primary-foreground text-[10px] font-semibold py-1.5"
+          >
+            Save
+          </button>
+        </motion.div>
+      </div>
+    </SceneFrame>
+  );
+}
+
+function SalesDashboardScene() {
+  const tiles = [
+    { label: "Leads Sold", value: "$11,420", sub: "3 sold this week", Icon: TrendingUp, accent: "bg-emerald-50 text-emerald-700" },
+    { label: "Cancellations", value: "$1,280", sub: "1 cancelled", Icon: TrendingDown, accent: "bg-rose-50 text-rose-700" },
+    { label: "Net Premium", value: "$10,140", sub: "Sold − cancelled", Icon: DollarSign, accent: "bg-indigo-50 text-indigo-700" },
+    { label: "Your Cut", value: "$1,521", sub: "15% of net premium", Icon: Trophy, accent: "bg-amber-50 text-amber-700" },
+  ];
+  // Highlighted month in the calendar popover.
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  return (
+    <SceneFrame>
+      <div className="w-full max-w-2xl relative">
+        {/* Period selector + calendar trigger row */}
+        <div className="flex items-center justify-between mb-2">
+          <div className="text-xs font-semibold text-foreground">Dashboard</div>
+          <div className="flex items-center gap-1.5">
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+              className="text-[10px] rounded-md border border-border bg-card px-2 py-1 text-muted-foreground flex items-center gap-1"
+            >
+              This Week
+            </motion.div>
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{
+                opacity: 1,
+                y: 0,
+                boxShadow: ["0 0 0 0 rgba(31,69,122,0)", "0 0 0 3px rgba(31,69,122,0.18)", "0 0 0 0 rgba(31,69,122,0)"],
+              }}
+              transition={{ duration: 0.3, delay: 0.1, boxShadow: { delay: 2.0, duration: 0.6 } }}
+              className="text-[10px] rounded-md border border-border bg-card px-2 py-1 text-foreground flex items-center gap-1"
+            >
+              <CalendarDays className="w-3 h-3" />
+              Pick month
+            </motion.div>
+          </div>
+        </div>
+
+        {/* KPI tiles */}
+        <div className="grid grid-cols-4 gap-2">
+          {tiles.map((t, i) => (
+            <motion.div
+              key={t.label}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2 + i * 0.1, duration: 0.4 }}
+              className="rounded-lg bg-card border border-border p-2.5 shadow-sm"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[9px] uppercase tracking-wider text-muted-foreground font-medium">
+                  {t.label}
+                </span>
+                <div className={cn("w-5 h-5 rounded-md flex items-center justify-center", t.accent)}>
+                  <t.Icon className="w-2.5 h-2.5" />
+                </div>
+              </div>
+              <div className="text-base font-bold text-foreground tabular-nums mt-1.5">
+                {t.value}
+              </div>
+              <div className="text-[9px] text-muted-foreground">{t.sub}</div>
+            </motion.div>
+          ))}
+        </div>
+
+        {/* Recent sold list — kept minimal so the calendar popover is the hero */}
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.7, duration: 0.4 }}
+          className="mt-2 rounded-lg bg-card border border-border p-2.5"
+        >
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1.5">
+            Recent Sold &amp; Cancelled
+          </div>
+          {[
+            { name: "Marcus Bennett", premium: "+$3,840", tone: "emerald", delay: 0.9 },
+            { name: "Maria Lopez", premium: "+$4,200", tone: "emerald", delay: 1.05 },
+            { name: "Priya Shah", premium: "−$1,280", tone: "rose", delay: 1.2 },
+          ].map((row) => (
+            <motion.div
+              key={row.name}
+              initial={{ opacity: 0, x: -6 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: row.delay, duration: 0.3 }}
+              className="flex items-center justify-between py-0.5"
+            >
+              <span className="text-[11px] text-foreground">{row.name}</span>
+              <span
+                className={cn(
+                  "text-[11px] font-semibold tabular-nums",
+                  row.tone === "emerald" ? "text-emerald-700" : "text-rose-700",
+                )}
+              >
+                {row.premium}
+              </span>
+            </motion.div>
+          ))}
+        </motion.div>
+
+        {/* Calendar popover — slides in from the "Pick month" button to
+            show the agent how to look back at history. April lights up
+            as the "selected" month so it feels like a real interaction. */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.92, y: -6 }}
+          animate={{
+            opacity: [0, 1, 1, 0],
+            scale: [0.92, 1, 1, 0.96],
+            y: [-6, 0, 0, -4],
+          }}
+          transition={{ duration: 3.2, delay: 2.2, times: [0, 0.15, 0.85, 1] }}
+          className="absolute right-0 top-9 w-56 rounded-xl bg-card border border-border shadow-2xl p-2.5 z-10"
+        >
+          <div className="flex items-center justify-between mb-2">
+            <ChevronLeftIcon className="w-3 h-3 text-muted-foreground" />
+            <span className="text-[11px] font-semibold text-foreground">2026</span>
+            <ChevronRight className="w-3 h-3 text-muted-foreground" />
+          </div>
+          <div className="grid grid-cols-3 gap-1">
+            {months.map((m, i) => {
+              const isSelected = i === 3; // April
+              const isFuture = i > 4; // hide future-ish months
+              return (
+                <motion.div
+                  key={m}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: isFuture ? 0.35 : 1 }}
+                  transition={{ delay: 2.4 + i * 0.02, duration: 0.2 }}
+                  className={cn(
+                    "rounded-md text-[10px] py-1 text-center border",
+                    isSelected
+                      ? "bg-primary text-primary-foreground border-primary font-semibold"
+                      : "border-transparent text-foreground",
+                  )}
+                >
+                  {m}
+                </motion.div>
+              );
+            })}
           </div>
         </motion.div>
       </div>
@@ -997,8 +1172,8 @@ function DoneScene() {
           transition={{ delay: 0.7, duration: 0.5 }}
           className="text-sm text-muted-foreground mt-2 max-w-md"
         >
-          Add your first lead, jot a note, send a text, and watch the bell light up.
-          You can replay this any time from the Tutorial tab in the sidebar.
+          Add your first lead, send a text, mark a sale, and watch your dashboard
+          light up. You can replay this any time from the Tutorial tab in the sidebar.
         </motion.p>
         {/* Subtle confetti dots */}
         {Array.from({ length: 14 }).map((_, i) => (

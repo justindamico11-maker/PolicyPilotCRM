@@ -77,13 +77,20 @@ See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and pa
   now includes `tutorialSeenAt: string | null`). The web client calls
   `markTutorialSeen()` on close and seeds the `["me"]` query cache with
   the response so the auto-open effect doesn't re-fire.
-- **`components/TutorialPlayer.tsx`** is an 8-chapter Framer-Motion
+- **`components/TutorialPlayer.tsx`** is a 12-chapter Framer-Motion
   animated player (Welcome → Pipeline → Add Lead → Notes/@Mentions →
-  Calls → Texts → Notifications → Done). rAF-driven 5.5s/chapter
-  auto-advance with a segmented top progress bar. Controls: prev / next
-  / pause / replay / skip; Esc + arrow-key shortcuts. The rAF effect
-  depends only on `[open, playing]` and uses an `indexRef` so chapter
-  swaps don't fire cleanup and corrupt pause-elapsed bookkeeping.
+  Calls → Texts → Bulk Outreach → AI Replies → Mark Sold/Cancelled →
+  Sales Dashboard → Notifications → Done). The Outcome chapter shows
+  all four buttons (Sold / In Progress / Dead / Cancelled) with the
+  premium-entry dialog popping out of the Sold tap; the Sales
+  Dashboard chapter animates the four KPI tiles, the recent
+  sold/cancelled list, and slides in the calendar popover with a
+  highlighted month so agents see they can browse history. rAF-driven
+  5.5s/chapter auto-advance with a segmented top progress bar.
+  Controls: prev / next / pause / replay / skip; Esc + arrow-key
+  shortcuts. The rAF effect depends only on `[open, playing]` and uses
+  an `indexRef` so chapter swaps don't fire cleanup and corrupt
+  pause-elapsed bookkeeping.
 - **`components/Layout.tsx`** reads the cached profile via
   `useQuery(["me"])` (same key as `ProfileGate`), auto-opens the player
   when `tutorialSeenAt == null`, and renders a pinned "Tutorial" button
