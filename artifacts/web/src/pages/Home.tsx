@@ -702,6 +702,16 @@ function ActivitySection() {
       refetchInterval: 60_000,
     },
   });
+  // Lead spend is recorded weekly, so the spend tile always shows the
+  // current week regardless of which period the agent has selected
+  // for contacts/calls above.
+  const weekInput = useMemo(() => ({ period: "week" as const }), []);
+  const { data: weekData } = useGetActivityDashboard(weekInput, {
+    query: {
+      queryKey: getGetActivityDashboardQueryKey(weekInput),
+      refetchInterval: 60_000,
+    },
+  });
 
   const setSpend = useSetLeadSpend({
     mutation: {
@@ -716,9 +726,10 @@ function ActivitySection() {
     total: 0, contacted: 0, voicemail: 0, noAnswer: 0,
     appointmentSet: 0, wrongNumber: 0, untagged: 0,
   };
-  const spend = data?.spend ?? 0;
-  const leadsAdded = data?.leadsAdded ?? 0;
-  const costPerLead = data?.costPerLead ?? 0;
+  // Spend metrics always reflect the current week — see weekInput above.
+  const spend = weekData?.spend ?? 0;
+  const leadsAdded = weekData?.leadsAdded ?? 0;
+  const costPerLead = weekData?.costPerLead ?? 0;
 
   const [editingSpend, setEditingSpend] = useState(false);
   const [spendDraft, setSpendDraft] = useState("0");
@@ -822,7 +833,7 @@ function ActivitySection() {
           <div className="flex items-center justify-between mb-1">
             <div className="flex items-center gap-2">
               <Banknote className="w-4 h-4 text-emerald-600" />
-              <h2 className="text-sm font-semibold text-foreground">Lead Spend — {subTitle}</h2>
+              <h2 className="text-sm font-semibold text-foreground">Lead Spend — This Week</h2>
             </div>
             {!editingSpend && (
               <Button
@@ -837,11 +848,7 @@ function ActivitySection() {
             )}
           </div>
           <p className="text-xs text-muted-foreground mb-3">
-            {period === "week"
-              ? "What you spent acquiring leads this week (Mon–Sun)."
-              : period === "day"
-              ? "Spend for the week containing today (recorded weekly)."
-              : "Sum of weekly spend records overlapping this month."}
+            What you spent acquiring leads this week (Mon–Sun).
           </p>
           {editingSpend ? (
             <div className="flex items-center gap-2 mb-3">
@@ -878,13 +885,8 @@ function ActivitySection() {
               {isLoading ? "—" : fmtMoney(spend)}
             </div>
           )}
-          {editingSpend && period !== "week" && (
-            <p className="text-[11px] text-muted-foreground mb-3">
-              Saving updates this week's recorded spend.
-            </p>
-          )}
           <div className="pt-3 border-t space-y-1.5 text-xs text-muted-foreground">
-            <Row label={`Leads added ${sub}`} value={leadsAdded.toString()} />
+            <Row label="Leads added this week" value={leadsAdded.toString()} />
             <Row
               label="Cost per lead"
               value={leadsAdded > 0 ? fmtMoney(costPerLead) : "—"}
