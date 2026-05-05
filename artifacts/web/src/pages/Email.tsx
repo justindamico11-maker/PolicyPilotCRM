@@ -1,9 +1,21 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { ArrowLeft, Mail, RefreshCw, ExternalLink, Inbox, AlertCircle, LogOut } from "lucide-react";
+import {
+  ArrowLeft,
+  Mail,
+  RefreshCw,
+  ExternalLink,
+  Inbox,
+  AlertCircle,
+  LogOut,
+  Pencil,
+  Search,
+  X,
+} from "lucide-react";
 import { customFetch } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
@@ -49,6 +61,7 @@ function formatDate(raw: string): string {
 export default function Email() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
+  const [search, setSearch] = useState("");
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -181,35 +194,99 @@ export default function Email() {
     );
   }
 
-  const messages = list.data?.messages ?? [];
+  const allMessages = list.data?.messages ?? [];
+  const q = search.trim().toLowerCase();
+  const messages = q
+    ? allMessages.filter(
+        (m) =>
+          m.subject.toLowerCase().includes(q) ||
+          m.from.toLowerCase().includes(q) ||
+          m.snippet.toLowerCase().includes(q),
+      )
+    : allMessages;
   const openMessage = openId ? detail.data : null;
 
+  // Compose externally — our OAuth scope is read-only, so we open
+  // Gmail's full composer in a new tab rather than send from here.
+  const composeUrl = "https://mail.google.com/mail/?view=cm&fs=1";
+
   return (
-    <div className="flex flex-col h-full">
-      <div className="border-b border-border bg-card px-6 py-4 flex items-center gap-3">
-        {openId && (
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setOpenId(null)}>
-            <ArrowLeft className="w-4 h-4" />
-          </Button>
-        )}
-        <Mail className="w-5 h-5 text-rose-600" />
-        <div className="flex-1 min-w-0">
-          <h1 className="font-display text-xl text-foreground leading-tight truncate">
-            {openId ? "Email" : "Inbox"}
-          </h1>
-          <p className="text-xs text-muted-foreground mt-0.5 truncate">
-            {status.data.email ?? "Connected"}
-          </p>
+    <div className="flex flex-col h-full bg-[#F6F8FC]">
+      {/* Gmail-style top bar: brand on the left, fat search in the
+          middle, account/actions on the right. */}
+      <div className="border-b border-border bg-card px-4 py-3 flex items-center gap-3">
+        <div className="flex items-center gap-2 w-56 flex-shrink-0">
+          {openId ? (
+            <Button variant="ghost" size="icon" className="h-9 w-9" onClick={() => setOpenId(null)}>
+              <ArrowLeft className="w-5 h-5" />
+            </Button>
+          ) : (
+            <div className="w-9 h-9 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center">
+              <Mail className="w-5 h-5" />
+            </div>
+          )}
+          <span className="font-display text-xl text-foreground">Gmail</span>
         </div>
-        <Button variant="outline" size="sm" onClick={() => list.refetch()} disabled={list.isFetching}>
-          <RefreshCw className={cn("w-4 h-4 mr-2", list.isFetching && "animate-spin")} />
-          Refresh
-        </Button>
-        <Button variant="ghost" size="sm" onClick={disconnect} title="Disconnect Gmail">
-          <LogOut className="w-4 h-4 mr-2" />
-          Disconnect
-        </Button>
+
+        <div className="flex-1 max-w-2xl">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search mail"
+              className="pl-9 pr-9 h-11 bg-[#EAF1FB] border-transparent focus-visible:bg-white focus-visible:border-primary/40 rounded-full"
+              data-testid="gmail-search"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                aria-label="Clear search"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex-1 flex items-center justify-end gap-2 min-w-0">
+          <span className="hidden md:inline text-xs text-muted-foreground truncate max-w-[180px]">
+            {status.data.email ?? "Connected"}
+          </span>
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-9 w-9"
+            onClick={() => list.refetch()}
+            disabled={list.isFetching}
+            title="Refresh"
+          >
+            <RefreshCw className={cn("w-4 h-4", list.isFetching && "animate-spin")} />
+          </Button>
+          <Button variant="ghost" size="icon" className="h-9 w-9" onClick={disconnect} title="Disconnect Gmail">
+            <LogOut className="w-4 h-4" />
+          </Button>
+        </div>
       </div>
+
+      {/* Compose row — sits flush under the search bar like the
+          left-rail Compose button in real Gmail. */}
+      {!openId && (
+        <div className="px-4 pt-4">
+          <a
+            href={composeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 rounded-2xl bg-[#C2E7FF] hover:bg-[#A8DBFF] text-[#001D35] px-5 py-3 text-sm font-medium shadow-sm transition-colors"
+            data-testid="gmail-compose"
+          >
+            <Pencil className="w-4 h-4" />
+            Compose
+          </a>
+        </div>
+      )}
 
       {openId ? (
         <div className="flex-1 overflow-y-auto p-6">
@@ -249,7 +326,8 @@ export default function Email() {
           ) : null}
         </div>
       ) : (
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 overflow-y-auto p-4">
+          <div className="bg-card rounded-xl border overflow-hidden">
           {list.isLoading ? (
             <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">
               Loading inbox…
@@ -259,10 +337,15 @@ export default function Email() {
               <AlertCircle className="w-5 h-5" />
               Failed to load Gmail inbox.
             </div>
-          ) : messages.length === 0 ? (
+          ) : allMessages.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-40 gap-2 text-muted-foreground text-sm">
               <Inbox className="w-5 h-5" />
               Your inbox is empty.
+            </div>
+          ) : messages.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-40 gap-2 text-muted-foreground text-sm">
+              <Search className="w-5 h-5" />
+              No messages match "{search}".
             </div>
           ) : (
             <div className="divide-y">
@@ -308,6 +391,7 @@ export default function Email() {
               ))}
             </div>
           )}
+          </div>
         </div>
       )}
     </div>
