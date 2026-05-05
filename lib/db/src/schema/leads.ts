@@ -71,6 +71,7 @@ export const leads = pgTable("leads", {
   // the rest of the lead's all-text columns).
   hasCurrentInsurance: text("has_current_insurance").default("").notNull(),
   currentInsuranceCarrier: text("current_insurance_carrier").default("").notNull(),
+  currentInsuranceType: text("current_insurance_type").default("").notNull(),
   currentInsuranceMonthlyPayment: text("current_insurance_monthly_payment").default("").notNull(),
   currentInsuranceAnnualPremium: text("current_insurance_annual_premium").default("").notNull(),
 

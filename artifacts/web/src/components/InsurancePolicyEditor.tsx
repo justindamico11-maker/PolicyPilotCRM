@@ -37,6 +37,7 @@ const FIELDS = {
   currentInsurance: [
     "hasCurrentInsurance",
     "currentInsuranceCarrier",
+    "currentInsuranceType",
     "currentInsuranceMonthlyPayment",
     "currentInsuranceAnnualPremium",
   ],
@@ -385,6 +386,23 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
                 <TextInput
                   name="currentInsuranceCarrier"
                   placeholder="e.g., State Farm"
+                />
+              </Field>
+              <Field label="Policy Type">
+                <SelectField
+                  name="currentInsuranceType"
+                  options={[
+                    "Term Life",
+                    "Whole Life",
+                    "Universal Life",
+                    "Indexed Universal Life",
+                    "Variable Life",
+                    "Final Expense",
+                    "Mortgage Protection",
+                    "Accidental Death",
+                    "Group / Employer",
+                    "Other",
+                  ]}
                 />
               </Field>
               <Field label="Monthly Payment">
