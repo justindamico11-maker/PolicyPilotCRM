@@ -549,6 +549,33 @@ export default function LeadDetail() {
                 );
               })()}
             </p>
+            {/* Lead-age line: shows when this lead first landed in the CRM
+                plus a plain-English "X days ago" so the agent can tell at a
+                glance how stale it is without doing math on the date. */}
+            {lead.createdAt && (() => {
+              const created = new Date(lead.createdAt);
+              if (Number.isNaN(created.getTime())) return null;
+              const diffMs = Date.now() - created.getTime();
+              const days = Math.max(0, Math.floor(diffMs / 86_400_000));
+              const ageLabel =
+                days === 0 ? "today" :
+                days === 1 ? "1 day old" :
+                days < 30 ? `${days} days old` :
+                days < 365 ? `${Math.floor(days / 30)} mo old` :
+                `${(days / 365).toFixed(1)} yr old`;
+              const dateStr = created.toLocaleDateString([], {
+                month: "short", day: "numeric", year: "numeric",
+              });
+              return (
+                <p
+                  className="text-xs text-muted-foreground/80 mt-1 flex items-center gap-1.5"
+                  data-testid="lead-created-at"
+                >
+                  <Calendar className="w-3 h-3" />
+                  Lead added {dateStr} · {ageLabel}
+                </p>
+              );
+            })()}
           </div>
         )}
         <div className="flex gap-2 flex-shrink-0">

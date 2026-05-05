@@ -365,17 +365,21 @@ export default function Pipeline() {
                       {lead.freshness === "aged" ? (
                         <span className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-full border border-amber-200 bg-amber-50 text-amber-700 font-medium">
                           <Clock className="w-3 h-3" />
-                          Aged
+                          Aged lead
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 font-medium">
                           <Sparkles className="w-3 h-3" />
-                          Fresh
+                          Fresh lead
                         </span>
                       )}
-                      <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${STAGE_COLORS[lead.stage] ?? "bg-gray-100 text-gray-600"}`}>
-                        {stageLabel(lead.stage)}
-                      </span>
+                      {/* Hide the "New Lead" stage pill — it's redundant with
+                          the Fresh/Aged label. Other stages still show. */}
+                      {lead.stage !== "New Lead" && (
+                        <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${STAGE_COLORS[lead.stage] ?? "bg-gray-100 text-gray-600"}`}>
+                          {stageLabel(lead.stage)}
+                        </span>
+                      )}
                     </>
                   )}
                   <Link href={`/leads/${lead.id}`}>
