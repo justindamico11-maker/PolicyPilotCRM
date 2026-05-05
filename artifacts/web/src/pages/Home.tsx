@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import GlobalLeadSearch from "@/components/GlobalLeadSearch";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -20,10 +20,6 @@ import {
   PhoneOff,
   CalendarCheck,
   Banknote,
-  Phone,
-  Building2,
-  ExternalLink,
-  Sparkles,
 } from "lucide-react";
 import {
   useGetSalesDashboard,
@@ -33,7 +29,6 @@ import {
   useSetLeadSpend,
   useGetLeadSpend,
   getGetLeadSpendQueryKey,
-  type SalesDashboardEntry,
 } from "@workspace/api-client-react";
 import {
   Dialog,
@@ -165,12 +160,22 @@ export default function HomePage() {
   const [pctDraft, setPctDraft] = useState("0");
   const [savingPct, setSavingPct] = useState(false);
 
-  // Which sales tile drilldown dialog is open. `null` = closed. The
-  // dialog reuses `summary.recentSold` and filters/labels itself based
-  // on the selected tile, so any tile click opens the same component
-  // with a different focus.
+  const [, navigate] = useLocation();
+
+  // Open the dedicated breakdown page for the clicked tile. We carry
+  // the active period (and the picked month, if the user scrolled
+  // back through history) on the query string so the breakdown page
+  // renders the exact same window the dashboard is showing.
   type SalesTileKey = "sold" | "cancelled" | "net" | "yourCut";
-  const [salesDialog, setSalesDialog] = useState<SalesTileKey | null>(null);
+  const goToSalesBreakdown = (tile: SalesTileKey) => {
+    const sp = new URLSearchParams();
+    sp.set("period", period);
+    if (pickedMonth) {
+      const mm = String(pickedMonth.month + 1).padStart(2, "0");
+      sp.set("ym", `${pickedMonth.year}-${mm}`);
+    }
+    navigate(`/sales/${tile}?${sp.toString()}`);
+  };
 
   useEffect(() => {
     if (profile && !editingPct) {
@@ -336,7 +341,7 @@ export default function HomePage() {
           Icon={TrendingUp}
           loading={isLoading}
           testId="tile-sold"
-          onClick={() => setSalesDialog("sold")}
+          onClick={() => goToSalesBreakdown("sold")}
         />
         <Tile
           label="Cancellations"
@@ -346,7 +351,7 @@ export default function HomePage() {
           Icon={TrendingDown}
           loading={isLoading}
           testId="tile-cancelled"
-          onClick={() => setSalesDialog("cancelled")}
+          onClick={() => goToSalesBreakdown("cancelled")}
         />
       </div>
 
@@ -359,11 +364,11 @@ export default function HomePage() {
         className="bg-card border rounded-xl p-6 hover:border-primary/40 hover:shadow-sm cursor-pointer transition-colors"
         role="button"
         tabIndex={0}
-        onClick={() => setSalesDialog("net")}
+        onClick={() => goToSalesBreakdown("net")}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
-            setSalesDialog("net");
+            goToSalesBreakdown("net");
           }
         }}
         data-testid="tile-earnings"
@@ -424,14 +429,14 @@ export default function HomePage() {
             onClick={(e) => {
               if (editingPct) return;
               e.stopPropagation();
-              setSalesDialog("yourCut");
+              goToSalesBreakdown("yourCut");
             }}
             onKeyDown={(e) => {
               if (editingPct) return;
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
                 e.stopPropagation();
-                setSalesDialog("yourCut");
+                goToSalesBreakdown("yourCut");
               }
             }}
             data-testid="tile-cut"
@@ -564,20 +569,6 @@ export default function HomePage() {
           </div>
         </div>
       </div>
-
-      {/* Single drilldown dialog — re-rendered with whatever tile the
-          user just clicked. Lives at the page level so the override
-          tiles below could be hooked up the same way later. */}
-      <SalesBreakdownDialog
-        open={salesDialog !== null}
-        tile={salesDialog}
-        entries={summary.recentSold}
-        commissionPercent={summary.commissionPercent}
-        netPremium={summary.netPremium}
-        yourCut={summary.yourCut}
-        windowLabel={windowLabel}
-        onClose={() => setSalesDialog(null)}
-      />
 
       {/* Team overrides — only renders for team owners with at least
           one teammate sale (or cancellation) inside the active window. */}
@@ -1405,200 +1396,6 @@ function Tile({
   );
 }
 
-/**
- * Drilldown dialog for the Sales tiles. Reuses `summary.recentSold`
- * (sold + cancelled events in the active window) and filters/labels
- * itself based on which tile the user clicked. Each row links to the
- * lead profile and surfaces the lead's mortgage company + freshness
- * tag as the closest available "where the lead came from" signal —
- * the schema does not yet have a dedicated lead-source column.
- */
-function SalesBreakdownDialog({
-  open,
-  tile,
-  entries,
-  commissionPercent,
-  netPremium,
-  yourCut,
-  windowLabel,
-  onClose,
-}: {
-  open: boolean;
-  tile: "sold" | "cancelled" | "net" | "yourCut" | null;
-  entries: SalesDashboardEntry[];
-  commissionPercent: number;
-  netPremium: number;
-  yourCut: number;
-  windowLabel: string;
-  onClose: () => void;
-}) {
-  // Filter the recent list to match what the clicked tile is showing.
-  // "net" and "yourCut" show everything (both sold + cancelled) since
-  // the headline number is computed from both.
-  const filtered = useMemo(() => {
-    if (!tile) return [];
-    if (tile === "sold") return entries.filter((e) => e.status === "sold");
-    if (tile === "cancelled")
-      return entries.filter((e) => e.status === "cancelled");
-    return entries;
-  }, [tile, entries]);
-
-  const meta = (() => {
-    switch (tile) {
-      case "sold":
-        return {
-          title: "Leads Sold",
-          description: `Each sale that landed in ${windowLabel}. Tap a lead to open the profile.`,
-        };
-      case "cancelled":
-        return {
-          title: "Cancellations",
-          description: `Sales that were clawed back in ${windowLabel}.`,
-        };
-      case "net":
-        return {
-          title: "Net Annual Premium",
-          description: `Sold premium minus cancelled premium for ${windowLabel}.`,
-        };
-      case "yourCut":
-        return {
-          title: "Your Cut",
-          description: `${commissionPercent}% of net annual premium for ${windowLabel}.`,
-        };
-      default:
-        return { title: "", description: "" };
-    }
-  })();
-
-  return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle data-testid="sales-dialog-title">{meta.title}</DialogTitle>
-          <DialogDescription>{meta.description}</DialogDescription>
-        </DialogHeader>
-
-        {/* Quick math summary for the "net" / "yourCut" views so the
-            agent sees how the headline number is built up. */}
-        {(tile === "net" || tile === "yourCut") && (
-          <div className="rounded-lg border bg-muted/30 p-4 grid grid-cols-2 gap-3 text-sm">
-            <Row label="Net premium" value={fmtMoney(netPremium)} />
-            <Row
-              label={`× ${commissionPercent}% commission`}
-              value={fmtMoney(yourCut)}
-              bold
-            />
-          </div>
-        )}
-
-        {filtered.length === 0 ? (
-          <div className="py-10 text-center text-sm text-muted-foreground">
-            No matching leads in {windowLabel}.
-          </div>
-        ) : (
-          <ul className="divide-y" data-testid="sales-dialog-list">
-            {filtered.map((e) => (
-              <li key={e.leadId + e.soldAt} className="py-3">
-                <Link
-                  href={`/leads/${e.leadId}`}
-                  onClick={onClose}
-                  className="block -mx-2 px-2 py-1.5 rounded-md hover:bg-muted/50"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-medium text-sm text-foreground truncate">
-                          {e.leadName}
-                        </span>
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            "text-[10px] py-0 px-1.5 font-normal",
-                            e.status === "sold"
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                              : "bg-rose-50 text-rose-700 border-rose-200",
-                          )}
-                        >
-                          {e.status === "sold" ? "Sold" : "Cancelled"}
-                        </Badge>
-                        {!e.isMine && (
-                          <Badge
-                            variant="outline"
-                            className="text-[10px] py-0 px-1.5 font-normal bg-muted/60"
-                          >
-                            Teammate
-                          </Badge>
-                        )}
-                        <span className="text-[11px] text-muted-foreground">
-                          · {e.stage}
-                        </span>
-                      </div>
-
-                      {/* Profile + source row. We surface the
-                          mortgage company + freshness as the closest
-                          "where this lead came from" signal until a
-                          dedicated lead-source field is added. */}
-                      <div className="mt-1.5 flex items-center gap-3 flex-wrap text-[11px] text-muted-foreground">
-                        {e.phone && (
-                          <span className="inline-flex items-center gap-1">
-                            <Phone className="w-3 h-3" />
-                            {e.phone}
-                          </span>
-                        )}
-                        <span className="inline-flex items-center gap-1">
-                          <Building2 className="w-3 h-3" />
-                          {e.mortgageCompany || "No mortgage company on file"}
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <Sparkles className="w-3 h-3" />
-                          {e.freshness === "fresh" ? "Fresh lead" : "Aged lead"}
-                        </span>
-                      </div>
-
-                      <div className="text-[11px] text-muted-foreground mt-1">
-                        {new Date(e.soldAt).toLocaleString()}
-                      </div>
-                    </div>
-
-                    <div className="text-right flex-shrink-0">
-                      <div
-                        className={cn(
-                          "text-sm font-semibold tabular-nums",
-                          e.status === "sold"
-                            ? "text-emerald-700"
-                            : "text-rose-700",
-                        )}
-                      >
-                        {e.status === "cancelled" ? "−" : ""}
-                        {fmtMoney(e.annualPremium)}
-                      </div>
-                      <div className="text-[10px] text-muted-foreground">
-                        annual premium
-                      </div>
-                      {tile === "yourCut" && (
-                        <div className="text-[10px] text-amber-700 mt-0.5">
-                          your cut{" "}
-                          {fmtMoney(
-                            (e.status === "cancelled" ? -1 : 1) *
-                              (e.annualPremium * commissionPercent) /
-                              100,
-                          )}
-                        </div>
-                      )}
-                      <div className="text-[10px] text-primary mt-1 inline-flex items-center gap-1">
-                        Open profile <ExternalLink className="w-3 h-3" />
-                      </div>
-                    </div>
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 function Row({
   label,

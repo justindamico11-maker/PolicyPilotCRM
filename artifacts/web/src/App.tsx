@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import Layout from "@/components/Layout";
 import Pipeline from "@/pages/Pipeline";
 import HomePage from "@/pages/Home";
+import SalesBreakdownPage from "@/pages/SalesBreakdown";
 import LeadDetail from "@/pages/LeadDetail";
 import ImportPage from "@/pages/Import";
 import AppointmentsPage from "@/pages/Appointments";
@@ -162,6 +163,7 @@ function ProfileGate() {
     <Layout>
       <Switch>
         <Route path="/" component={HomePage} />
+        <Route path="/sales/:tile" component={SalesBreakdownPage} />
         <Route path="/pipeline" component={Pipeline} />
         <Route path="/leads/:id" component={LeadDetail} />
         <Route path="/import" component={ImportPage} />
