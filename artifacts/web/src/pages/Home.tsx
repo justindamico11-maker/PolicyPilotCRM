@@ -384,7 +384,7 @@ export default function HomePage() {
             <div className="flex items-center gap-2">
               <DollarSign className="w-4 h-4 text-indigo-600" />
               <h2 className="text-sm font-semibold text-foreground">
-                Net Annual Premium
+                Annual Premium
               </h2>
             </div>
             <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
@@ -392,7 +392,9 @@ export default function HomePage() {
             </span>
           </div>
           <p className="text-xs text-muted-foreground mb-3">
-            Sold premium minus cancellations {windowSubLabel}.
+            {summary.cancelledPremium > 0
+              ? `Sold premium minus cancellations ${windowSubLabel}.`
+              : `Sold premium ${windowSubLabel}.`}
           </p>
           <div
             className="text-5xl md:text-6xl font-bold text-foreground tabular-nums tracking-tight"
@@ -400,7 +402,11 @@ export default function HomePage() {
           >
             {isLoading ? "—" : fmtMoney(summary.netPremium)}
           </div>
-          <div className="pt-4 mt-4 border-t grid grid-cols-2 gap-4">
+          <div
+            className={`pt-4 mt-4 border-t grid gap-4 ${
+              summary.cancelledPremium > 0 ? "grid-cols-2" : "grid-cols-1"
+            }`}
+          >
             <div>
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
                 Sold premium
@@ -409,14 +415,19 @@ export default function HomePage() {
                 {fmtMoney(summary.soldPremium)}
               </div>
             </div>
-            <div>
-              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                Cancelled
+            {/* Cancellations row only renders when there's actually a
+                cancellation in the window — avoids showing a noisy
+                red −$0 on clean periods. */}
+            {summary.cancelledPremium > 0 && (
+              <div>
+                <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                  Cancelled
+                </div>
+                <div className="text-lg font-semibold tabular-nums text-rose-700 mt-1">
+                  −{fmtMoney(summary.cancelledPremium)}
+                </div>
               </div>
-              <div className="text-lg font-semibold tabular-nums text-rose-700 mt-1">
-                −{fmtMoney(summary.cancelledPremium)}
-              </div>
-            </div>
+            )}
           </div>
         </div>
 
@@ -463,7 +474,7 @@ export default function HomePage() {
               </span>
             </div>
             <p className="text-xs text-muted-foreground mb-3">
-              Your share of every net annual premium dollar {windowSubLabel}.
+              Your share of every annual premium dollar {windowSubLabel}.
             </p>
             <div
               className="text-5xl md:text-6xl font-bold text-foreground tabular-nums tracking-tight"
@@ -546,7 +557,7 @@ export default function HomePage() {
             <div className="pt-4 mt-4 border-t grid grid-cols-2 gap-4">
               <div>
                 <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  Net premium
+                  Annual premium
                 </div>
                 <div className="text-lg font-semibold tabular-nums text-foreground mt-1">
                   {fmtMoney(summary.netPremium)}

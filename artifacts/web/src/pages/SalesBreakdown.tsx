@@ -60,16 +60,16 @@ const TILE_META: Record<TileKey, {
     describe: (w) => `Sales that were clawed back in ${w}.`,
   },
   net: {
-    title: "Net Annual Premium",
+    title: "Annual Premium",
     Icon: DollarSign,
     accent: "text-indigo-700 bg-indigo-50",
     describe: (w) => `Sold premium minus cancelled premium for ${w}.`,
   },
   yourCut: {
-    title: "Your Cut",
+    title: "Your Commission",
     Icon: Trophy,
     accent: "text-amber-700 bg-amber-50",
-    describe: (w, pct) => `${pct}% of net annual premium for ${w}.`,
+    describe: (w, pct) => `${pct}% of annual premium for ${w}.`,
   },
 };
 
@@ -183,7 +183,7 @@ export default function SalesBreakdownPage() {
     if (tile === "cancelled")
       return dashboard ? `${fmtMoney(dashboard.cancelledPremium)} clawed back` : "";
     if (tile === "net") return `Sold − Cancelled`;
-    return `${commissionPercent}% of net annual premium`;
+    return `${commissionPercent}% of annual premium`;
   })();
 
   return (
@@ -235,7 +235,7 @@ export default function SalesBreakdownPage() {
           <div className="mt-5 pt-4 border-t grid grid-cols-2 gap-4 text-sm">
             <div>
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                Net premium
+                Annual premium
               </div>
               <div className="text-lg font-semibold tabular-nums text-foreground mt-1">
                 {fmtMoney(netPremium)}

@@ -1215,8 +1215,8 @@ function SalesDashboardScene() {
   const tiles = [
     { label: "Leads Sold", value: "$11,420", sub: "3 sold this week", Icon: TrendingUp, accent: "bg-emerald-50 text-emerald-700" },
     { label: "Cancellations", value: "$1,280", sub: "1 cancelled", Icon: TrendingDown, accent: "bg-rose-50 text-rose-700" },
-    { label: "Net Premium", value: "$10,140", sub: "Sold − cancelled", Icon: DollarSign, accent: "bg-indigo-50 text-indigo-700" },
-    { label: "Your Cut", value: "$1,521", sub: "15% of net premium", Icon: Trophy, accent: "bg-amber-50 text-amber-700" },
+    { label: "Annual Premium", value: "$10,140", sub: "Sold − cancelled", Icon: DollarSign, accent: "bg-indigo-50 text-indigo-700" },
+    { label: "Your Commission", value: "$1,521", sub: "15% of annual premium", Icon: Trophy, accent: "bg-amber-50 text-amber-700" },
   ];
   // Highlighted month in the calendar popover.
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
