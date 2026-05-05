@@ -17,6 +17,7 @@ import {
   Plus,
 } from "lucide-react";
 import {
+  addDays,
   addMonths,
   endOfMonth,
   endOfWeek,
@@ -320,7 +321,9 @@ export default function AppointmentsPage() {
     );
   };
 
-  const [view, setView] = useState<"calendar" | "list">("calendar");
+  // Calendar view modes mirror Google Calendar's: Day (hourly grid),
+  // Week (7-column overview), Month (full grid), List (grouped feed).
+  const [view, setView] = useState<"day" | "week" | "month" | "list">("month");
   const [cursor, setCursor] = useState<Date>(() => startOfMonth(new Date()));
   const [selectedDay, setSelectedDay] = useState<Date>(() =>
     startOfDay(new Date()),
@@ -650,34 +653,24 @@ export default function AppointmentsPage() {
         >
           <Plus className="w-4 h-4 mr-1" /> Add to calendar
         </Button>
-        {/* View toggle — calendar grid vs flat list. */}
+        {/* View toggle — Day / Week / Month / List, like Google Calendar. */}
         <div className="inline-flex rounded-lg border bg-card p-0.5">
-          <button
-            type="button"
-            onClick={() => setView("calendar")}
-            className={cn(
-              "flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors",
-              view === "calendar"
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-            data-testid="view-calendar"
-          >
-            <LayoutGrid className="w-3.5 h-3.5" /> Calendar
-          </button>
-          <button
-            type="button"
-            onClick={() => setView("list")}
-            className={cn(
-              "flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors",
-              view === "list"
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-            data-testid="view-list"
-          >
-            <ListIcon className="w-3.5 h-3.5" /> List
-          </button>
+          {(["day","week","month","list"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => setView(v)}
+              className={cn(
+                "flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors capitalize",
+                view === v
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+              data-testid={`view-${v}`}
+            >
+              {v}
+            </button>
+          ))}
         </div>
         </div>
       </div>
@@ -696,7 +689,185 @@ export default function AppointmentsPage() {
             Schedule appointments from a lead's detail page
           </p>
         </div>
-      ) : view === "calendar" ? (
+      ) : view === "day" ? (
+        // ─── Day view — hourly time-grid for one day, like GCal ─────
+        (() => {
+          const HOUR_START = 6;   // first row label (6 AM)
+          const HOUR_END = 22;    // last row label (10 PM)
+          const ROW_PX = 56;      // pixels per hour
+          const dayKey = format(selectedDay, "yyyy-MM-dd");
+          const dayAppts = byDay.get(dayKey) ?? [];
+          const hours = Array.from({ length: HOUR_END - HOUR_START + 1 }, (_, i) => HOUR_START + i);
+          return (
+            <div className="bg-card border rounded-xl">
+              <div className="flex items-center justify-between p-3 border-b">
+                <h2 className="text-lg sm:text-xl font-normal">
+                  {format(selectedDay, "EEEE, MMMM d, yyyy")}
+                </h2>
+                <div className="flex items-center gap-1">
+                  <Button variant="outline" size="sm" className="h-8 px-3 rounded-full text-xs"
+                    onClick={() => { const t = startOfDay(new Date()); setSelectedDay(t); setCursor(startOfMonth(t)); }}
+                    data-testid="cal-today"
+                  >Today</Button>
+                  <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full"
+                    onClick={() => { const d = addDays(selectedDay, -1); setSelectedDay(d); setCursor(startOfMonth(d)); }}
+                    data-testid="cal-prev" aria-label="Previous day"
+                  ><ChevronLeft className="w-4 h-4" /></Button>
+                  <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full"
+                    onClick={() => { const d = addDays(selectedDay, 1); setSelectedDay(d); setCursor(startOfMonth(d)); }}
+                    data-testid="cal-next" aria-label="Next day"
+                  ><ChevronRight className="w-4 h-4" /></Button>
+                </div>
+              </div>
+              <div className="relative" style={{ height: `${(HOUR_END - HOUR_START + 1) * ROW_PX}px` }}>
+                {/* Hour gridlines + time labels in the gutter. */}
+                {hours.map((h, i) => (
+                  <div key={h} className="absolute left-0 right-0 flex items-start"
+                    style={{ top: `${i * ROW_PX}px`, height: `${ROW_PX}px` }}
+                  >
+                    <div className="w-16 shrink-0 -translate-y-2 px-2 text-[11px] text-muted-foreground tabular-nums">
+                      {format(new Date(2024, 0, 1, h, 0), "h a")}
+                    </div>
+                    <div className="flex-1 border-t border-border/60 h-full" />
+                  </div>
+                ))}
+                {/* Now-line if viewing today. */}
+                {isToday(selectedDay) && (() => {
+                  const mins = (now.getHours() - HOUR_START) * 60 + now.getMinutes();
+                  if (mins < 0 || mins > (HOUR_END - HOUR_START + 1) * 60) return null;
+                  return (
+                    <div className="absolute left-16 right-2 z-10 pointer-events-none"
+                      style={{ top: `${(mins / 60) * ROW_PX}px` }}
+                    >
+                      <div className="h-px bg-red-500" />
+                      <div className="absolute -left-1 -top-1 w-2 h-2 rounded-full bg-red-500" />
+                    </div>
+                  );
+                })()}
+                {/* Event blocks — positioned by start minute, default 30 min height. */}
+                <div className="absolute left-16 right-2 top-0 bottom-0">
+                  {dayAppts.map((a) => {
+                    const ad = new Date(a.date);
+                    const mins = (ad.getHours() - HOUR_START) * 60 + ad.getMinutes();
+                    if (mins < 0 || mins > (HOUR_END - HOUR_START + 1) * 60) return null;
+                    const top = (mins / 60) * ROW_PX;
+                    const height = Math.max(28, (30 / 60) * ROW_PX);
+                    const cat = categorize(a);
+                    const done = !!a.completedAt;
+                    return (
+                      <button
+                        type="button"
+                        key={a.id}
+                        onClick={() => setViewing(a)}
+                        className={cn(
+                          "absolute left-0 right-0 rounded-md px-2 py-1 text-left text-[11px] leading-tight border-l-2 hover:ring-1 hover:ring-emerald-400/60 transition-shadow",
+                          done
+                            ? "bg-emerald-100 text-emerald-700 line-through border-emerald-400"
+                            : CATEGORY_STYLES[cat].chip,
+                        )}
+                        style={{ top: `${top}px`, height: `${height}px` }}
+                        data-testid={`day-appt-${a.id}`}
+                      >
+                        <div className="font-semibold tabular-nums">{format(ad, "h:mma").replace(":00", "").toLowerCase()}</div>
+                        <div className="truncate">{a.leadName || "Lead"}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              {dayAppts.length === 0 && (
+                <div className="text-center py-6 text-xs text-muted-foreground border-t">
+                  Nothing scheduled
+                </div>
+              )}
+            </div>
+          );
+        })()
+      ) : view === "week" ? (
+        // ─── Week view — 7 columns, day chips per column ─────────────
+        (() => {
+          const weekStart = startOfWeek(selectedDay, { weekStartsOn: 0 });
+          const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+          return (
+            <div className="bg-card border rounded-xl">
+              <div className="flex items-center justify-between p-3 border-b">
+                <h2 className="text-lg sm:text-xl font-normal">
+                  {format(weekStart, "MMM d")} – {format(addDays(weekStart, 6), "MMM d, yyyy")}
+                </h2>
+                <div className="flex items-center gap-1">
+                  <Button variant="outline" size="sm" className="h-8 px-3 rounded-full text-xs"
+                    onClick={() => { const t = startOfDay(new Date()); setSelectedDay(t); setCursor(startOfMonth(t)); }}
+                    data-testid="cal-today"
+                  >Today</Button>
+                  <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full"
+                    onClick={() => { const d = addDays(selectedDay, -7); setSelectedDay(d); setCursor(startOfMonth(d)); }}
+                    data-testid="cal-prev" aria-label="Previous week"
+                  ><ChevronLeft className="w-4 h-4" /></Button>
+                  <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full"
+                    onClick={() => { const d = addDays(selectedDay, 7); setSelectedDay(d); setCursor(startOfMonth(d)); }}
+                    data-testid="cal-next" aria-label="Next week"
+                  ><ChevronRight className="w-4 h-4" /></Button>
+                </div>
+              </div>
+              <div className="grid grid-cols-7 border-b">
+                {weekDays.map((d) => {
+                  const isTod = isToday(d);
+                  return (
+                    <button
+                      key={d.toISOString()}
+                      type="button"
+                      onClick={() => { setSelectedDay(d); setView("day"); }}
+                      className="px-2 py-2 text-center hover:bg-accent/50 transition-colors"
+                    >
+                      <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                        {format(d, "EEE")}
+                      </div>
+                      <div className={cn(
+                        "mt-1 inline-flex items-center justify-center w-7 h-7 rounded-full text-sm tabular-nums",
+                        isTod && "bg-primary text-primary-foreground font-semibold",
+                      )}>
+                        {format(d, "d")}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="grid grid-cols-7 border-l">
+                {weekDays.map((d) => {
+                  const dayAppts = byDay.get(format(d, "yyyy-MM-dd")) ?? [];
+                  return (
+                    <div key={d.toISOString()} className="border-r border-b min-h-[180px] p-1.5 space-y-1">
+                      {dayAppts.length === 0 ? (
+                        <div className="text-[10px] text-muted-foreground/60 text-center pt-4">—</div>
+                      ) : dayAppts.map((a) => {
+                        const cat = categorize(a);
+                        const done = !!a.completedAt;
+                        return (
+                          <button
+                            type="button"
+                            key={a.id}
+                            onClick={() => setViewing(a)}
+                            className={cn(
+                              "w-full text-[10px] leading-tight rounded-sm px-1.5 py-1 truncate text-left border-l-2",
+                              done
+                                ? "bg-emerald-100 text-emerald-700 line-through border-emerald-400"
+                                : CATEGORY_STYLES[cat].chip,
+                            )}
+                            data-testid={`week-appt-${a.id}`}
+                          >
+                            <div className="font-semibold tabular-nums">{format(new Date(a.date), "h:mma").replace(":00", "").toLowerCase()}</div>
+                            <div className="truncate">{a.leadName || "Lead"}</div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()
+      ) : view === "month" ? (
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-4">
           {/* Month grid — styled to feel like Google Calendar:
               minimal chrome, thin shared gridlines, day number in the
@@ -789,11 +960,27 @@ export default function AppointmentsPage() {
                     role="button"
                     tabIndex={0}
                     key={key}
-                    onClick={() => setSelectedDay(startOfDay(day))}
+                    onClick={() => {
+                      // Single-click selects; click an already-selected
+                      // day again to open the full Day view (matches
+                      // GCal's "click again to drill in" behavior).
+                      const sd = startOfDay(day);
+                      if (isSameDay(sd, selectedDay)) {
+                        setView("day");
+                      } else {
+                        setSelectedDay(sd);
+                      }
+                    }}
+                    onDoubleClick={() => { setSelectedDay(startOfDay(day)); setView("day"); }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();
-                        setSelectedDay(startOfDay(day));
+                        const sd = startOfDay(day);
+                        if (isSameDay(sd, selectedDay)) {
+                          setView("day");
+                        } else {
+                          setSelectedDay(sd);
+                        }
                       }
                     }}
                     className={cn(
