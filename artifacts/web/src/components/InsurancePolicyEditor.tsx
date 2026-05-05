@@ -388,8 +388,32 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
                 />
               </Field>
               <Field label="Monthly Payment">
-                <TextInput
-                  name="currentInsuranceMonthlyPayment"
+                <Input
+                  value={get("currentInsuranceMonthlyPayment")}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    set("currentInsuranceMonthlyPayment", v);
+                    // Auto-fill the Annual Premium (= monthly × 12)
+                    // so the agent doesn't have to math during a call.
+                    // Empty input clears annual; unparseable input is
+                    // left alone so a half-typed value (e.g. "$") doesn't
+                    // wipe a previously computed annual.
+                    if (v.trim() === "") {
+                      set("currentInsuranceAnnualPremium", "");
+                      return;
+                    }
+                    const n = parseFloat(v.replace(/[^\d.]/g, ""));
+                    if (!Number.isNaN(n)) {
+                      const annual = n * 12;
+                      set(
+                        "currentInsuranceAnnualPremium",
+                        "$" +
+                          annual.toLocaleString("en-US", {
+                            maximumFractionDigits: 2,
+                          }),
+                      );
+                    }
+                  }}
                   placeholder="$0"
                 />
               </Field>
