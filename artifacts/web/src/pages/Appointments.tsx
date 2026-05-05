@@ -65,6 +65,13 @@ export default function AppointmentsPage() {
   const deleteMut = useDeleteAppointment();
   const updateMut = useUpdateAppointment();
 
+  // Tasks vs client appointments: anything pulled in from Google
+  // Calendar that isn't tied to a CRM lead (huddles, dialing blocks,
+  // breaks, etc.) lands with an empty `leadId`. Treat those as
+  // "tasks" so we can color them differently and hide lead-only
+  // affordances (phone editor, "Open lead", "Text in CRM").
+  const isTask = (a: Pick<Appt, "leadId">) => !a.leadId;
+
   // Detail dialog: clicking an appointment (in either the calendar
   // grid or the side list) opens a read-only summary with quick
   // actions (call / text / open lead / edit / mark done / cancel).
@@ -382,6 +389,18 @@ export default function AppointmentsPage() {
             >
               {a.leadName || "Unnamed lead"}
             </p>
+            {isTask(a) ? (
+              <span
+                className="text-[10px] bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 px-1.5 py-0.5 rounded"
+                title="Calendar task (not linked to a CRM lead)"
+              >
+                Task
+              </span>
+            ) : (
+              <span className="text-[10px] bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300 px-1.5 py-0.5 rounded">
+                Client
+              </span>
+            )}
             {done && (
               <span className="text-[10px] bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded">
                 Done
@@ -424,14 +443,16 @@ export default function AppointmentsPage() {
           )}
         </div>
         <div className="flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-          <Link href={`/leads/${a.leadId}`}>
-            <a
-              className="p-1.5 text-muted-foreground hover:text-foreground transition-colors"
-              title="Open lead"
-            >
-              <LinkIcon className="w-4 h-4" />
-            </a>
-          </Link>
+          {!isTask(a) && (
+            <Link href={`/leads/${a.leadId}`}>
+              <a
+                className="p-1.5 text-muted-foreground hover:text-foreground transition-colors"
+                title="Open lead"
+              >
+                <LinkIcon className="w-4 h-4" />
+              </a>
+            </Link>
+          )}
           <Button
             variant="ghost"
             size="icon"
@@ -568,6 +589,23 @@ export default function AppointmentsPage() {
                 </Button>
               </div>
             </div>
+            {/* Color legend so the user can decode the chips at a glance:
+                blue = client appointment, amber = task pulled from
+                Google Calendar (no linked lead), green = completed. */}
+            <div className="px-3 pb-2 flex items-center gap-3 text-[11px] text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block w-2.5 h-2.5 rounded-sm bg-primary" />
+                Client
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block w-2.5 h-2.5 rounded-sm bg-amber-400" />
+                Task
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block w-2.5 h-2.5 rounded-sm bg-emerald-300" />
+                Done
+              </span>
+            </div>
             {/* Weekday header — small, uppercase, no fill, just a thin
                 bottom rule like Google Calendar. */}
             <div className="grid grid-cols-7 border-b">
@@ -632,6 +670,7 @@ export default function AppointmentsPage() {
                       {dayAppts.slice(0, 3).map((a) => {
                         const past = new Date(a.date) < now;
                         const done = !!a.completedAt;
+                        const task = isTask(a);
                         return (
                           <button
                             type="button"
@@ -644,14 +683,16 @@ export default function AppointmentsPage() {
                               e.stopPropagation();
                               setViewing(a);
                             }}
-                            title={`${format(new Date(a.date), "h:mm a")} ${a.leadName || "Lead"} — click to view`}
+                            title={`${format(new Date(a.date), "h:mm a")} ${a.leadName || "Lead"}${task ? " (task)" : ""} — click to view`}
                             className={cn(
-                              "text-[10px] leading-tight rounded-sm px-1.5 py-[2px] truncate flex items-center gap-1 text-left hover:ring-1 hover:ring-emerald-400/60 transition-shadow",
+                              "text-[10px] leading-tight rounded-sm px-1.5 py-[2px] truncate flex items-center gap-1 text-left hover:ring-1 hover:ring-emerald-400/60 transition-shadow border-l-2",
                               done
-                                ? "bg-emerald-100 text-emerald-700 line-through"
+                                ? "bg-emerald-100 text-emerald-700 line-through border-emerald-400"
                                 : past
-                                  ? "bg-muted text-muted-foreground"
-                                  : "bg-primary text-primary-foreground",
+                                  ? "bg-muted text-muted-foreground border-muted-foreground/40"
+                                  : task
+                                    ? "bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200 border-amber-500"
+                                    : "bg-primary text-primary-foreground border-primary",
                             )}
                             data-testid={`cal-appt-${a.id}`}
                           >
@@ -864,6 +905,7 @@ export default function AppointmentsPage() {
             const past = d < now;
             const phoneDigits = (v.phone ?? "").replace(/[^\d+]/g, "");
             const hasPhone = phoneDigits.length >= 7;
+            const task = isTask(v);
             return (
               <div className="space-y-4">
                 <div>
@@ -874,6 +916,15 @@ export default function AppointmentsPage() {
                     {format(d, "EEEE, MMM d · h:mm a")}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
+                    {task ? (
+                      <span className="text-[11px] bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 px-2 py-0.5 rounded-full">
+                        Task
+                      </span>
+                    ) : (
+                      <span className="text-[11px] bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300 px-2 py-0.5 rounded-full">
+                        Client appointment
+                      </span>
+                    )}
                     {done && (
                       <span className="text-[11px] bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 px-2 py-0.5 rounded-full">
                         Completed
@@ -893,6 +944,7 @@ export default function AppointmentsPage() {
                 </div>
 
                 <div className="space-y-2 text-sm">
+                  {!task && (
                   <div>
                     <Label className="text-xs text-muted-foreground mb-1 flex items-center gap-1.5">
                       <Phone className="w-3.5 h-3.5" /> Phone
@@ -957,6 +1009,7 @@ export default function AppointmentsPage() {
                       </div>
                     )}
                   </div>
+                  )}
                   {v.address && (
                     <div className="flex items-start gap-2">
                       <MapPin className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
@@ -996,7 +1049,7 @@ export default function AppointmentsPage() {
                 {/* Quick actions: call from device, text/open in CRM,
                     edit, mark complete, cancel. */}
                 <div className="grid grid-cols-2 gap-2 pt-2 border-t">
-                  {hasPhone ? (
+                  {!task && (hasPhone ? (
                     <Button asChild variant="outline" data-testid="appt-detail-call">
                       <a href={`tel:${phoneDigits}`}>
                         <Phone className="w-4 h-4 mr-1.5" /> Call
@@ -1006,19 +1059,23 @@ export default function AppointmentsPage() {
                     <Button variant="outline" disabled>
                       <Phone className="w-4 h-4 mr-1.5" /> Call
                     </Button>
+                  ))}
+                  {!task && (
+                    <Button asChild variant="outline" data-testid="appt-detail-text">
+                      <Link href={`/leads/${v.leadId}`}>
+                        <a>
+                          <LinkIcon className="w-4 h-4 mr-1.5" /> Text in CRM
+                        </a>
+                      </Link>
+                    </Button>
                   )}
-                  <Button asChild variant="outline" data-testid="appt-detail-text">
-                    <Link href={`/leads/${v.leadId}`}>
-                      <a>
-                        <LinkIcon className="w-4 h-4 mr-1.5" /> Text in CRM
-                      </a>
-                    </Link>
-                  </Button>
-                  <Button asChild variant="outline" className="col-span-2">
-                    <Link href={`/leads/${v.leadId}`}>
-                      <a>Open lead profile</a>
-                    </Link>
-                  </Button>
+                  {!task && (
+                    <Button asChild variant="outline" className="col-span-2">
+                      <Link href={`/leads/${v.leadId}`}>
+                        <a>Open lead profile</a>
+                      </Link>
+                    </Button>
+                  )}
                   <Button
                     variant="outline"
                     onClick={() => { setViewing(null); openEdit(v); }}
