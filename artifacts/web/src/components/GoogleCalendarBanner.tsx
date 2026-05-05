@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { CalendarCheck, CalendarX, RefreshCw } from "lucide-react";
-import { useUser } from "@clerk/clerk-react";
+import { useUser } from "@clerk/react";
 import { customFetch, getListAppointmentsQueryKey } from "@workspace/api-client-react";
 
 type Status = {
