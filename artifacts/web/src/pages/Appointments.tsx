@@ -64,6 +64,11 @@ export default function AppointmentsPage() {
   const deleteMut = useDeleteAppointment();
   const updateMut = useUpdateAppointment();
 
+  // Detail dialog: clicking an appointment (in either the calendar
+  // grid or the side list) opens a read-only summary with quick
+  // actions (call / text / open lead / edit / mark done / cancel).
+  const [viewing, setViewing] = useState<Appt | null>(null);
+
   // Edit dialog state. `editing` doubles as the open flag; while it
   // is non-null we render the controlled form bound to these fields.
   const [editing, setEditing] = useState<Appt | null>(null);
@@ -290,17 +295,27 @@ export default function AppointmentsPage() {
     return (
       <div
         className={cn(
-          "flex items-start gap-3 rounded-lg border bg-card p-3 hover:border-primary/40 transition-colors",
+          "flex items-start gap-3 rounded-lg border bg-card p-3 hover:border-primary/40 transition-colors cursor-pointer",
           isPast && !done && "opacity-60",
           done && "bg-muted/30 border-emerald-200",
         )}
+        onClick={() => setViewing(a)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setViewing(a);
+          }
+        }}
+        data-testid={`appt-row-${a.id}`}
       >
         {/* Tick circle — click to mark the appointment complete /
             reopen it. Sits before the time column so it reads like a
             todo-list checkbox. */}
         <button
           type="button"
-          onClick={() => toggleComplete(a)}
+          onClick={(e) => { e.stopPropagation(); toggleComplete(a); }}
           disabled={updateMut.isPending}
           aria-pressed={done}
           aria-label={done ? "Mark as not done" : "Mark as complete"}
@@ -380,7 +395,7 @@ export default function AppointmentsPage() {
             </p>
           )}
         </div>
-        <div className="flex items-center gap-1 flex-shrink-0">
+        <div className="flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
           <Link href={`/leads/${a.leadId}`}>
             <a
               className="p-1.5 text-muted-foreground hover:text-foreground transition-colors"
@@ -599,14 +614,9 @@ export default function AppointmentsPage() {
                               // toggle the appointment, not change
                               // the selected day.
                               e.stopPropagation();
-                              toggleComplete(a);
+                              setViewing(a);
                             }}
-                            disabled={updateMut.isPending}
-                            title={
-                              done
-                                ? "Click to reopen"
-                                : `${format(new Date(a.date), "h:mm a")} ${a.leadName} — click to mark complete`
-                            }
+                            title={`${format(new Date(a.date), "h:mm a")} ${a.leadName || "Lead"} — click to view`}
                             className={cn(
                               "text-[10px] leading-tight rounded-sm px-1.5 py-[2px] truncate flex items-center gap-1 text-left hover:ring-1 hover:ring-emerald-400/60 transition-shadow",
                               done
@@ -811,6 +821,156 @@ export default function AppointmentsPage() {
           )}
         </div>
       )}
+
+      {/* Detail dialog — read-only summary + quick actions. Opened by
+          clicking a row in the side list or a chip in the calendar grid. */}
+      <Dialog open={!!viewing} onOpenChange={(o) => !o && setViewing(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Appointment details</DialogTitle>
+          </DialogHeader>
+          {viewing && (() => {
+            const v = viewing;
+            const d = new Date(v.date);
+            const done = !!v.completedAt;
+            const past = d < now;
+            const phoneDigits = (v.phone ?? "").replace(/[^\d+]/g, "");
+            const hasPhone = phoneDigits.length >= 7;
+            return (
+              <div className="space-y-4">
+                <div>
+                  <p className="text-lg font-semibold text-foreground">
+                    {v.leadName || "Unnamed lead"}
+                  </p>
+                  <p className="text-sm text-muted-foreground mt-0.5">
+                    {format(d, "EEEE, MMM d · h:mm a")}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {done && (
+                      <span className="text-[11px] bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 px-2 py-0.5 rounded-full">
+                        Completed
+                      </span>
+                    )}
+                    {!done && past && (
+                      <span className="text-[11px] bg-muted text-muted-foreground px-2 py-0.5 rounded-full">
+                        Past
+                      </span>
+                    )}
+                    {!done && (v.reminderSent24h || v.reminderSent1h) && (
+                      <span className="text-[11px] bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 px-2 py-0.5 rounded-full">
+                        Reminded
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-2 text-sm">
+                  <div className="flex items-start gap-2">
+                    <Phone className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
+                    {hasPhone ? (
+                      <a
+                        href={`tel:${phoneDigits}`}
+                        className="text-primary hover:underline break-all"
+                        data-testid="appt-detail-call-link"
+                      >
+                        {v.phone}
+                      </a>
+                    ) : (
+                      <span className="text-muted-foreground">No phone</span>
+                    )}
+                  </div>
+                  {v.address && (
+                    <div className="flex items-start gap-2">
+                      <MapPin className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
+                      <a
+                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.address)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary hover:underline break-words"
+                      >
+                        {v.address}
+                      </a>
+                    </div>
+                  )}
+                  {v.meetingLink && (
+                    <div className="flex items-start gap-2">
+                      <Video className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
+                      <a
+                        href={v.meetingLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary hover:underline break-all inline-flex items-center gap-1"
+                      >
+                        Join meeting <ExternalLink className="w-3 h-3 opacity-60" />
+                      </a>
+                    </div>
+                  )}
+                  {v.notes && (
+                    <div className="flex items-start gap-2">
+                      <Pencil className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
+                      <p className="text-foreground whitespace-pre-wrap break-words">
+                        {v.notes}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Quick actions: call from device, text/open in CRM,
+                    edit, mark complete, cancel. */}
+                <div className="grid grid-cols-2 gap-2 pt-2 border-t">
+                  {hasPhone ? (
+                    <Button asChild variant="outline" data-testid="appt-detail-call">
+                      <a href={`tel:${phoneDigits}`}>
+                        <Phone className="w-4 h-4 mr-1.5" /> Call
+                      </a>
+                    </Button>
+                  ) : (
+                    <Button variant="outline" disabled>
+                      <Phone className="w-4 h-4 mr-1.5" /> Call
+                    </Button>
+                  )}
+                  <Button asChild variant="outline" data-testid="appt-detail-text">
+                    <Link href={`/leads/${v.leadId}`}>
+                      <a>
+                        <LinkIcon className="w-4 h-4 mr-1.5" /> Text in CRM
+                      </a>
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" className="col-span-2">
+                    <Link href={`/leads/${v.leadId}`}>
+                      <a>Open lead profile</a>
+                    </Link>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => { setViewing(null); openEdit(v); }}
+                  >
+                    <Pencil className="w-4 h-4 mr-1.5" /> Edit
+                  </Button>
+                  <Button
+                    variant={done ? "outline" : "default"}
+                    onClick={() => { toggleComplete(v); setViewing(null); }}
+                    disabled={updateMut.isPending}
+                  >
+                    <Check className="w-4 h-4 mr-1.5" />
+                    {done ? "Mark not done" : "Mark complete"}
+                  </Button>
+                  {!past && (
+                    <Button
+                      variant="ghost"
+                      className="col-span-2 text-destructive hover:text-destructive hover:bg-destructive/10"
+                      onClick={() => { cancel(v.id); setViewing(null); }}
+                      disabled={deleteMut.isPending}
+                    >
+                      <Trash2 className="w-4 h-4 mr-1.5" /> Cancel appointment
+                    </Button>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
 
       {/* Edit appointment dialog — controlled by `editing`. */}
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
