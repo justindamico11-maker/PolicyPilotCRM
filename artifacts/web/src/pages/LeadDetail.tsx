@@ -1254,6 +1254,9 @@ function PostCallPrompt({
       qc.invalidateQueries({ queryKey: ["lead-activity", leadId] });
       qc.invalidateQueries({ queryKey: ["lead-notes", leadId] });
       qc.invalidateQueries({ queryKey: getGetActivityDashboardQueryKey() });
+      if (tasks.length > 0) {
+        toast({ title: "Call wrap-up saved" });
+      }
       onClose();
     } catch {
       toast({ title: "Failed to save call wrap-up", variant: "destructive" });
