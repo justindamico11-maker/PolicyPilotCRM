@@ -30,90 +30,73 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
-      <aside className="w-64 flex-shrink-0 bg-sidebar flex flex-col">
-        {/* Brand wordmark */}
-        <div className="px-6 pt-6 pb-5 border-b border-sidebar-border">
-          <div className="flex items-center gap-3">
-            <img src="/logo.png" alt="PolicyPilot" className="w-8 h-8 object-contain flex-shrink-0" />
-            <div>
-              <div className="font-display text-lg text-sidebar-foreground leading-none tracking-tight">
-                PolicyPilot
-              </div>
-              <div className="text-[10px] uppercase tracking-[0.22em] text-sidebar-primary/80 mt-1.5">
-                Private Practice
-              </div>
-            </div>
-          </div>
+      <aside className="w-60 flex-shrink-0 bg-sidebar flex flex-col">
+        {/* Brand */}
+        <div className="px-4 pt-4 pb-3 flex items-center gap-2.5">
+          <img src="/logo.png" alt="PolicyPilot" className="w-7 h-7 object-contain flex-shrink-0" />
+          <div className="font-display text-sm text-sidebar-foreground">PolicyPilot</div>
+          <span className="ml-auto font-mono-label text-sidebar-foreground/40">v1.0</span>
         </div>
 
         {/* Stat tile */}
         {stats && (
-          <div className="mx-5 mt-5 p-4 rounded-md border border-sidebar-border bg-sidebar-accent/40">
-            <div className="text-[10px] uppercase tracking-[0.18em] text-sidebar-foreground/55 mb-2">
-              Book of Business
+          <div className="mx-3 mt-1 p-3 rounded-lg bg-sidebar-accent/60 border border-sidebar-border">
+            <div className="flex items-baseline justify-between mb-2">
+              <span className="text-xs text-sidebar-foreground/55">Total leads</span>
+              <span className="font-display text-2xl text-sidebar-foreground leading-none">
+                {stats.total}
+              </span>
             </div>
-            <div className="font-display text-3xl text-sidebar-foreground leading-none">
-              {stats.total}
-              <span className="text-xs ml-2 text-sidebar-foreground/50 font-sans">leads</span>
-            </div>
-            <div className="mt-3 pt-3 border-t border-sidebar-border/60 grid grid-cols-2 gap-2 text-[11px] text-sidebar-foreground/60">
-              <div>
-                <div className="text-sidebar-primary font-medium">{stats.contacts}</div>
-                <div>contacts</div>
+            <div className="grid grid-cols-2 gap-2 text-[11px]">
+              <div className="flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                <span className="text-sidebar-foreground/60">{stats.contacts} contacts</span>
               </div>
-              <div>
-                <div className="text-sidebar-primary font-medium">{stats.appointmentsThisWeek}</div>
-                <div>this week</div>
+              <div className="flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
+                <span className="text-sidebar-foreground/60">{stats.appointmentsThisWeek} appts</span>
               </div>
             </div>
           </div>
         )}
 
-        {/* Section label */}
-        <div className="px-6 pt-6 pb-2 text-[10px] uppercase tracking-[0.22em] text-sidebar-foreground/55">
-          Workspace
-        </div>
-
-        <nav className="flex-1 px-3 space-y-0.5">
+        <nav className="flex-1 px-2 pt-4 space-y-0.5">
           {NAV.map(({ href, label, icon: Icon }) => {
             const active = href === "/" ? location === "/" : location.startsWith(href);
             return (
               <Link key={href} href={href} className={cn(
-                  "group flex items-center gap-3 px-3 py-2.5 rounded-md text-sm transition-colors relative",
+                  "group flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors",
                   active
-                    ? "bg-sidebar-accent text-sidebar-foreground font-medium"
-                    : "text-sidebar-foreground/65 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
+                    ? "bg-sidebar-primary/15 text-sidebar-foreground font-medium"
+                    : "text-sidebar-foreground/65 hover:text-sidebar-foreground hover:bg-sidebar-accent/60"
                 )}>
-                  {active && (
-                    <span className="absolute left-0 top-2 bottom-2 w-[2px] rounded-full bg-sidebar-primary" />
-                  )}
-                  <Icon className={cn("w-4 h-4 flex-shrink-0", active ? "text-sidebar-primary" : "")} />
+                  <Icon className={cn(
+                    "w-4 h-4 flex-shrink-0 transition-colors",
+                    active ? "text-sidebar-primary" : "text-sidebar-foreground/50 group-hover:text-sidebar-foreground/80"
+                  )} />
                   {label}
               </Link>
             );
           })}
         </nav>
 
-        {/* Footer / user */}
-        <div className="px-5 pt-4 pb-5 border-t border-sidebar-border">
+        {/* User */}
+        <div className="px-3 pt-3 pb-3 border-t border-sidebar-border">
           {user && (
-            <div className="mb-3 flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full border border-sidebar-primary/40 bg-sidebar-primary/10 flex items-center justify-center text-xs font-semibold text-sidebar-primary flex-shrink-0 font-display">
+            <div className="mb-2 flex items-center gap-2.5 px-1">
+              <div className="w-7 h-7 rounded-md bg-sidebar-primary/20 flex items-center justify-center text-xs font-semibold text-sidebar-primary flex-shrink-0">
                 {(user.primaryEmailAddress?.emailAddress?.[0] ?? "A").toUpperCase()}
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-medium text-sidebar-foreground truncate">
                   {user.primaryEmailAddress?.emailAddress ?? "Agent"}
                 </p>
-                <p className="text-[10px] uppercase tracking-[0.18em] text-sidebar-foreground/55 mt-0.5">
-                  Licensed Agent
-                </p>
               </div>
             </div>
           )}
           <button
             onClick={() => signOut()}
-            className="flex items-center gap-2 text-xs text-sidebar-foreground/50 hover:text-sidebar-primary transition-colors w-full"
+            className="flex items-center gap-2 text-xs text-sidebar-foreground/50 hover:text-sidebar-foreground transition-colors w-full px-1"
           >
             <LogOut className="w-3 h-3" />
             Sign out
