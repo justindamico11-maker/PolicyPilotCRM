@@ -12,9 +12,12 @@ import type { SalesDashboardPeriod } from "./salesDashboardPeriod";
  * Sold / cancelled premium summary for the requested window.
  */
 export interface SalesDashboard {
+  /** Echoes the requested period, or "custom" when an explicit start/end window was provided. */
   period: SalesDashboardPeriod;
-  /** ISO timestamp at the start of the bucket. */
+  /** ISO timestamp at the start of the bucket (inclusive). */
   periodStart: string;
+  /** ISO timestamp at the end of the bucket (exclusive). For open-ended current-period views this is "now" at the moment of the request. */
+  periodEnd: string;
   soldCount: number;
   cancelledCount: number;
   /** Sum of annual premium for leads sold in this period (dollars). */

@@ -6,6 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * Echoes the requested period, or "custom" when an explicit start/end window was provided.
+ */
 export type SalesDashboardPeriod =
   (typeof SalesDashboardPeriod)[keyof typeof SalesDashboardPeriod];
 
@@ -13,4 +16,5 @@ export const SalesDashboardPeriod = {
   day: "day",
   week: "week",
   month: "month",
+  custom: "custom",
 } as const;

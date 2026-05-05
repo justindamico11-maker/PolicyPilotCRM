@@ -7,8 +7,9 @@ import {
   DollarSign,
   Wallet,
   Trophy,
-  Calendar as CalendarIcon,
+  CalendarDays,
   ChevronRight,
+  ChevronLeft,
   Pencil,
   Check,
   X,
@@ -27,6 +28,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
@@ -43,6 +49,16 @@ const PERIOD_LABEL: Record<Period, string> = {
   month: "This Month",
 };
 
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+const SHORT_MONTHS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
 function fmtMoney(n: number): string {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -51,20 +67,42 @@ function fmtMoney(n: number): string {
   }).format(n);
 }
 
+/** Returns the [start, end) window for a given calendar month. */
+function monthWindow(year: number, monthIndex: number): { start: Date; end: Date } {
+  const start = new Date(year, monthIndex, 1, 0, 0, 0, 0);
+  const end = new Date(year, monthIndex + 1, 1, 0, 0, 0, 0);
+  return { start, end };
+}
+
 export default function HomePage() {
   const { toast } = useToast();
   const qc = useQueryClient();
-  const [period, setPeriod] = useState<Period>("week");
 
-  const { data: dashboard, isLoading } = useGetSalesDashboard(
-    { period },
-    {
-      query: {
-        queryKey: getGetSalesDashboardQueryKey({ period }),
-        refetchInterval: 60_000,
-      },
+  // Two viewing modes:
+  //   - "live"   → period dropdown picks the bucket (today/week/month)
+  //                and the API auto-extends to "now".
+  //   - "month"  → user scrolled back via the calendar; we send an
+  //                explicit [start, end) window for that calendar month.
+  const [period, setPeriod] = useState<Period>("week");
+  const [pickedMonth, setPickedMonth] = useState<{ year: number; month: number } | null>(null);
+
+  // Build the actual API query input based on the active mode.
+  const queryInput: { period: Period; start?: string; end?: string } = useMemo(() => {
+    if (pickedMonth) {
+      const { start, end } = monthWindow(pickedMonth.year, pickedMonth.month);
+      return { period: "month", start: start.toISOString(), end: end.toISOString() };
+    }
+    return { period };
+  }, [pickedMonth, period]);
+
+  const { data: dashboard, isLoading } = useGetSalesDashboard(queryInput, {
+    query: {
+      queryKey: getGetSalesDashboardQueryKey(queryInput),
+      // Only auto-refresh in live mode — historical months never change
+      // so polling them just wastes requests.
+      refetchInterval: pickedMonth ? false : 60_000,
     },
-  );
+  });
 
   const { data: profile } = useQuery<UserProfile>({
     queryKey: ["me"],
@@ -72,9 +110,6 @@ export default function HomePage() {
     staleTime: 30_000,
   });
 
-  // Local editor for the commission %. We keep it as a string while the
-  // input is open so the user can type freely (including a leading "0.")
-  // before we commit a number.
   const [editingPct, setEditingPct] = useState(false);
   const [pctDraft, setPctDraft] = useState("0");
   const [savingPct, setSavingPct] = useState(false);
@@ -94,8 +129,6 @@ export default function HomePage() {
     setSavingPct(true);
     try {
       await updateCommission(n);
-      // Refresh both the cached profile and the dashboard so the
-      // "Your cut" tile updates immediately without a manual reload.
       qc.invalidateQueries({ queryKey: ["me"] });
       qc.invalidateQueries({ queryKey: ["/api/dashboard/sales"] });
       setEditingPct(false);
@@ -107,20 +140,36 @@ export default function HomePage() {
     }
   };
 
-  // Compute display values from the dashboard payload, with safe
-  // fallbacks so the UI always renders something while loading.
-  const summary = useMemo(() => {
-    return {
-      soldCount: dashboard?.soldCount ?? 0,
-      cancelledCount: dashboard?.cancelledCount ?? 0,
-      soldPremium: dashboard?.soldPremium ?? 0,
-      cancelledPremium: dashboard?.cancelledPremium ?? 0,
-      netPremium: dashboard?.netPremium ?? 0,
-      commissionPercent: dashboard?.commissionPercent ?? 0,
-      yourCut: dashboard?.yourCut ?? 0,
-      recentSold: dashboard?.recentSold ?? [],
-    };
-  }, [dashboard]);
+  const summary = useMemo(() => ({
+    soldCount: dashboard?.soldCount ?? 0,
+    cancelledCount: dashboard?.cancelledCount ?? 0,
+    soldPremium: dashboard?.soldPremium ?? 0,
+    cancelledPremium: dashboard?.cancelledPremium ?? 0,
+    netPremium: dashboard?.netPremium ?? 0,
+    commissionPercent: dashboard?.commissionPercent ?? 0,
+    yourCut: dashboard?.yourCut ?? 0,
+    recentSold: dashboard?.recentSold ?? [],
+  }), [dashboard]);
+
+  // The label that appears in the tile sub-text and the recent-list
+  // header. In live mode it tracks the dropdown; in month mode it
+  // shows e.g. "April 2025" so the agent always knows what they're
+  // looking at.
+  const windowLabel = pickedMonth
+    ? `${MONTH_NAMES[pickedMonth.month]} ${pickedMonth.year}`
+    : PERIOD_LABEL[period];
+  const windowSubLabel = pickedMonth
+    ? windowLabel.toLowerCase()
+    : PERIOD_LABEL[period].toLowerCase();
+
+  // Step the picked month by ±1 so the agent can flip through
+  // history without re-opening the calendar each time.
+  const stepMonth = (delta: number) => {
+    const base = pickedMonth
+      ? new Date(pickedMonth.year, pickedMonth.month + delta, 1)
+      : new Date(new Date().getFullYear(), new Date().getMonth() + delta, 1);
+    setPickedMonth({ year: base.getFullYear(), month: base.getMonth() });
+  };
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
@@ -132,26 +181,81 @@ export default function HomePage() {
             Track sold policies, cancellations, and your commission.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <CalendarIcon className="w-4 h-4 text-muted-foreground" />
-          <Select value={period} onValueChange={(v) => setPeriod(v as Period)}>
-            <SelectTrigger className="w-40" data-testid="period-select">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="day">Today</SelectItem>
-              <SelectItem value="week">This Week</SelectItem>
-              <SelectItem value="month">This Month</SelectItem>
-            </SelectContent>
-          </Select>
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Period dropdown — only meaningful in live mode. While a
+              historical month is picked we render a stepper instead so
+              the agent's mental model stays consistent. */}
+          {!pickedMonth ? (
+            <Select value={period} onValueChange={(v) => setPeriod(v as Period)}>
+              <SelectTrigger className="w-40" data-testid="period-select">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="day">Today</SelectItem>
+                <SelectItem value="week">This Week</SelectItem>
+                <SelectItem value="month">This Month</SelectItem>
+              </SelectContent>
+            </Select>
+          ) : (
+            <div className="flex items-center gap-1 rounded-md border bg-card">
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-8 w-8 p-0"
+                onClick={() => stepMonth(-1)}
+                aria-label="Previous month"
+                data-testid="prev-month"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </Button>
+              <span className="text-sm font-medium px-2 min-w-[10ch] text-center" data-testid="active-month">
+                {windowLabel}
+              </span>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-8 w-8 p-0"
+                onClick={() => stepMonth(1)}
+                aria-label="Next month"
+                disabled={(() => {
+                  // Don't let the user step into the future.
+                  const next = new Date(pickedMonth.year, pickedMonth.month + 1, 1);
+                  const thisMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+                  return next > thisMonth;
+                })()}
+                data-testid="next-month"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </Button>
+            </div>
+          )}
+
+          {/* Calendar popover — picks any month from the past few years.
+              Closes on selection. Re-opening shows the most recently
+              picked month so the agent can fine-tune. */}
+          <MonthPickerPopover
+            value={pickedMonth}
+            onPick={(year, month) => setPickedMonth({ year, month })}
+          />
+
+          {pickedMonth && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setPickedMonth(null)}
+              data-testid="back-to-live"
+            >
+              Back to live
+            </Button>
+          )}
         </div>
       </div>
 
-      {/* Sales tiles — Sold | Cancelled | Net | Your cut */}
+      {/* Sales tiles */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Tile
           label="Leads Sold"
-          sub={`${summary.soldCount} sold ${PERIOD_LABEL[period].toLowerCase()}`}
+          sub={`${summary.soldCount} sold ${windowSubLabel}`}
           value={fmtMoney(summary.soldPremium)}
           accent="emerald"
           Icon={TrendingUp}
@@ -189,7 +293,6 @@ export default function HomePage() {
 
       {/* Commission editor + recent sold list */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Commission card */}
         <div className="bg-card border rounded-xl p-5">
           <div className="flex items-center gap-2 mb-1">
             <Wallet className="w-4 h-4 text-amber-600" />
@@ -277,8 +380,8 @@ export default function HomePage() {
               <h2 className="text-sm font-semibold text-foreground">
                 Recent Sold &amp; Cancelled
               </h2>
-              <p className="text-xs text-muted-foreground">
-                {PERIOD_LABEL[period]}
+              <p className="text-xs text-muted-foreground" data-testid="recent-window-label">
+                {windowLabel}
               </p>
             </div>
             <Link
@@ -293,7 +396,9 @@ export default function HomePage() {
             <div className="py-12 text-center text-sm text-muted-foreground">
               {isLoading
                 ? "Loading…"
-                : `No leads marked sold ${PERIOD_LABEL[period].toLowerCase()} yet. Open a lead and tap "Mark Sold" to start tracking.`}
+                : pickedMonth
+                ? `No leads marked sold or cancelled in ${windowLabel}.`
+                : `No leads marked sold ${windowSubLabel} yet. Open a lead and tap "Mark Sold" to start tracking.`}
             </div>
           ) : (
             <ul className="divide-y">
@@ -356,6 +461,110 @@ export default function HomePage() {
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * Calendar popover — pick any month from the past 6 years up to the
+ * current month. Year navigator on top, 12 month buttons below. Custom
+ * (rather than react-day-picker) so we get a clean month-only grid
+ * without fighting the day picker's interaction model.
+ */
+function MonthPickerPopover({
+  value,
+  onPick,
+}: {
+  value: { year: number; month: number } | null;
+  onPick: (year: number, month: number) => void;
+}) {
+  const today = new Date();
+  const currentYear = today.getFullYear();
+  const currentMonth = today.getMonth();
+
+  const [open, setOpen] = useState(false);
+  const [viewYear, setViewYear] = useState(value?.year ?? currentYear);
+
+  // Reset the visible year whenever the popover re-opens so users
+  // always start from where they last were (or this year).
+  useEffect(() => {
+    if (open) setViewYear(value?.year ?? currentYear);
+  }, [open, value?.year, currentYear]);
+
+  const oldestYear = currentYear - 6;
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-2"
+          data-testid="open-month-picker"
+        >
+          <CalendarDays className="w-4 h-4" />
+          {value ? `${SHORT_MONTHS[value.month]} ${value.year}` : "Pick month"}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-72 p-3" align="end">
+        <div className="flex items-center justify-between mb-3">
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 w-7 p-0"
+            onClick={() => setViewYear((y) => Math.max(oldestYear, y - 1))}
+            disabled={viewYear <= oldestYear}
+            aria-label="Previous year"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </Button>
+          <span className="text-sm font-semibold" data-testid="picker-year">
+            {viewYear}
+          </span>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 w-7 p-0"
+            onClick={() => setViewYear((y) => Math.min(currentYear, y + 1))}
+            disabled={viewYear >= currentYear}
+            aria-label="Next year"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </Button>
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          {SHORT_MONTHS.map((label, idx) => {
+            // Disable months that haven't happened yet; the dashboard
+            // only shows past data so future months are meaningless.
+            const isFuture = viewYear === currentYear && idx > currentMonth;
+            const isSelected = value?.year === viewYear && value?.month === idx;
+            const isCurrent = viewYear === currentYear && idx === currentMonth;
+            return (
+              <button
+                key={idx}
+                type="button"
+                disabled={isFuture}
+                onClick={() => {
+                  onPick(viewYear, idx);
+                  setOpen(false);
+                }}
+                data-testid={`pick-month-${idx}`}
+                className={cn(
+                  "rounded-md text-sm py-2 transition-colors border",
+                  isSelected
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : isCurrent
+                    ? "border-primary/40 text-foreground hover:bg-muted"
+                    : "border-transparent text-foreground hover:bg-muted",
+                  isFuture && "opacity-40 cursor-not-allowed hover:bg-transparent",
+                )}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 

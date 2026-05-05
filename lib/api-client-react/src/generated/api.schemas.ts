@@ -394,6 +394,9 @@ export interface SalesDashboardEntry {
   status: SalesDashboardEntryStatus;
 }
 
+/**
+ * Echoes the requested period, or "custom" when an explicit start/end window was provided.
+ */
 export type SalesDashboardPeriod =
   (typeof SalesDashboardPeriod)[keyof typeof SalesDashboardPeriod];
 
@@ -401,15 +404,19 @@ export const SalesDashboardPeriod = {
   day: "day",
   week: "week",
   month: "month",
+  custom: "custom",
 } as const;
 
 /**
  * Sold / cancelled premium summary for the requested window.
  */
 export interface SalesDashboard {
+  /** Echoes the requested period, or "custom" when an explicit start/end window was provided. */
   period: SalesDashboardPeriod;
-  /** ISO timestamp at the start of the bucket. */
+  /** ISO timestamp at the start of the bucket (inclusive). */
   periodStart: string;
+  /** ISO timestamp at the end of the bucket (exclusive). For open-ended current-period views this is "now" at the moment of the request. */
+  periodEnd: string;
   soldCount: number;
   cancelledCount: number;
   /** Sum of annual premium for leads sold in this period (dollars). */
@@ -448,6 +455,14 @@ export const ListLeadsStage = {
 
 export type GetSalesDashboardParams = {
   period?: GetSalesDashboardPeriod;
+  /**
+   * ISO timestamp for the start of a custom window (inclusive). Both `start` and `end` must be supplied to use a custom window; otherwise the `period` bucket is used.
+   */
+  start?: string;
+  /**
+   * ISO timestamp for the end of a custom window (exclusive).
+   */
+  end?: string;
 };
 
 export type GetSalesDashboardPeriod =

@@ -818,7 +818,7 @@ export const useMarkLeadSale = <
 };
 
 /**
- * @summary Sold / cancelled premium roll-up for a period (day/week/month)
+ * @summary Sold / cancelled premium roll-up for a period (day/week/month) or custom window
  */
 export const getGetSalesDashboardUrl = (params?: GetSalesDashboardParams) => {
   const normalizedParams = new URLSearchParams();
@@ -888,7 +888,7 @@ export type GetSalesDashboardQueryResult = NonNullable<
 export type GetSalesDashboardQueryError = ErrorType<unknown>;
 
 /**
- * @summary Sold / cancelled premium roll-up for a period (day/week/month)
+ * @summary Sold / cancelled premium roll-up for a period (day/week/month) or custom window
  */
 
 export function useGetSalesDashboard<

@@ -9,4 +9,12 @@ import type { GetSalesDashboardPeriod } from "./getSalesDashboardPeriod";
 
 export type GetSalesDashboardParams = {
   period?: GetSalesDashboardPeriod;
+  /**
+   * ISO timestamp for the start of a custom window (inclusive). Both `start` and `end` must be supplied to use a custom window; otherwise the `period` bucket is used.
+   */
+  start?: string;
+  /**
+   * ISO timestamp for the end of a custom window (exclusive).
+   */
+  end?: string;
 };

@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { and, desc, eq, gte, inArray, isNotNull, or } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, lt, or } from "drizzle-orm";
 import { db, leads, users } from "@workspace/db";
 import { getVisibleUserIds } from "../lib/team";
 import { upsertUserFromClerk } from "../lib/users";
@@ -29,12 +29,29 @@ function periodStart(period: "day" | "week" | "month"): Date {
 }
 
 /**
+ * Returns true if the given input parses to a valid Date.
+ */
+function parseIsoDate(value: unknown): Date | null {
+  if (typeof value !== "string" || value.length === 0) return null;
+  const d = new Date(value);
+  return Number.isFinite(d.getTime()) ? d : null;
+}
+
+/**
  * GET /api/dashboard/sales?period=day|week|month
  *
  * Aggregates "Leads Sold" and "Cancellations" for the requested
  * window. Visibility follows the standard team rules — solo agents
  * see only their own leads, team members see everything they're
  * allowed to see (same as the Pipeline / Messages tabs).
+ *
+ * Window selection:
+ *   - If both `start` and `end` ISO query params are provided they are
+ *     used as the window (start inclusive, end exclusive). This is what
+ *     the calendar/month picker on the home page sends so the agent can
+ *     scroll back through previous months' activity.
+ *   - Otherwise the bucket is computed from `period` (today / this week
+ *     / this month) and the window stays open-ended (no upper bound).
  *
  * The response also carries the user's commissionPercent so the
  * "Your cut" tile on the home page can render without a second
@@ -48,12 +65,30 @@ router.get("/dashboard/sales", async (req, res) => {
       periodParam === "day" || periodParam === "week" || periodParam === "month"
         ? periodParam
         : "week";
-    const start = periodStart(period);
+
+    const customStart = parseIsoDate(req.query["start"]);
+    const customEnd = parseIsoDate(req.query["end"]);
+    // A "custom" window needs both ends. Otherwise we fall through to
+    // the period bucket so callers without a picker still work.
+    const useCustom = customStart && customEnd && customEnd > customStart;
+    const start = useCustom ? customStart! : periodStart(period);
+    const end: Date | null = useCustom ? customEnd : null;
 
     const visibleIds = await getVisibleUserIds(userId);
 
     // One scan covering everything sold OR cancelled in the period.
     // Cheaper than two queries, and the dataset is small (per-agent).
+    // For a custom window we need an upper bound on both timestamps
+    // (sold OR cancelled within range); for the open-ended current-
+    // period view we only need the lower bound since events can't
+    // occur in the future.
+    const inRange = end
+      ? or(
+          and(gte(leads.soldAt, start), lt(leads.soldAt, end)),
+          and(gte(leads.cancelledAt, start), lt(leads.cancelledAt, end)),
+        )
+      : or(gte(leads.soldAt, start), gte(leads.cancelledAt, start));
+
     const rows = await db
       .select({
         id: leads.id,
@@ -69,7 +104,7 @@ router.get("/dashboard/sales", async (req, res) => {
         and(
           isNotNull(leads.userId),
           inArray(leads.userId, visibleIds),
-          or(gte(leads.soldAt, start), gte(leads.cancelledAt, start)),
+          inRange,
         ),
       )
       .orderBy(desc(leads.soldAt));
@@ -89,23 +124,46 @@ router.get("/dashboard/sales", async (req, res) => {
     };
     const recentSold: SoldEntry[] = [];
 
+    // Helper: is this timestamp inside the active window? Used so the
+    // counters and the "recent" list both honor the same boundaries.
+    const inWindow = (d: Date | null): boolean => {
+      if (!d) return false;
+      if (d < start) return false;
+      if (end && d >= end) return false;
+      return true;
+    };
+
     for (const r of rows) {
       const cents = r.annualPremiumCents ?? 0;
-      if (r.soldAt && r.soldAt >= start) {
+      const soldHit = inWindow(r.soldAt ?? null);
+      const cancelledHit = inWindow(r.cancelledAt ?? null);
+      if (soldHit) {
         soldCount += 1;
         soldPremiumCents += cents;
       }
-      if (r.cancelledAt && r.cancelledAt >= start) {
+      if (cancelledHit) {
         cancelledCount += 1;
         cancelledPremiumCents += cents;
       }
-      // Show the lead in the recent list using whichever event is the
-      // most recent and falls in the period — that's what the agent
-      // most likely wants to see at the top of the dashboard.
-      const sortAt =
-        r.cancelledAt && (!r.soldAt || r.cancelledAt > r.soldAt)
-          ? r.cancelledAt
-          : r.soldAt;
+      // Show the lead in the recent list using whichever event landed
+      // in the active window. If both did, the more recent one wins.
+      let sortAt: Date | null = null;
+      let entryStatus: "sold" | "cancelled" = "sold";
+      if (soldHit && cancelledHit) {
+        if ((r.cancelledAt as Date) > (r.soldAt as Date)) {
+          sortAt = r.cancelledAt!;
+          entryStatus = "cancelled";
+        } else {
+          sortAt = r.soldAt!;
+          entryStatus = "sold";
+        }
+      } else if (soldHit) {
+        sortAt = r.soldAt!;
+        entryStatus = "sold";
+      } else if (cancelledHit) {
+        sortAt = r.cancelledAt!;
+        entryStatus = "cancelled";
+      }
       if (sortAt) {
         recentSold.push({
           leadId: r.id,
@@ -114,10 +172,7 @@ router.get("/dashboard/sales", async (req, res) => {
           soldAt: sortAt.toISOString(),
           ownerId: r.userId ?? "",
           isMine: r.userId === userId,
-          status:
-            r.cancelledAt && (!r.soldAt || r.cancelledAt > r.soldAt)
-              ? "cancelled"
-              : "sold",
+          status: entryStatus,
         });
       }
     }
@@ -130,8 +185,12 @@ router.get("/dashboard/sales", async (req, res) => {
     const yourCut = (netPremium * commissionPercent) / 100;
 
     res.json({
-      period,
+      period: useCustom ? "custom" : period,
       periodStart: start.toISOString(),
+      // Always echo the resolved end boundary back so the UI can show a
+      // consistent label. For the open-ended current-period view we
+      // surface "now" so the client doesn't have to compute it.
+      periodEnd: (end ?? new Date()).toISOString(),
       soldCount,
       cancelledCount,
       soldPremium: soldPremiumCents / 100,

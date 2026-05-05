@@ -332,18 +332,37 @@ export const MarkLeadSaleResponse = zod.object({
 });
 
 /**
- * @summary Sold / cancelled premium roll-up for a period (day/week/month)
+ * @summary Sold / cancelled premium roll-up for a period (day/week/month) or custom window
  */
 export const GetSalesDashboardQueryParams = zod.object({
   period: zod.enum(["day", "week", "month"]).optional(),
+  start: zod.coerce
+    .string()
+    .optional()
+    .describe(
+      "ISO timestamp for the start of a custom window (inclusive). Both `start` and `end` must be supplied to use a custom window; otherwise the `period` bucket is used.",
+    ),
+  end: zod.coerce
+    .string()
+    .optional()
+    .describe("ISO timestamp for the end of a custom window (exclusive)."),
 });
 
 export const GetSalesDashboardResponse = zod
   .object({
-    period: zod.enum(["day", "week", "month"]),
+    period: zod
+      .enum(["day", "week", "month", "custom"])
+      .describe(
+        'Echoes the requested period, or \"custom\" when an explicit start\/end window was provided.',
+      ),
     periodStart: zod
       .string()
-      .describe("ISO timestamp at the start of the bucket."),
+      .describe("ISO timestamp at the start of the bucket (inclusive)."),
+    periodEnd: zod
+      .string()
+      .describe(
+        'ISO timestamp at the end of the bucket (exclusive). For open-ended current-period views this is \"now\" at the moment of the request.',
+      ),
     soldCount: zod.number(),
     cancelledCount: zod.number(),
     soldPremium: zod

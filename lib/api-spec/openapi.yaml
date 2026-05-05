@@ -219,13 +219,23 @@ paths:
     get:
       operationId: getSalesDashboard
       tags: [dashboard]
-      summary: Sold / cancelled premium roll-up for a period (day/week/month)
+      summary: Sold / cancelled premium roll-up for a period (day/week/month) or custom window
       parameters:
         - name: period
           in: query
           schema:
             type: string
             enum: [day, week, month]
+        - name: start
+          in: query
+          description: ISO timestamp for the start of a custom window (inclusive). Both `start` and `end` must be supplied to use a custom window; otherwise the `period` bucket is used.
+          schema:
+            type: string
+        - name: end
+          in: query
+          description: ISO timestamp for the end of a custom window (exclusive).
+          schema:
+            type: string
       responses:
         "200":
           description: Sales summary
@@ -895,10 +905,14 @@ components:
       properties:
         period:
           type: string
-          enum: [day, week, month]
+          enum: [day, week, month, custom]
+          description: Echoes the requested period, or "custom" when an explicit start/end window was provided.
         periodStart:
           type: string
-          description: ISO timestamp at the start of the bucket.
+          description: ISO timestamp at the start of the bucket (inclusive).
+        periodEnd:
+          type: string
+          description: ISO timestamp at the end of the bucket (exclusive). For open-ended current-period views this is "now" at the moment of the request.
         soldCount:
           type: integer
         cancelledCount:
@@ -923,7 +937,7 @@ components:
           items:
             $ref: "#/components/schemas/SalesDashboardEntry"
       required:
-        [period, periodStart, soldCount, cancelledCount, soldPremium,
+        [period, periodStart, periodEnd, soldCount, cancelledCount, soldPremium,
          cancelledPremium, netPremium, commissionPercent, yourCut, recentSold]
 
     ErrorResponse:

@@ -228,12 +228,16 @@ old kanban moved to `/pipeline`; sidebar gained a Home item at the top.
     premium so the dashboard totals decrement immediately.
   - `GET /api/dashboard/sales?period=day|week|month` — returns
     `{ soldCount, cancelledCount, soldPremium, cancelledPremium,
-      netPremium, commissionPercent, yourCut, recentSold[] }` for the
-    caller across all visible leads (caller + teammates via
-    `getVisibleUserIds`). Each `recentSold` entry includes
-    `isMine` so the UI can label teammate rows. Period buckets:
-    day = midnight today, week = Monday 00:00, month = 1st 00:00
-    (server local TZ).
+      netPremium, commissionPercent, yourCut, recentSold[],
+      periodStart, periodEnd }` for the caller across all visible
+    leads (caller + teammates via `getVisibleUserIds`). Each
+    `recentSold` entry includes `isMine` so the UI can label teammate
+    rows. Period buckets: day = midnight today, week = Monday 00:00,
+    month = 1st 00:00 (server local TZ). Optional `start` + `end` ISO
+    query params override the bucket and apply an explicit
+    `[start, end)` window — used by the calendar/month picker so the
+    agent can scroll back through historical months. When a custom
+    window is in use the response's `period` field is `"custom"`.
   - `PATCH /api/users/me/commission` — clamps to 0-100 and returns the
     refreshed `PublicProfile`.
 - **Mark Sold / Cancelled UX** (`pages/LeadDetail.tsx`): the existing
@@ -251,6 +255,14 @@ old kanban moved to `/pipeline`; sidebar gained a Home item at the top.
   and a "Recent Sold & Cancelled" list that links to each lead.
   Cancelled rows render with a leading minus and rose color so the
   net math is obvious at a glance.
+- **Historical month browsing**: a calendar popover next to the period
+  dropdown (`MonthPickerPopover` inside `Home.tsx`) lets the agent
+  pick any month in the past 6 years. Selecting one switches the
+  dropdown out for a `◀ April 2025 ▶` stepper so they can flip
+  through history without re-opening the calendar; future months are
+  disabled. The page sends explicit `start`/`end` ISO timestamps for
+  the picked month, polling is suspended (historical data is static),
+  and a "Back to live" button returns to the live dropdown view.
 - **OpenAPI** (`lib/api-spec/openapi.yaml`): `Lead` gained
   `annualPremiumCents` / `soldAt` / `cancelledAt` and a `"cancelled"`
   status; new `markLeadSale` + `getSalesDashboard` operations and
