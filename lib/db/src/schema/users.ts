@@ -20,6 +20,11 @@ export const users = pgTable(
     phoneNumber: text("phone_number").default("").notNull(),
     /** Cached "First Last" used for sort + cheap render. */
     displayName: text("display_name").default("").notNull(),
+    /**
+     * Set the first time the user dismisses or finishes the in-app tutorial.
+     * Null means "never seen" — the player auto-pops on next sign-in.
+     */
+    tutorialSeenAt: timestamp("tutorial_seen_at", { withTimezone: true }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({

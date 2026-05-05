@@ -53,6 +53,30 @@ router.patch("/users/me", async (req, res) => {
 });
 
 /**
+ * Mark the in-app tutorial as seen for the current user. Idempotent — only
+ * sets the timestamp the first time, so re-opening the tutorial later from
+ * the sidebar won't change the original "first seen" value.
+ */
+router.post("/users/me/tutorial-seen", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    // Make sure a row exists.
+    const existing = await upsertUserFromClerk(userId);
+    if (!existing.tutorialSeenAt) {
+      await db
+        .update(users)
+        .set({ tutorialSeenAt: new Date(), updatedAt: new Date() })
+        .where(eq(users.clerkUserId, userId));
+    }
+    const refreshed = await upsertUserFromClerk(userId);
+    res.json(toPublicProfile(refreshed));
+  } catch (err) {
+    req.log.error({ err }, "Failed to mark tutorial seen");
+    res.status(500).json({ error: "Failed to mark tutorial seen" });
+  }
+});
+
+/**
  * Search teammates for @mention autocomplete. Results are restricted to
  * users on at least one of the requester's teams.
  */

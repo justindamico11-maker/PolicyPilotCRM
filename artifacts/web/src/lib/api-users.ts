@@ -7,7 +7,12 @@ export type UserProfile = {
   lastName: string;
   phoneNumber: string;
   displayName: string;
+  tutorialSeenAt: string | null;
 };
+
+export function markTutorialSeen(): Promise<UserProfile> {
+  return customFetch("/api/users/me/tutorial-seen", { method: "POST" });
+}
 
 export function fetchMyProfile(): Promise<UserProfile> {
   return customFetch("/api/users/me");

@@ -67,6 +67,29 @@ See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and pa
   has to render raw emails. `lib/users.ts#searchTeamUsers` constrains
   results to teammates of the requester.
 
+## In-App Tutorial
+
+- **`users.tutorial_seen_at`** (timestamptz, nullable) tracks whether the
+  user has dismissed/finished the animated walkthrough. NULL means
+  "never seen" → the player auto-pops on the next sign-in.
+- **`POST /api/users/me/tutorial-seen`** is idempotent: only sets the
+  timestamp the first time, returns the refreshed `PublicProfile` (which
+  now includes `tutorialSeenAt: string | null`). The web client calls
+  `markTutorialSeen()` on close and seeds the `["me"]` query cache with
+  the response so the auto-open effect doesn't re-fire.
+- **`components/TutorialPlayer.tsx`** is an 8-chapter Framer-Motion
+  animated player (Welcome → Pipeline → Add Lead → Notes/@Mentions →
+  Calls → Texts → Notifications → Done). rAF-driven 5.5s/chapter
+  auto-advance with a segmented top progress bar. Controls: prev / next
+  / pause / replay / skip; Esc + arrow-key shortcuts. The rAF effect
+  depends only on `[open, playing]` and uses an `indexRef` so chapter
+  swaps don't fire cleanup and corrupt pause-elapsed bookkeeping.
+- **`components/Layout.tsx`** reads the cached profile via
+  `useQuery(["me"])` (same key as `ProfileGate`), auto-opens the player
+  when `tutorialSeenAt == null`, and renders a pinned "Tutorial" button
+  at the bottom of the sidebar (with a "New" badge while unseen) so the
+  user can replay any time.
+
 ## Real-Time AI Call Coach (Twilio + OpenAI)
 
 The api-server runs an HTTP + WebSocket hybrid (`http.createServer` + `ws`).

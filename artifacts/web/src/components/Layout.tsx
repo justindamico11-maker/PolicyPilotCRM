@@ -1,6 +1,6 @@
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
-  Users,
   Calendar,
   Upload,
   Settings,
@@ -8,13 +8,17 @@ import {
   LogOut,
   UsersRound,
   ScrollText,
+  PlayCircle,
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 import { useGetPipelineStats } from "@workspace/api-client-react";
 import { useUser, useClerk } from "@clerk/react";
 import ThemeToggle from "@/components/ThemeToggle";
 import Logo from "@/components/Logo";
 import NotificationBell from "@/components/NotificationBell";
+import TutorialPlayer, { shouldAutoOpenTutorial } from "@/components/TutorialPlayer";
+import { fetchMyProfile, type UserProfile } from "@/lib/api-users";
 
 const NAV = [
   { href: "/", label: "Pipeline", icon: BarChart3 },
@@ -30,6 +34,21 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const { data: stats } = useGetPipelineStats();
   const { user } = useUser();
   const { signOut } = useClerk();
+
+  // Reuses the cached profile from <ProfileGate>.
+  const { data: profile } = useQuery<UserProfile>({
+    queryKey: ["me"],
+    queryFn: fetchMyProfile,
+    staleTime: 30_000,
+  });
+
+  const [tutorialOpen, setTutorialOpen] = useState(false);
+  // Auto-open the tutorial the very first time we see a profile that has
+  // never marked it seen. Once dismissed, the API call updates the cache so
+  // this effect won't re-fire.
+  useEffect(() => {
+    if (shouldAutoOpenTutorial(profile)) setTutorialOpen(true);
+  }, [profile]);
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
@@ -86,6 +105,26 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
+        {/* Tutorial — pinned bottom, always visible */}
+        <div className="px-2 pb-2">
+          <button
+            type="button"
+            onClick={() => setTutorialOpen(true)}
+            className={cn(
+              "group w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors",
+              "text-sidebar-foreground/65 hover:text-sidebar-foreground hover:bg-sidebar-accent/60",
+            )}
+          >
+            <PlayCircle className="w-4 h-4 flex-shrink-0 text-sidebar-foreground/50 group-hover:text-sidebar-primary" />
+            Tutorial
+            {profile && profile.tutorialSeenAt == null && (
+              <span className="ml-auto text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-primary/20 text-sidebar-primary">
+                New
+              </span>
+            )}
+          </button>
+        </div>
+
         {/* User */}
         <div className="px-3 pt-3 pb-3 border-t border-sidebar-border space-y-1">
           {user && (
@@ -114,6 +153,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <main className="flex-1 overflow-y-auto">
         {children}
       </main>
+
+      <TutorialPlayer open={tutorialOpen} onClose={() => setTutorialOpen(false)} />
     </div>
   );
 }

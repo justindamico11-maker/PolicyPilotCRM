@@ -1,0 +1,766 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  X,
+  Play,
+  Pause,
+  RotateCcw,
+  ChevronLeft,
+  ChevronRight,
+  Check,
+  Phone,
+  MessageSquare,
+  AtSign,
+  Bell,
+  ShieldCheck,
+  ListChecks,
+  UserPlus,
+  Sparkles,
+} from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { markTutorialSeen, type UserProfile } from "@/lib/api-users";
+import { cn } from "@/lib/utils";
+
+const CHAPTER_MS = 5500;
+
+type ChapterKey =
+  | "welcome"
+  | "pipeline"
+  | "addLead"
+  | "notes"
+  | "calls"
+  | "texts"
+  | "notifications"
+  | "done";
+
+type Chapter = {
+  key: ChapterKey;
+  title: string;
+  subtitle: string;
+  Scene: React.FC;
+};
+
+const CHAPTERS: Chapter[] = [
+  { key: "welcome", title: "Welcome to PolicyPilot", subtitle: "Your CRM built for mortgage-protection life-insurance agents.", Scene: WelcomeScene },
+  { key: "pipeline", title: "Your pipeline at a glance", subtitle: "Every lead moves through clear stages — from new lead to policy sold.", Scene: PipelineScene },
+  { key: "addLead", title: "Capture leads fast", subtitle: "Add leads one-by-one or import a whole CSV from your campaigns.", Scene: AddLeadScene },
+  { key: "notes", title: "Notes and @mentions", subtitle: "Document every call. Tag a teammate to loop them in instantly.", Scene: NotesScene },
+  { key: "calls", title: "Calls with scripts ready", subtitle: "One click to dial. Your call script stays right next to you.", Scene: CallsScene },
+  { key: "texts", title: "Two-way texting built in", subtitle: "Send SMS to leads and see their replies in the timeline.", Scene: TextsScene },
+  { key: "notifications", title: "Never miss a reply", subtitle: "The bell up top lights up when a teammate tags you or a lead writes back.", Scene: NotificationsScene },
+  { key: "done", title: "You're ready to go", subtitle: "Replay this tutorial any time from the Tutorial tab in the sidebar.", Scene: DoneScene },
+];
+
+export default function TutorialPlayer({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
+  const [index, setIndex] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  const [progress, setProgress] = useState(0);
+  const tickRef = useRef<number | null>(null);
+  const startedAtRef = useRef<number>(0);
+  // Saved progress (ms into the current chapter) when the user pauses, so
+  // resuming continues from where we left off. Reset to 0 whenever we move
+  // to a new chapter (auto-advance, jumpTo, or replay).
+  const elapsedAtPauseRef = useRef<number>(0);
+  // Mirror `index` in a ref so the long-lived rAF loop and the cleanup
+  // function can read the current chapter without forcing the effect to
+  // re-run on every chapter change (which would otherwise corrupt the
+  // pause-elapsed bookkeeping when auto-advancing).
+  const indexRef = useRef(0);
+  indexRef.current = index;
+  const qc = useQueryClient();
+
+  const seen = useMutation({
+    mutationFn: markTutorialSeen,
+    onSuccess: (profile) => qc.setQueryData(["me"], profile),
+  });
+
+  // Reset state when (re-)opened.
+  useEffect(() => {
+    if (!open) return;
+    setIndex(0);
+    setPlaying(true);
+    setProgress(0);
+    elapsedAtPauseRef.current = 0;
+  }, [open]);
+
+  // Drive the per-chapter progress bar via rAF so it animates smoothly and
+  // we can pause/resume cleanly. Advances to the next chapter at 100%.
+  // NOTE: depends only on [open, playing] — chapter changes are handled
+  // inside the loop via indexRef + resetting startedAtRef, so this effect
+  // does NOT re-run (and its cleanup does NOT fire) on every chapter swap.
+  useEffect(() => {
+    if (!open || !playing) {
+      if (tickRef.current != null) cancelAnimationFrame(tickRef.current);
+      return;
+    }
+    startedAtRef.current = performance.now() - elapsedAtPauseRef.current;
+    const loop = () => {
+      const elapsed = performance.now() - startedAtRef.current;
+      const ratio = Math.min(elapsed / CHAPTER_MS, 1);
+      setProgress(ratio);
+      if (ratio >= 1) {
+        if (indexRef.current < CHAPTERS.length - 1) {
+          // Reset the timer for the next chapter and keep the loop running.
+          elapsedAtPauseRef.current = 0;
+          startedAtRef.current = performance.now();
+          setIndex((i) => i + 1);
+          setProgress(0);
+        } else {
+          // Last chapter finished — stop the loop; effect cleanup resets state.
+          elapsedAtPauseRef.current = 0;
+          startedAtRef.current = performance.now();
+          setPlaying(false);
+          return;
+        }
+      }
+      tickRef.current = requestAnimationFrame(loop);
+    };
+    tickRef.current = requestAnimationFrame(loop);
+    return () => {
+      if (tickRef.current != null) cancelAnimationFrame(tickRef.current);
+      // Save how far into the current chapter we were so a later resume
+      // continues from the same spot. Only meaningful when pausing; on
+      // close/open the open-effect resets this to 0 anyway.
+      elapsedAtPauseRef.current = Math.min(
+        performance.now() - startedAtRef.current,
+        CHAPTER_MS,
+      );
+    };
+  }, [open, playing]);
+
+  // Esc closes the modal.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") finish();
+      else if (e.key === "ArrowRight") jumpTo(Math.min(index + 1, CHAPTERS.length - 1));
+      else if (e.key === "ArrowLeft") jumpTo(Math.max(index - 1, 0));
+      else if (e.key === " ") {
+        e.preventDefault();
+        setPlaying((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, index]);
+
+  const jumpTo = (next: number) => {
+    setIndex(next);
+    setProgress(0);
+    elapsedAtPauseRef.current = 0;
+    // The rAF loop reads startedAtRef directly, so resetting it here makes
+    // the next frame measure 0ms elapsed for the new chapter.
+    startedAtRef.current = performance.now();
+  };
+
+  const finish = () => {
+    seen.mutate();
+    onClose();
+  };
+
+  const replay = () => {
+    setIndex(0);
+    setProgress(0);
+    elapsedAtPauseRef.current = 0;
+    startedAtRef.current = performance.now();
+    setPlaying(true);
+  };
+
+  const chapter = useMemo(() => CHAPTERS[index]!, [index]);
+  const isLast = index === CHAPTERS.length - 1;
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Product tutorial"
+      onClick={finish}
+    >
+      <div
+        className="relative w-full max-w-3xl bg-card text-card-foreground rounded-2xl border border-border shadow-2xl overflow-hidden flex flex-col"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Chapter progress bars */}
+        <div className="flex gap-1 px-4 pt-3">
+          {CHAPTERS.map((c, i) => (
+            <button
+              key={c.key}
+              type="button"
+              aria-label={`Jump to chapter ${i + 1}: ${c.title}`}
+              onClick={() => jumpTo(i)}
+              className="flex-1 h-1 rounded-full bg-muted overflow-hidden hover:bg-muted/70"
+            >
+              <div
+                className="h-full bg-primary transition-[width] duration-150"
+                style={{
+                  width:
+                    i < index ? "100%" : i === index ? `${progress * 100}%` : "0%",
+                }}
+              />
+            </button>
+          ))}
+        </div>
+
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 pt-3 pb-2">
+          <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground">
+            <Sparkles className="w-3.5 h-3.5 text-primary" />
+            <span>PolicyPilot Tutorial</span>
+            <span className="text-muted-foreground/60">·</span>
+            <span>
+              Chapter {index + 1} of {CHAPTERS.length}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={finish}
+            className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent"
+            aria-label="Close tutorial"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Stage */}
+        <div className="relative w-full aspect-video bg-gradient-to-br from-primary/5 via-background to-background overflow-hidden">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={chapter.key}
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 1.02 }}
+              transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+              className="absolute inset-0"
+            >
+              <chapter.Scene />
+            </motion.div>
+          </AnimatePresence>
+        </div>
+
+        {/* Caption */}
+        <div className="px-6 pt-4 pb-2 min-h-[88px]">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={chapter.key + "-caption"}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.3 }}
+            >
+              <h2 className="text-lg font-semibold text-foreground">{chapter.title}</h2>
+              <p className="text-sm text-muted-foreground mt-1">{chapter.subtitle}</p>
+            </motion.div>
+          </AnimatePresence>
+        </div>
+
+        {/* Controls */}
+        <div className="flex items-center justify-between gap-2 px-5 py-3 border-t border-border bg-muted/20">
+          <button
+            type="button"
+            onClick={finish}
+            className="text-xs text-muted-foreground hover:text-foreground"
+          >
+            Skip tutorial
+          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => jumpTo(Math.max(index - 1, 0))}
+              disabled={index === 0}
+              className="w-8 h-8 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent disabled:opacity-30 disabled:hover:bg-transparent"
+              aria-label="Previous chapter"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setPlaying((v) => !v)}
+              className="w-8 h-8 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent"
+              aria-label={playing ? "Pause" : "Play"}
+            >
+              {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={replay}
+              className="w-8 h-8 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent"
+              aria-label="Replay from start"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                index < CHAPTERS.length - 1 ? jumpTo(index + 1) : finish()
+              }
+              className="w-8 h-8 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent"
+              aria-label={isLast ? "Finish" : "Next chapter"}
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={finish}
+            className={cn(
+              "px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors",
+              isLast
+                ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {isLast ? (
+              <>
+                <Check className="w-3.5 h-3.5" />
+                I'm ready
+              </>
+            ) : (
+              "Got it"
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------- scenes ---------------------- */
+
+function SceneFrame({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn("absolute inset-0 flex items-center justify-center p-8", className)}>
+      {children}
+    </div>
+  );
+}
+
+function WelcomeScene() {
+  return (
+    <SceneFrame>
+      <div className="flex flex-col items-center text-center">
+        <motion.div
+          initial={{ scale: 0.6, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ type: "spring", stiffness: 220, damping: 18 }}
+          className="w-20 h-20 rounded-2xl bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center shadow-xl shadow-primary/30"
+        >
+          <ShieldCheck className="w-10 h-10 text-primary-foreground" />
+        </motion.div>
+        <motion.h3
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.25, duration: 0.6 }}
+          className="text-3xl font-bold text-foreground mt-6"
+        >
+          Protect more families.
+        </motion.h3>
+        <motion.p
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.55, duration: 0.6 }}
+          className="text-sm text-muted-foreground mt-2 max-w-md"
+        >
+          A 60-second tour of how PolicyPilot helps you work your mortgage-protection
+          leads end-to-end.
+        </motion.p>
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 1.1, duration: 0.4 }}
+          className="mt-5 flex items-center gap-2 text-[11px] text-muted-foreground"
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+          Tutorial playing
+        </motion.div>
+      </div>
+    </SceneFrame>
+  );
+}
+
+function PipelineScene() {
+  const stages = ["New", "Contacted", "Appointment", "Sold"];
+  return (
+    <SceneFrame>
+      <div className="w-full max-w-2xl">
+        <div className="grid grid-cols-4 gap-3">
+          {stages.map((s, i) => (
+            <motion.div
+              key={s}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1 + i * 0.08, duration: 0.4 }}
+              className="rounded-lg bg-card border border-border p-2.5 min-h-[140px] shadow-sm"
+            >
+              <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground mb-2">
+                <span>{s}</span>
+                <span className="px-1.5 py-0.5 rounded-full bg-primary/10 text-primary text-[9px] font-semibold">
+                  {[8, 5, 3, 2][i]}
+                </span>
+              </div>
+              <div className="space-y-1.5">
+                {Array.from({ length: 2 }).map((_, j) => (
+                  <motion.div
+                    key={j}
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: 0.4 + i * 0.08 + j * 0.07, duration: 0.3 }}
+                    className="rounded-md bg-muted/40 p-1.5"
+                  >
+                    <div className="h-1.5 w-3/4 rounded bg-foreground/20 mb-1" />
+                    <div className="h-1 w-1/2 rounded bg-foreground/10" />
+                  </motion.div>
+                ))}
+              </div>
+            </motion.div>
+          ))}
+        </div>
+        {/* Card flying from "New" → "Contacted" */}
+        <motion.div
+          initial={{ x: "0%", y: 60, opacity: 0, scale: 0.9 }}
+          animate={{
+            x: ["0%", "0%", "26%", "26%"],
+            y: [60, 60, 60, 60],
+            opacity: [0, 1, 1, 0],
+            scale: [0.9, 1.05, 1.05, 0.95],
+          }}
+          transition={{ duration: 4, times: [0, 0.2, 0.8, 1], delay: 1.2, ease: "easeInOut" }}
+          className="absolute left-[8%] top-[55%] w-32 rounded-md bg-primary/15 border border-primary/40 px-2 py-1.5 shadow-lg"
+        >
+          <div className="text-[10px] font-semibold text-primary truncate">Maria Lopez</div>
+          <div className="text-[9px] text-primary/70">Mortgage protection · $450K</div>
+        </motion.div>
+      </div>
+    </SceneFrame>
+  );
+}
+
+function AddLeadScene() {
+  return (
+    <SceneFrame>
+      <div className="w-full max-w-md">
+        <motion.div
+          initial={{ opacity: 0, y: 20, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.5 }}
+          className="rounded-xl bg-card border border-border p-5 shadow-xl"
+        >
+          <div className="flex items-center gap-2 mb-4">
+            <div className="w-8 h-8 rounded-lg bg-primary/15 flex items-center justify-center">
+              <UserPlus className="w-4 h-4 text-primary" />
+            </div>
+            <div className="text-sm font-semibold">New lead</div>
+          </div>
+          {[
+            { label: "Name", value: "Marcus Bennett" },
+            { label: "Phone", value: "+1 (555) 220-9148" },
+            { label: "Mortgage", value: "$385,000 · 30yr fixed" },
+            { label: "Source", value: "Facebook campaign" },
+          ].map((f, i) => (
+            <motion.div
+              key={f.label}
+              initial={{ opacity: 0, x: -8 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.4 + i * 0.18, duration: 0.35 }}
+              className="mb-2 last:mb-0"
+            >
+              <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">
+                {f.label}
+              </div>
+              <div className="rounded-md border border-border bg-muted/30 px-2.5 py-1.5 text-xs">
+                {f.value}
+              </div>
+            </motion.div>
+          ))}
+          <motion.button
+            type="button"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 1.3, duration: 0.3 }}
+            className="mt-4 w-full rounded-md bg-primary text-primary-foreground text-xs font-semibold py-2"
+          >
+            Save lead
+          </motion.button>
+        </motion.div>
+      </div>
+    </SceneFrame>
+  );
+}
+
+function NotesScene() {
+  return (
+    <SceneFrame>
+      <div className="w-full max-w-md space-y-3">
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4 }}
+          className="rounded-xl bg-card border border-border p-4 shadow-md"
+        >
+          <div className="flex items-center justify-between text-[11px] text-muted-foreground mb-2">
+            <span className="font-medium text-foreground">Jordan Rivers</span>
+            <span>just now</span>
+          </div>
+          <div className="text-sm leading-relaxed">
+            Spoke with Marcus — wants to compare a 20yr term and a return-of-premium option.{" "}
+            <motion.span
+              initial={{ backgroundColor: "rgba(0,0,0,0)" }}
+              animate={{ backgroundColor: "rgba(31,69,122,0.18)" }}
+              transition={{ delay: 0.9, duration: 0.4 }}
+              className="rounded px-1 font-semibold text-primary"
+            >
+              @Sasha
+            </motion.span>{" "}
+            can you pull a quick quote?
+          </div>
+        </motion.div>
+        <motion.div
+          initial={{ opacity: 0, x: 10 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ delay: 1.4, duration: 0.4 }}
+          className="flex items-start gap-2.5 rounded-lg border border-primary/30 bg-primary/5 p-3"
+        >
+          <div className="w-8 h-8 rounded-full bg-primary/15 flex items-center justify-center flex-shrink-0">
+            <AtSign className="w-4 h-4 text-primary" />
+          </div>
+          <div className="text-xs">
+            <div className="font-semibold text-foreground">Sasha gets a notification</div>
+            <div className="text-muted-foreground mt-0.5">
+              "Jordan Rivers mentioned you in a note"
+            </div>
+          </div>
+        </motion.div>
+      </div>
+    </SceneFrame>
+  );
+}
+
+function CallsScene() {
+  return (
+    <SceneFrame>
+      <div className="w-full max-w-2xl grid grid-cols-2 gap-4">
+        <motion.div
+          initial={{ opacity: 0, x: -16 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.45 }}
+          className="rounded-xl bg-card border border-border p-4 shadow-md"
+        >
+          <div className="flex items-center gap-2 mb-3">
+            <motion.div
+              animate={{ scale: [1, 1.1, 1] }}
+              transition={{ duration: 1.6, repeat: Infinity }}
+              className="w-9 h-9 rounded-full bg-emerald-500/15 flex items-center justify-center"
+            >
+              <Phone className="w-4 h-4 text-emerald-600" />
+            </motion.div>
+            <div>
+              <div className="text-sm font-semibold">Marcus Bennett</div>
+              <div className="text-[11px] text-muted-foreground">Calling…</div>
+            </div>
+          </div>
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
+            Live duration
+          </div>
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.4 }}
+            className="font-mono text-lg text-foreground"
+          >
+            00:42
+          </motion.div>
+        </motion.div>
+        <motion.div
+          initial={{ opacity: 0, x: 16 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.45, delay: 0.2 }}
+          className="rounded-xl bg-card border border-border p-4 shadow-md"
+        >
+          <div className="flex items-center gap-2 mb-3">
+            <ListChecks className="w-4 h-4 text-primary" />
+            <div className="text-sm font-semibold">Mortgage Protection script</div>
+          </div>
+          {[
+            "Confirm mortgage balance and term",
+            "Ask about spouse and dependents",
+            "Position 20yr term vs return-of-premium",
+            "Set the appointment",
+          ].map((line, i) => (
+            <motion.div
+              key={i}
+              initial={{ opacity: 0, x: 6 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.5 + i * 0.18, duration: 0.3 }}
+              className="flex items-start gap-2 text-xs text-muted-foreground mb-1.5"
+            >
+              <span className="mt-1 w-1 h-1 rounded-full bg-primary flex-shrink-0" />
+              {line}
+            </motion.div>
+          ))}
+        </motion.div>
+      </div>
+    </SceneFrame>
+  );
+}
+
+function TextsScene() {
+  const messages = [
+    { from: "you", body: "Hi Marcus, this is Jordan with PolicyPilot — got a sec?", delay: 0.2 },
+    { from: "lead", body: "Sure, what's up?", delay: 1.2 },
+    { from: "you", body: "Wanted to share two protection options for your $385K mortgage.", delay: 2.2 },
+    { from: "lead", body: "Send them over, I'll take a look tonight.", delay: 3.4 },
+  ];
+  return (
+    <SceneFrame>
+      <div className="w-full max-w-md rounded-xl bg-card border border-border p-3 shadow-md">
+        <div className="flex items-center gap-2 px-2 py-1.5 mb-2 text-xs text-muted-foreground border-b border-border">
+          <MessageSquare className="w-3.5 h-3.5" />
+          <span>SMS · Marcus Bennett</span>
+        </div>
+        <div className="space-y-2 px-1 py-1">
+          {messages.map((m, i) => (
+            <motion.div
+              key={i}
+              initial={{ opacity: 0, y: 8, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ delay: m.delay, duration: 0.3 }}
+              className={cn(
+                "max-w-[80%] rounded-2xl px-3 py-1.5 text-xs",
+                m.from === "you"
+                  ? "ml-auto bg-primary text-primary-foreground"
+                  : "mr-auto bg-muted text-foreground",
+              )}
+            >
+              {m.body}
+            </motion.div>
+          ))}
+        </div>
+      </div>
+    </SceneFrame>
+  );
+}
+
+function NotificationsScene() {
+  return (
+    <SceneFrame>
+      <div className="w-full max-w-sm relative">
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35 }}
+          className="flex items-center gap-2 mb-3"
+        >
+          <div className="relative">
+            <Bell className="w-6 h-6 text-foreground" />
+            <motion.span
+              initial={{ scale: 0 }}
+              animate={{ scale: [0, 1.2, 1] }}
+              transition={{ delay: 0.6, duration: 0.5 }}
+              className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-[10px] font-bold text-white flex items-center justify-center"
+            >
+              2
+            </motion.span>
+          </div>
+          <span className="text-sm font-semibold">Notifications</span>
+        </motion.div>
+        <div className="rounded-xl bg-card border border-border shadow-md overflow-hidden">
+          {[
+            { Icon: AtSign, title: "Jordan mentioned you in a note", body: "Can you pull a quote?", color: "primary" as const, delay: 0.9 },
+            { Icon: MessageSquare, title: "New text from Marcus Bennett", body: "Send them over, I'll take a look tonight.", color: "emerald" as const, delay: 1.5 },
+          ].map((item, i) => (
+            <motion.div
+              key={i}
+              initial={{ opacity: 0, x: 12 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: item.delay, duration: 0.35 }}
+              className="flex gap-2.5 p-3 border-b border-border/50 last:border-b-0 bg-primary/5"
+            >
+              <span
+                className={cn(
+                  "w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0",
+                  item.color === "primary"
+                    ? "bg-primary/15 text-primary"
+                    : "bg-emerald-500/15 text-emerald-600",
+                )}
+              >
+                <item.Icon className="w-3.5 h-3.5" />
+              </span>
+              <div className="flex-1 min-w-0">
+                <div className="text-xs font-semibold text-foreground">{item.title}</div>
+                <div className="text-[11px] text-muted-foreground truncate">{item.body}</div>
+              </div>
+              <span className="w-1.5 h-1.5 rounded-full bg-primary self-center" />
+            </motion.div>
+          ))}
+        </div>
+      </div>
+    </SceneFrame>
+  );
+}
+
+function DoneScene() {
+  return (
+    <SceneFrame>
+      <div className="flex flex-col items-center text-center">
+        <motion.div
+          initial={{ scale: 0, rotate: -90 }}
+          animate={{ scale: 1, rotate: 0 }}
+          transition={{ type: "spring", stiffness: 200, damping: 15 }}
+          className="w-20 h-20 rounded-full bg-emerald-500/15 flex items-center justify-center"
+        >
+          <Check className="w-10 h-10 text-emerald-600" strokeWidth={3} />
+        </motion.div>
+        <motion.h3
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4, duration: 0.5 }}
+          className="text-2xl font-bold mt-5"
+        >
+          That's the basics.
+        </motion.h3>
+        <motion.p
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.7, duration: 0.5 }}
+          className="text-sm text-muted-foreground mt-2 max-w-md"
+        >
+          Add your first lead, jot a note, send a text, and watch the bell light up.
+          You can replay this any time from the Tutorial tab in the sidebar.
+        </motion.p>
+        {/* Subtle confetti dots */}
+        {Array.from({ length: 14 }).map((_, i) => (
+          <motion.span
+            key={i}
+            initial={{ opacity: 0, y: 0, x: 0 }}
+            animate={{
+              opacity: [0, 1, 0],
+              y: [0, -60 - Math.random() * 40, -120],
+              x: [(i - 7) * 14, (i - 7) * 22, (i - 7) * 30],
+              rotate: [0, Math.random() * 240],
+            }}
+            transition={{ duration: 2.4, delay: 0.5 + i * 0.05, repeat: Infinity, repeatDelay: 1.6 }}
+            className={cn(
+              "absolute top-1/2 left-1/2 w-1.5 h-1.5 rounded-sm",
+              ["bg-primary", "bg-emerald-500", "bg-amber-400", "bg-rose-400"][i % 4],
+            )}
+          />
+        ))}
+      </div>
+    </SceneFrame>
+  );
+}
+
+/** Tiny utility — used by the sidebar tab to know if the user is new. */
+export function shouldAutoOpenTutorial(profile: UserProfile | undefined | null): boolean {
+  if (!profile) return false;
+  return profile.tutorialSeenAt == null;
+}

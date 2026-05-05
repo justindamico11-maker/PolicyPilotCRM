@@ -90,6 +90,7 @@ export type PublicProfile = {
   lastName: string;
   phoneNumber: string;
   displayName: string;
+  tutorialSeenAt: string | null;
 };
 
 export function toPublicProfile(u: User): PublicProfile {
@@ -100,6 +101,7 @@ export function toPublicProfile(u: User): PublicProfile {
     lastName: u.lastName,
     phoneNumber: u.phoneNumber,
     displayName: u.displayName || formatDisplayName(u),
+    tutorialSeenAt: u.tutorialSeenAt ? u.tutorialSeenAt.toISOString() : null,
   };
 }
 
