@@ -215,21 +215,25 @@ A dedicated **Messages** sidebar tab gives agents an inbox-style view of
 every SMS conversation across all visible leads, instead of having to
 open each lead one by one.
 
-- **`GET /api/messages/threads`**: returns one row per visible lead that
-  has at least one `sms_in` / `sms_out` activity. Each row carries
-  `leadName`, `leadPhone`, `leadStage`, `lastMessage`, `lastDirection`,
-  `lastAt`, `messageCount`, `inboundCount`. Pulls up to 2000 recent
-  rows (filtered to visible leads via `getVisibleUserIds`) and
-  reduces in JS — first row per leadId wins. Adequate for current
-  volume; if it ever grows we can switch to a SQL `DISTINCT ON
-  (lead_id)`.
+- **`GET /api/messages/threads?scope=mine|team`**: returns one row
+  per visible lead that has at least one `sms_in` / `sms_out` activity.
+  - `scope=team` (default) — caller's leads + every teammate's leads
+    they can see, via `getVisibleUserIds`.
+  - `scope=mine` — only leads owned by the caller.
+  Each row carries `leadName`, `leadPhone`, `leadStage`, `leadOwnerId`,
+  `isMine`, `lastMessage`, `lastDirection`, `lastAt`, `messageCount`,
+  `inboundCount`. Pulls up to 2000 recent rows and reduces in JS —
+  first row per leadId wins. Adequate for current volume; if it ever
+  grows we can switch to a SQL `DISTINCT ON (lead_id)`.
 - **`GET /api/messages/threads/:leadId`**: SMS-only thread (oldest →
   newest, capped at 500) with the same lead-visibility check as
   `/api/leads/:id/activity`. Returns `{ lead, messages[] }` where each
   message has `direction`, `content`, `createdAt`, `success`.
-- **UI** (`pages/Messages.tsx`): two-pane layout. Left: searchable
-  list of threads (filters on name / phone / message body), 30s
-  polling, auto-selects the first thread on load. Right: chat bubbles
+- **UI** (`pages/Messages.tsx`): two-pane layout. Left: **Mine / Team
+  scope toggle** at the top (defaults to Team), then a searchable list
+  of threads (filters on name / phone / message body), 30s polling,
+  auto-selects the first thread on load. Threads owned by a teammate
+  show a small "Teammate" badge in the Team view. Right: chat bubbles
   (out = `bg-primary`, in = `bg-muted`), auto-scroll on new messages,
   composer with the same iMessage / SMS channel toggle as
   `LeadDetail.tsx` (pre-filled from `profile.defaultMessageChannel`,

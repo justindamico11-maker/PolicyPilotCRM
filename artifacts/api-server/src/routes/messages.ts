@@ -16,7 +16,11 @@ const router = Router();
 router.get("/messages/threads", async (req, res) => {
   try {
     const userId = req.userId!;
-    const visibleIds = await getVisibleUserIds(userId);
+    // ?scope=mine restricts to the requester's own leads; default ("team")
+    // returns everything they can see (their own + teammates' leads).
+    const scope = req.query["scope"] === "mine" ? "mine" : "team";
+    const visibleIds =
+      scope === "mine" ? [userId] : await getVisibleUserIds(userId);
 
     const rows = await db
       .select({
@@ -27,6 +31,7 @@ router.get("/messages/threads", async (req, res) => {
         leadName: leads.name,
         leadPhone: leads.phone,
         leadStage: leads.stage,
+        leadOwnerId: leads.userId,
       })
       .from(leadActivity)
       .innerJoin(leads, eq(leads.id, leadActivity.leadId))
@@ -44,6 +49,8 @@ router.get("/messages/threads", async (req, res) => {
       leadName: string;
       leadPhone: string;
       leadStage: string;
+      leadOwnerId: string;
+      isMine: boolean;
       lastMessage: string;
       lastDirection: "sms_in" | "sms_out";
       lastAt: string;
@@ -60,6 +67,10 @@ router.get("/messages/threads", async (req, res) => {
           leadName: r.leadName,
           leadPhone: r.leadPhone,
           leadStage: r.leadStage,
+          // The inArray(leads.userId, visibleIds) filter above already
+          // drops rows with a null owner, but TS still sees `string | null`.
+          leadOwnerId: r.leadOwnerId ?? "",
+          isMine: r.leadOwnerId === userId,
           lastMessage: r.content ?? "",
           lastDirection: r.type as "sms_in" | "sms_out",
           lastAt: r.createdAt.toISOString(),

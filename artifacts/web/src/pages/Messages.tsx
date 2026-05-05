@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { MessageCircle, Send, ChevronRight, Search, Inbox } from "lucide-react";
+import { MessageCircle, Send, ChevronRight, Search, Inbox, User, Users } from "lucide-react";
 import {
   useSendSms,
   useListMessageThreads,
@@ -22,13 +22,18 @@ export default function MessagesPage() {
   const qc = useQueryClient();
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  // "team" = my leads + teammates' leads (default). "mine" = just my leads.
+  const [scope, setScope] = useState<"mine" | "team">("team");
 
-  const { data: threads = [], isLoading: threadsLoading } = useListMessageThreads({
-    query: {
-      queryKey: getListMessageThreadsQueryKey(),
-      refetchInterval: 30_000,
+  const { data: threads = [], isLoading: threadsLoading } = useListMessageThreads(
+    { scope },
+    {
+      query: {
+        queryKey: getListMessageThreadsQueryKey({ scope }),
+        refetchInterval: 30_000,
+      },
     },
-  });
+  );
 
   // Auto-select the first thread once loaded so the right pane isn't empty.
   useEffect(() => {
@@ -49,7 +54,9 @@ export default function MessagesPage() {
   }, [threads, search]);
 
   const refresh = () => {
-    qc.invalidateQueries({ queryKey: getListMessageThreadsQueryKey() });
+    // Invalidate every cached scope so the inbox shows the new message
+    // regardless of which tab the user is currently viewing.
+    qc.invalidateQueries({ queryKey: ["/api/messages/threads"] });
     if (selectedLeadId) {
       qc.invalidateQueries({
         queryKey: getGetMessageThreadQueryKey(selectedLeadId),
@@ -61,11 +68,48 @@ export default function MessagesPage() {
     <div className="flex h-screen overflow-hidden">
       {/* Inbox list */}
       <div className="w-80 flex-shrink-0 border-r bg-card flex flex-col">
-        <div className="px-4 pt-5 pb-3 border-b">
-          <div className="flex items-center gap-2 mb-3">
+        <div className="px-4 pt-5 pb-3 border-b space-y-3">
+          <div className="flex items-center gap-2">
             <MessageCircle className="w-5 h-5 text-primary" />
             <h1 className="text-lg font-bold text-foreground">Messages</h1>
           </div>
+
+          {/* Scope toggle: just my leads vs everything I can see across the team */}
+          <div className="flex items-center gap-1 rounded-lg bg-muted p-1 text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setScope("mine");
+                setSelectedLeadId(null);
+              }}
+              className={cn(
+                "flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md transition-colors",
+                scope === "mine"
+                  ? "bg-background text-foreground shadow-sm font-medium"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <User className="w-3.5 h-3.5" />
+              Mine
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setScope("team");
+                setSelectedLeadId(null);
+              }}
+              className={cn(
+                "flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md transition-colors",
+                scope === "team"
+                  ? "bg-background text-foreground shadow-sm font-medium"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Users className="w-3.5 h-3.5" />
+              Team
+            </button>
+          </div>
+
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
@@ -119,6 +163,17 @@ export default function MessagesPage() {
                     <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-normal">
                       {t.leadStage}
                     </Badge>
+                    {/* In Team view, mark teammates' threads so the agent
+                        knows it's not their own conversation. */}
+                    {scope === "team" && !t.isMine && (
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] py-0 px-1.5 font-normal bg-muted/60 flex items-center gap-1"
+                      >
+                        <Users className="w-2.5 h-2.5" />
+                        Teammate
+                      </Badge>
+                    )}
                     <span className="text-[10px] text-muted-foreground/70">
                       {t.messageCount} msg{t.messageCount === 1 ? "" : "s"}
                     </span>

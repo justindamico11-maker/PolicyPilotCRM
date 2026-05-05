@@ -371,6 +371,16 @@ paths:
       operationId: listMessageThreads
       tags: [messages]
       summary: Inbox-style list of SMS conversations across all visible leads
+      parameters:
+        - name: scope
+          in: query
+          description: >
+            "mine" restricts to the requester's own leads. "team" (the
+            default) includes leads owned by any teammate the requester
+            can see.
+          schema:
+            type: string
+            enum: [mine, team]
       responses:
         "200":
           description: One entry per lead with sms activity, sorted by most recent
@@ -637,6 +647,12 @@ components:
           type: string
         leadStage:
           type: string
+        leadOwnerId:
+          type: string
+          description: Clerk user id of the agent who owns this lead.
+        isMine:
+          type: boolean
+          description: True when the requesting user owns the lead.
         lastMessage:
           type: string
         lastDirection:
@@ -650,8 +666,8 @@ components:
         inboundCount:
           type: integer
       required:
-        [leadId, leadName, leadPhone, leadStage, lastMessage,
-         lastDirection, lastAt, messageCount, inboundCount]
+        [leadId, leadName, leadPhone, leadStage, leadOwnerId, isMine,
+         lastMessage, lastDirection, lastAt, messageCount, inboundCount]
 
     MessageThreadDetail:
       type: object

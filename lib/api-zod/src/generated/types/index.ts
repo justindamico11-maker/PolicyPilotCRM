@@ -29,6 +29,8 @@ export * from "./leadStage";
 export * from "./leadStatus";
 export * from "./listLeadsParams";
 export * from "./listLeadsStage";
+export * from "./listMessageThreadsParams";
+export * from "./listMessageThreadsScope";
 export * from "./mapColumnsRequest";
 export * from "./messageThread";
 export * from "./messageThreadDetail";

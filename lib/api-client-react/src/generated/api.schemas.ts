@@ -254,6 +254,10 @@ export interface MessageThread {
   leadName: string;
   leadPhone: string;
   leadStage: string;
+  /** Clerk user id of the agent who owns this lead. */
+  leadOwnerId: string;
+  /** True when the requesting user owns the lead. */
+  isMine: boolean;
   lastMessage: string;
   lastDirection: MessageThreadLastDirection;
   lastAt: string;
@@ -362,4 +366,20 @@ export const ListLeadsStage = {
   Presented: "Presented",
   Closed_Won: "Closed Won",
   Not_Interested: "Not Interested",
+} as const;
+
+export type ListMessageThreadsParams = {
+  /**
+ * "mine" restricts to the requester's own leads. "team" (the default) includes leads owned by any teammate the requester can see.
+
+ */
+  scope?: ListMessageThreadsScope;
+};
+
+export type ListMessageThreadsScope =
+  (typeof ListMessageThreadsScope)[keyof typeof ListMessageThreadsScope];
+
+export const ListMessageThreadsScope = {
+  mine: "mine",
+  team: "team",
 } as const;

@@ -32,6 +32,7 @@ import type {
   InitiateCallRequest,
   Lead,
   ListLeadsParams,
+  ListMessageThreadsParams,
   MapColumnsRequest,
   MessageThread,
   MessageThreadDetail,
@@ -1547,41 +1548,60 @@ export const useTwilioConnect = <
 /**
  * @summary Inbox-style list of SMS conversations across all visible leads
  */
-export const getListMessageThreadsUrl = () => {
-  return `/api/messages/threads`;
+export const getListMessageThreadsUrl = (params?: ListMessageThreadsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/messages/threads?${stringifiedParams}`
+    : `/api/messages/threads`;
 };
 
 export const listMessageThreads = async (
+  params?: ListMessageThreadsParams,
   options?: RequestInit,
 ): Promise<MessageThread[]> => {
-  return customFetch<MessageThread[]>(getListMessageThreadsUrl(), {
+  return customFetch<MessageThread[]>(getListMessageThreadsUrl(params), {
     ...options,
     method: "GET",
   });
 };
 
-export const getListMessageThreadsQueryKey = () => {
-  return [`/api/messages/threads`] as const;
+export const getListMessageThreadsQueryKey = (
+  params?: ListMessageThreadsParams,
+) => {
+  return [`/api/messages/threads`, ...(params ? [params] : [])] as const;
 };
 
 export const getListMessageThreadsQueryOptions = <
   TData = Awaited<ReturnType<typeof listMessageThreads>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof listMessageThreads>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: ListMessageThreadsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listMessageThreads>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getListMessageThreadsQueryKey();
+  const queryKey =
+    queryOptions?.queryKey ?? getListMessageThreadsQueryKey(params);
 
   const queryFn: QueryFunction<
     Awaited<ReturnType<typeof listMessageThreads>>
-  > = ({ signal }) => listMessageThreads({ signal, ...requestOptions });
+  > = ({ signal }) => listMessageThreads(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof listMessageThreads>>,
@@ -1602,15 +1622,18 @@ export type ListMessageThreadsQueryError = ErrorType<unknown>;
 export function useListMessageThreads<
   TData = Awaited<ReturnType<typeof listMessageThreads>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof listMessageThreads>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getListMessageThreadsQueryOptions(options);
+>(
+  params?: ListMessageThreadsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listMessageThreads>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListMessageThreadsQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

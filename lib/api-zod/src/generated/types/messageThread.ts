@@ -15,6 +15,10 @@ export interface MessageThread {
   leadName: string;
   leadPhone: string;
   leadStage: string;
+  /** Clerk user id of the agent who owns this lead. */
+  leadOwnerId: string;
+  /** True when the requesting user owns the lead. */
+  isMine: boolean;
   lastMessage: string;
   lastDirection: MessageThreadLastDirection;
   lastAt: Date;

@@ -387,12 +387,27 @@ export const DeleteAppointmentResponse = zod.object({
 /**
  * @summary Inbox-style list of SMS conversations across all visible leads
  */
+export const ListMessageThreadsQueryParams = zod.object({
+  scope: zod
+    .enum(["mine", "team"])
+    .optional()
+    .describe(
+      '\"mine\" restricts to the requester\'s own leads. \"team\" (the default) includes leads owned by any teammate the requester can see.\n',
+    ),
+});
+
 export const ListMessageThreadsResponseItem = zod
   .object({
     leadId: zod.string(),
     leadName: zod.string(),
     leadPhone: zod.string(),
     leadStage: zod.string(),
+    leadOwnerId: zod
+      .string()
+      .describe("Clerk user id of the agent who owns this lead."),
+    isMine: zod
+      .boolean()
+      .describe("True when the requesting user owns the lead."),
     lastMessage: zod.string(),
     lastDirection: zod.enum(["sms_in", "sms_out"]),
     lastAt: zod.coerce.date(),
