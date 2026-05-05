@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { Users, Calendar, Sparkles, ArrowRight, Zap } from "lucide-react";
+import { Users, Calendar, Sparkles, Zap } from "lucide-react";
 
 export default function LandingPage() {
   return (
@@ -18,43 +18,41 @@ export default function LandingPage() {
           </button>
         </Link>
         <Link href="/sign-up">
-          <button className="text-sm bg-foreground hover:bg-foreground/90 text-background px-4 py-1.5 rounded-md font-medium transition-colors flex items-center gap-1.5">
+          <button className="text-sm bg-foreground hover:bg-foreground/90 text-background px-4 py-1.5 rounded-md font-medium transition-colors">
             Get started
-            <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </Link>
       </header>
 
       {/* Hero */}
-      <main className="flex-1 flex flex-col items-center justify-center px-6 py-20 text-center max-w-4xl mx-auto relative">
+      <main className="flex-1 flex flex-col items-center justify-center px-6 py-16 text-center max-w-4xl mx-auto relative">
         <div className="absolute inset-0 bg-grid opacity-40 pointer-events-none [mask-image:radial-gradient(ellipse_at_center,black,transparent_70%)]" />
 
-        <div className="relative">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border bg-secondary mb-6">
+        <div className="relative flex flex-col items-center">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border bg-secondary mb-5">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             <span className="font-mono-label text-foreground">CRM + AI Call Coach</span>
           </div>
 
-          <h1 className="font-display text-5xl md:text-6xl leading-[1.05] tracking-tight mb-5 max-w-3xl">
+          <h1 className="font-display text-5xl md:text-6xl leading-[1.05] tracking-tight mb-4 max-w-3xl">
             The CRM built for
             <br />
             <span className="text-primary">life insurance agents.</span>
           </h1>
 
-          <p className="text-base md:text-lg text-muted-foreground max-w-xl mx-auto mb-8 leading-relaxed">
+          <p className="text-base md:text-lg text-muted-foreground max-w-xl mb-7 leading-relaxed">
             Manage leads, schedule appointments, and get real-time AI coaching on every call —
             powered by your scripts and your client's profile.
           </p>
 
-          <div className="flex flex-col sm:flex-row gap-3 mb-16 justify-center">
+          <div className="flex flex-col sm:flex-row gap-2.5 mb-14">
             <Link href="/sign-up">
-              <button className="bg-primary hover:bg-primary/90 text-primary-foreground px-6 py-2.5 rounded-md font-medium transition-colors flex items-center gap-2 min-w-[160px] justify-center">
+              <button className="bg-primary hover:bg-primary/90 text-primary-foreground h-10 w-40 rounded-md font-medium transition-colors">
                 Create account
-                <ArrowRight className="w-4 h-4" />
               </button>
             </Link>
             <Link href="/sign-in">
-              <button className="border border-border hover:bg-secondary text-foreground px-6 py-2.5 rounded-md font-medium transition-colors min-w-[160px]">
+              <button className="border border-border hover:bg-secondary text-foreground h-10 w-40 rounded-md font-medium transition-colors">
                 Sign in
               </button>
             </Link>
