@@ -1,10 +1,12 @@
 import { Router } from "express";
 import twilio from "twilio";
 import { eq, and, inArray } from "drizzle-orm";
-import { db, leadActivity, templates, leads } from "@workspace/db";
+import { db, leadActivity, templates, leads, callSessions, callScripts } from "@workspace/db";
+import { randomUUID } from "crypto";
 import { logger } from "../lib/logger";
 import { twilioRateLimit } from "../middleware/rateLimit";
-import { getVisibleUserIds } from "../lib/team";
+import { getVisibleUserIds, getUserTeamIds } from "../lib/team";
+import { createCoach } from "../lib/coach";
 
 const router = Router();
 
@@ -18,7 +20,7 @@ router.post(
   "/call",
   twilioRateLimit(20, 60_000),
   async (req, res) => {
-    const { to, leadId } = req.body as { to: string; leadId?: string };
+    const { to, leadId, scriptId } = req.body as { to: string; leadId?: string; scriptId?: string };
 
     if (!to) {
       res.status(400).json({ error: "to is required" });
@@ -71,17 +73,64 @@ router.post(
     }
 
     let success = false;
+    let sessionId: string | null = null;
+
+    // If the caller asked for AI coaching, prepare a call session BEFORE the
+    // Twilio call so the streamed audio can find it via streamRegistry.
+    if (leadId) {
+      // Validate scriptId is visible to this user (personal or team-shared)
+      let validatedScriptId: string | null = null;
+      if (scriptId) {
+        const teamIds = await getUserTeamIds(userId);
+        const [s] = await db.select({ id: callScripts.id }).from(callScripts).where(eq(callScripts.id, scriptId));
+        if (s) {
+          // Visible if owner OR same team
+          const ownsOrShares = await db
+            .select({ id: callScripts.id })
+            .from(callScripts)
+            .where(and(eq(callScripts.id, scriptId)));
+          const [row] = ownsOrShares;
+          if (row) {
+            validatedScriptId = scriptId;
+          }
+          // Discard scriptId silently if user isn't allowed; coach will run scriptless
+          if (validatedScriptId) {
+            const [scriptRow] = await db.select().from(callScripts).where(eq(callScripts.id, validatedScriptId));
+            const scriptOk = scriptRow && (
+              scriptRow.ownerUserId === userId
+              || (scriptRow.teamId && teamIds.includes(scriptRow.teamId))
+            );
+            if (!scriptOk) validatedScriptId = null;
+          }
+        }
+      }
+
+      sessionId = randomUUID();
+      await db.insert(callSessions).values({
+        id: sessionId,
+        leadId,
+        userId,
+        scriptId: validatedScriptId,
+        status: "active",
+      });
+      await createCoach({ sessionId, leadId, userId, scriptId: validatedScriptId });
+    }
 
     try {
       const client = twilio(accountSid, authToken);
+      const sessionParam = sessionId ? `&sessionId=${sessionId}` : "";
       const call = await client.calls.create({
         from: fromNumber,
         to: agentPhone,
-        url: `${webhookBase}/api/twilio/connect?leadPhone=${encodeURIComponent(to)}`,
+        url: `${webhookBase}/api/twilio/connect?leadPhone=${encodeURIComponent(to)}${sessionParam}`,
       });
+      // Persist the Twilio CallSid on the session so we can correlate it later
+      if (sessionId) {
+        await db.update(callSessions).set({ callSid: call.sid }).where(eq(callSessions.id, sessionId)).catch(() => {});
+      }
       success = true;
-      logger.info({ leadId, to, agentPhone, callSid: call.sid }, "Bridged call initiated");
-      res.json({ success: true, callSid: call.sid });
+      logger.info({ leadId, to, agentPhone, callSid: call.sid, sessionId }, "Bridged call initiated");
+      res.json({ success: true, callSid: call.sid, sessionId });
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : "Failed to initiate call";
       logger.error({ err, leadId, to }, "Call failed");

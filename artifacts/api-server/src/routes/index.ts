@@ -13,6 +13,8 @@ import appointmentsRouter from "./appointments";
 import activityRouter from "./activity";
 import teamsRouter from "./teams";
 import notesRouter from "./notes";
+import scriptsRouter from "./scripts";
+import callsRouter from "./calls";
 
 declare global {
   namespace Express {
@@ -52,5 +54,7 @@ router.use(appointmentsRouter);
 router.use(activityRouter);
 router.use(teamsRouter);
 router.use(notesRouter);
+router.use(scriptsRouter);
+router.use(callsRouter);
 
 export default router;

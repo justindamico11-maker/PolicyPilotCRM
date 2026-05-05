@@ -2,15 +2,18 @@ import { eq, inArray } from "drizzle-orm";
 import { db, teamMembers } from "@workspace/db";
 import { clerkClient } from "@clerk/express";
 
-export async function getVisibleUserIds(userId: string): Promise<string[]> {
+export async function getUserTeamIds(userId: string): Promise<string[]> {
   const memberships = await db
     .select({ teamId: teamMembers.teamId })
     .from(teamMembers)
     .where(eq(teamMembers.userId, userId));
+  return memberships.map((m) => m.teamId);
+}
 
-  if (memberships.length === 0) return [userId];
+export async function getVisibleUserIds(userId: string): Promise<string[]> {
+  const teamIds = await getUserTeamIds(userId);
+  if (teamIds.length === 0) return [userId];
 
-  const teamIds = memberships.map((m) => m.teamId);
   const allMembers = await db
     .select({ userId: teamMembers.userId })
     .from(teamMembers)

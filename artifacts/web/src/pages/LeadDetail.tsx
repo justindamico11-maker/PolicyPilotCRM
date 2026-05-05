@@ -10,6 +10,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import InsurancePolicyEditor from "@/components/InsurancePolicyEditor";
+import CallScriptPicker from "@/components/CallScriptPicker";
+import LiveCallCoach from "@/components/LiveCallCoach";
+import CallSessionsList from "@/components/CallSessionsList";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   useGetLead,
@@ -17,7 +20,6 @@ import {
   useUpdateLead,
   useDeleteLead,
   useSendSms,
-  useInitiateCall,
   useCreateAppointment,
   useListAppointments,
   getListLeadsQueryKey,
@@ -65,7 +67,6 @@ export default function LeadDetail() {
   const updateMut = useUpdateLead();
   const deleteMut = useDeleteLead();
   const smsMut = useSendSms();
-  const callMut = useInitiateCall();
   const apptMut = useCreateAppointment();
 
   const [notes, setNotes] = useState<string | null>(null);
@@ -76,6 +77,9 @@ export default function LeadDetail() {
   const [apptDate, setApptDate] = useState("");
   const [apptNotes, setApptNotes] = useState("");
   const [agentPhone, setAgentPhone] = useState("");
+  const [callPickerOpen, setCallPickerOpen] = useState(false);
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [viewingSessionId, setViewingSessionId] = useState<string | null>(null);
 
   if (isLoading) return <div className="flex items-center justify-center h-64 text-muted-foreground text-sm">Loading...</div>;
   if (!lead) return <div className="flex items-center justify-center h-64 text-muted-foreground text-sm">Lead not found</div>;
@@ -118,15 +122,7 @@ export default function LeadDetail() {
     );
   };
 
-  const doCall = () => {
-    callMut.mutate(
-      { data: { to: lead.phone, leadId: id } },
-      {
-        onSuccess: () => toast({ title: "Call initiated!" }),
-        onError: () => toast({ title: "Call failed", variant: "destructive" }),
-      }
-    );
-  };
+  const doCall = () => setCallPickerOpen(true);
 
   const scheduleAppt = () => {
     if (!apptDate || !agentPhone) return;
@@ -227,9 +223,9 @@ export default function LeadDetail() {
 
       {/* Action buttons */}
       <div className="flex gap-2 mb-6">
-        <Button onClick={doCall} disabled={callMut.isPending} className="flex-1">
+        <Button onClick={doCall} className="flex-1">
           <Phone className="w-4 h-4 mr-2" />
-          {callMut.isPending ? "Calling..." : "Call"}
+          Call
         </Button>
         <Button variant="outline" onClick={() => setSmsOpen(true)} className="flex-1">
           <MessageSquare className="w-4 h-4 mr-2" />
@@ -284,6 +280,34 @@ export default function LeadDetail() {
 
       {/* Insurance / Customer / Policy / Health */}
       <InsurancePolicyEditor lead={lead as unknown as Record<string, unknown>} />
+
+      {/* Past coached calls */}
+      <CallSessionsList leadId={id!} onView={setViewingSessionId} />
+
+      {callPickerOpen && (
+        <CallScriptPicker
+          open={callPickerOpen}
+          onOpenChange={setCallPickerOpen}
+          leadId={id!}
+          leadPhone={lead.phone}
+          leadName={lead.name}
+          onCallStarted={(sid) => setActiveSessionId(sid)}
+        />
+      )}
+      {activeSessionId && (
+        <LiveCallCoach
+          sessionId={activeSessionId}
+          leadName={lead.name}
+          onClose={() => setActiveSessionId(null)}
+        />
+      )}
+      {viewingSessionId && viewingSessionId !== activeSessionId && (
+        <LiveCallCoach
+          sessionId={viewingSessionId}
+          leadName={lead.name}
+          onClose={() => setViewingSessionId(null)}
+        />
+      )}
 
       {/* Notes */}
       <div className="bg-white border rounded-xl p-4 mb-4">

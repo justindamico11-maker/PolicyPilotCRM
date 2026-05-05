@@ -103,6 +103,7 @@ router.post("/twilio/connect", (req, res) => {
 
   const rawLeadPhone = req.query["leadPhone"] as string;
   const leadPhone = rawLeadPhone ? sanitizePhone(rawLeadPhone) : "";
+  const sessionId = (req.query["sessionId"] as string | undefined)?.trim() ?? "";
 
   if (!leadPhone) {
     const twiml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -113,10 +114,25 @@ router.post("/twilio/connect", (req, res) => {
     return;
   }
 
-  logger.info({ leadPhone }, "Agent answered — connecting to lead");
+  // If a coaching session is attached, stream both audio tracks to our Media WebSocket
+  // and play a recording-consent disclosure first (required in two-party-consent states).
+  let streamBlock = "";
+  let consentSay = "<Say>Connecting you to your lead now.</Say>";
+  if (sessionId) {
+    const wsBase = getWebhookBase().replace(/^https?:/, "wss:").replace(/^http?:/, "ws:");
+    streamBlock = `
+  <Start>
+    <Stream url="${wsBase}/api/twilio/media" track="both_tracks">
+      <Parameter name="sessionId" value="${sessionId}" />
+    </Stream>
+  </Start>`;
+    consentSay = `<Say>This call is being transcribed and may be recorded for quality and training purposes. Connecting you now.</Say>`;
+  }
+
+  logger.info({ leadPhone, sessionId }, "Agent answered — connecting to lead");
   const twiml = `<?xml version="1.0" encoding="UTF-8"?>
-<Response>
-  <Say>Connecting you to your lead now.</Say>
+<Response>${streamBlock}
+  ${consentSay}
   <Dial timeout="30">
     <Number>${leadPhone}</Number>
   </Dial>
