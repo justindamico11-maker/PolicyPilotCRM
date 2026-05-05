@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { eq, and, desc, inArray, or } from "drizzle-orm";
+import { eq, and, desc, inArray, or, isNotNull } from "drizzle-orm";
 import { db, leads, leadActivity } from "@workspace/db";
 import { getVisibleUserIds } from "../lib/team";
 
@@ -37,6 +37,10 @@ router.get("/messages/threads", async (req, res) => {
       .innerJoin(leads, eq(leads.id, leadActivity.leadId))
       .where(
         and(
+          // Explicitly require a non-null owner so the API contract's
+          // `leadOwnerId: string` is actually guaranteed (in addition to
+          // the inArray filter, which would already drop nulls).
+          isNotNull(leads.userId),
           inArray(leads.userId, visibleIds),
           or(eq(leadActivity.type, "sms_in"), eq(leadActivity.type, "sms_out")),
         ),
@@ -60,6 +64,16 @@ router.get("/messages/threads", async (req, res) => {
 
     const byLead = new Map<string, Thread>();
     for (const r of rows) {
+      // Defense in depth: the WHERE clause already filters out rows
+      // with a null owner. If one slips through, log + skip rather than
+      // serving an ambiguous empty owner id to the client.
+      if (r.leadOwnerId == null) {
+        req.log.warn(
+          { leadId: r.leadId },
+          "messages/threads: skipping row with null lead owner",
+        );
+        continue;
+      }
       const existing = byLead.get(r.leadId);
       if (!existing) {
         byLead.set(r.leadId, {
@@ -67,9 +81,7 @@ router.get("/messages/threads", async (req, res) => {
           leadName: r.leadName,
           leadPhone: r.leadPhone,
           leadStage: r.leadStage,
-          // The inArray(leads.userId, visibleIds) filter above already
-          // drops rows with a null owner, but TS still sees `string | null`.
-          leadOwnerId: r.leadOwnerId ?? "",
+          leadOwnerId: r.leadOwnerId,
           isMine: r.leadOwnerId === userId,
           lastMessage: r.content ?? "",
           lastDirection: r.type as "sms_in" | "sms_out",
