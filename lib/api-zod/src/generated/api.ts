@@ -47,9 +47,23 @@ export const ListLeadsResponseItem = zod.object({
     "Not Interested",
   ]),
   freshness: zod.enum(["fresh", "aged"]).optional(),
-  status: zod.enum(["sold", "in_progress", "dead"]).nullish(),
+  status: zod.enum(["sold", "in_progress", "dead", "cancelled"]).nullish(),
   notes: zod.string().optional(),
   isContact: zod.boolean().optional(),
+  annualPremiumCents: zod
+    .number()
+    .nullish()
+    .describe(
+      "Annual premium in whole cents. Set when status is sold\/cancelled.",
+    ),
+  soldAt: zod
+    .string()
+    .nullish()
+    .describe("ISO timestamp when the lead was marked sold."),
+  cancelledAt: zod
+    .string()
+    .nullish()
+    .describe("ISO timestamp when the lead was marked cancelled."),
   createdAt: zod.string(),
   updatedAt: zod.string(),
 });
@@ -75,7 +89,7 @@ export const CreateLeadBody = zod.object({
     ])
     .optional(),
   freshness: zod.enum(["fresh", "aged"]).optional(),
-  status: zod.enum(["sold", "in_progress", "dead"]).nullish(),
+  status: zod.enum(["sold", "in_progress", "dead", "cancelled"]).nullish(),
   notes: zod.string().optional(),
   isContact: zod.boolean().optional(),
 });
@@ -102,7 +116,7 @@ export const ImportLeadsBody = zod.object({
         ])
         .optional(),
       freshness: zod.enum(["fresh", "aged"]).optional(),
-      status: zod.enum(["sold", "in_progress", "dead"]).nullish(),
+      status: zod.enum(["sold", "in_progress", "dead", "cancelled"]).nullish(),
       notes: zod.string().optional(),
       isContact: zod.boolean().optional(),
     }),
@@ -162,9 +176,23 @@ export const GetLeadResponse = zod.object({
     "Not Interested",
   ]),
   freshness: zod.enum(["fresh", "aged"]).optional(),
-  status: zod.enum(["sold", "in_progress", "dead"]).nullish(),
+  status: zod.enum(["sold", "in_progress", "dead", "cancelled"]).nullish(),
   notes: zod.string().optional(),
   isContact: zod.boolean().optional(),
+  annualPremiumCents: zod
+    .number()
+    .nullish()
+    .describe(
+      "Annual premium in whole cents. Set when status is sold\/cancelled.",
+    ),
+  soldAt: zod
+    .string()
+    .nullish()
+    .describe("ISO timestamp when the lead was marked sold."),
+  cancelledAt: zod
+    .string()
+    .nullish()
+    .describe("ISO timestamp when the lead was marked cancelled."),
   createdAt: zod.string(),
   updatedAt: zod.string(),
 });
@@ -193,7 +221,7 @@ export const UpdateLeadBody = zod.object({
     ])
     .optional(),
   freshness: zod.enum(["fresh", "aged"]).optional(),
-  status: zod.enum(["sold", "in_progress", "dead"]).nullish(),
+  status: zod.enum(["sold", "in_progress", "dead", "cancelled"]).nullish(),
   notes: zod.string().optional(),
   isContact: zod.boolean().optional(),
 });
@@ -214,9 +242,23 @@ export const UpdateLeadResponse = zod.object({
     "Not Interested",
   ]),
   freshness: zod.enum(["fresh", "aged"]).optional(),
-  status: zod.enum(["sold", "in_progress", "dead"]).nullish(),
+  status: zod.enum(["sold", "in_progress", "dead", "cancelled"]).nullish(),
   notes: zod.string().optional(),
   isContact: zod.boolean().optional(),
+  annualPremiumCents: zod
+    .number()
+    .nullish()
+    .describe(
+      "Annual premium in whole cents. Set when status is sold\/cancelled.",
+    ),
+  soldAt: zod
+    .string()
+    .nullish()
+    .describe("ISO timestamp when the lead was marked sold."),
+  cancelledAt: zod
+    .string()
+    .nullish()
+    .describe("ISO timestamp when the lead was marked cancelled."),
   createdAt: zod.string(),
   updatedAt: zod.string(),
 });
@@ -231,6 +273,111 @@ export const DeleteLeadParams = zod.object({
 export const DeleteLeadResponse = zod.object({
   success: zod.boolean(),
 });
+
+/**
+ * @summary Mark a lead as Sold or Cancelled (or clear that mark)
+ */
+export const MarkLeadSaleParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const MarkLeadSaleBody = zod.object({
+  status: zod
+    .enum(["sold", "cancelled"])
+    .nullable()
+    .describe("New sale status, or null to clear it."),
+  annualPremium: zod
+    .number()
+    .optional()
+    .describe(
+      "Annual premium in dollars. Required when status is sold or cancelled.",
+    ),
+});
+
+export const MarkLeadSaleResponse = zod.object({
+  id: zod.string(),
+  name: zod.string(),
+  phone: zod.string(),
+  address: zod.string().optional(),
+  mortgageCompany: zod.string().optional(),
+  loanAmount: zod.string().optional(),
+  stage: zod.enum([
+    "New Lead",
+    "Contacted",
+    "Appt Set",
+    "Presented",
+    "Closed Won",
+    "Not Interested",
+  ]),
+  freshness: zod.enum(["fresh", "aged"]).optional(),
+  status: zod.enum(["sold", "in_progress", "dead", "cancelled"]).nullish(),
+  notes: zod.string().optional(),
+  isContact: zod.boolean().optional(),
+  annualPremiumCents: zod
+    .number()
+    .nullish()
+    .describe(
+      "Annual premium in whole cents. Set when status is sold\/cancelled.",
+    ),
+  soldAt: zod
+    .string()
+    .nullish()
+    .describe("ISO timestamp when the lead was marked sold."),
+  cancelledAt: zod
+    .string()
+    .nullish()
+    .describe("ISO timestamp when the lead was marked cancelled."),
+  createdAt: zod.string(),
+  updatedAt: zod.string(),
+});
+
+/**
+ * @summary Sold / cancelled premium roll-up for a period (day/week/month)
+ */
+export const GetSalesDashboardQueryParams = zod.object({
+  period: zod.enum(["day", "week", "month"]).optional(),
+});
+
+export const GetSalesDashboardResponse = zod
+  .object({
+    period: zod.enum(["day", "week", "month"]),
+    periodStart: zod
+      .string()
+      .describe("ISO timestamp at the start of the bucket."),
+    soldCount: zod.number(),
+    cancelledCount: zod.number(),
+    soldPremium: zod
+      .number()
+      .describe(
+        "Sum of annual premium for leads sold in this period (dollars).",
+      ),
+    cancelledPremium: zod
+      .number()
+      .describe(
+        "Sum of annual premium for leads cancelled in this period (dollars).",
+      ),
+    netPremium: zod.number().describe("soldPremium − cancelledPremium."),
+    commissionPercent: zod
+      .number()
+      .describe("Caller's commission share (0-100)."),
+    yourCut: zod.number().describe("netPremium × commissionPercent \/ 100."),
+    recentSold: zod.array(
+      zod.object({
+        leadId: zod.string(),
+        leadName: zod.string(),
+        annualPremium: zod.number(),
+        soldAt: zod
+          .string()
+          .describe(
+            "ISO timestamp of the most recent sale\/cancel event in this period.",
+          ),
+        ownerId: zod.string(),
+        isMine: zod.boolean(),
+        status: zod.enum(["sold", "cancelled"]),
+      }),
+    ),
+  })
+  .describe("Sold \/ cancelled premium summary for the requested window.");
 
 /**
  * @summary Get pipeline summary statistics

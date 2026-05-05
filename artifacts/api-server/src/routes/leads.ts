@@ -289,6 +289,18 @@ router.put("/leads/:id", async (req, res) => {
       res.status(400).json({ error: `Invalid status: ${body.status}` });
       return;
     }
+    // `sold` / `cancelled` own coordinated fields (annualPremiumCents +
+    // soldAt / cancelledAt) that drive the dashboard roll-up, so they
+    // MUST go through PATCH /leads/:id/sale. Block them here so the
+    // generic update can't silently set the label without the premium
+    // and timestamps the dashboard depends on.
+    if (body.status === "sold" || body.status === "cancelled") {
+      res.status(400).json({
+        error:
+          "Use PATCH /api/leads/:id/sale to mark a lead as sold or cancelled (it captures the annual premium and stamps soldAt/cancelledAt).",
+      });
+      return;
+    }
     const update: Partial<typeof leads.$inferInsert> & { updatedAt: Date } = {
       updatedAt: new Date(),
     };
@@ -356,6 +368,92 @@ router.put("/leads/:id", async (req, res) => {
   } catch (err) {
     req.log.error({ err }, "Failed to update lead");
     res.status(500).json({ error: "Failed to update lead" });
+  }
+});
+
+/**
+ * Mark a lead as Sold or Cancelled (or clear that mark). This is the
+ * one entry point used by the dashboard's "Mark Sold / Cancelled" UI
+ * and by the same buttons on the lead detail page. It is intentionally
+ * separate from `PATCH /leads/:id` because it owns three coordinated
+ * fields — `status`, `annualPremiumCents`, and `soldAt` / `cancelledAt`.
+ *
+ * Body:
+ *   - status: "sold" | "cancelled" | null  (required)
+ *   - annualPremium: number  (dollars, required when status is sold or
+ *     cancelled — converted to cents and stored)
+ *
+ * Behavior:
+ *   - sold      → sets soldAt=now, leaves cancelledAt as-is so we keep
+ *                 history if the lead was previously cancelled, updates
+ *                 annualPremiumCents.
+ *   - cancelled → sets cancelledAt=now, leaves soldAt as-is so the
+ *                 dashboard can still attribute the original sale to
+ *                 the period it landed in.
+ *   - null      → clears status and both timestamps + premium.
+ *
+ * Writes a status_change row to the activity log so the timeline
+ * matches the regular status flow.
+ */
+router.patch("/leads/:id/sale", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    const visibleIds = await getVisibleUserIds(userId);
+
+    const status = req.body?.status as "sold" | "cancelled" | null | undefined;
+    if (status !== "sold" && status !== "cancelled" && status !== null) {
+      res.status(400).json({ error: "status must be 'sold', 'cancelled', or null" });
+      return;
+    }
+
+    let annualPremiumCents: number | null = null;
+    if (status === "sold" || status === "cancelled") {
+      const dollars = Number(req.body?.annualPremium);
+      if (!Number.isFinite(dollars) || dollars < 0) {
+        res.status(400).json({ error: "annualPremium must be a non-negative number" });
+        return;
+      }
+      annualPremiumCents = Math.round(dollars * 100);
+    }
+
+    const now = new Date();
+    const update: Partial<typeof leads.$inferInsert> & { updatedAt: Date } = {
+      updatedAt: now,
+      status,
+    };
+    if (status === "sold") {
+      update.soldAt = now;
+      update.annualPremiumCents = annualPremiumCents;
+    } else if (status === "cancelled") {
+      update.cancelledAt = now;
+      update.annualPremiumCents = annualPremiumCents;
+    } else {
+      // Clear everything so the lead is no longer counted in either bucket.
+      update.soldAt = null;
+      update.cancelledAt = null;
+      update.annualPremiumCents = null;
+    }
+
+    const [lead] = await db
+      .update(leads)
+      .set(update)
+      .where(and(eq(leads.id, req.params.id), inArray(leads.userId, visibleIds)))
+      .returning();
+    if (!lead) { res.status(404).json({ error: "Lead not found" }); return; }
+
+    db.insert(leadActivity).values({
+      leadId: lead.id,
+      userId,
+      type: "status_change",
+      content: status ?? "cleared",
+      success: true,
+    }).catch((e: unknown) =>
+      logger.warn({ err: e, leadId: lead.id }, "Failed to log sale status_change"));
+
+    res.json(serializeLead(lead));
+  } catch (err) {
+    req.log.error({ err }, "Failed to mark lead sale");
+    res.status(500).json({ error: "Failed to mark lead sale" });
   }
 });
 

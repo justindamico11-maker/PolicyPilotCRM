@@ -14,4 +14,5 @@ export const UpdateLeadRequestStatus = {
   sold: "sold",
   in_progress: "in_progress",
   dead: "dead",
+  cancelled: "cancelled",
 } as const;

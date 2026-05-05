@@ -1,4 +1,4 @@
-import { boolean, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -18,8 +18,11 @@ export type LeadFreshness = (typeof LEAD_FRESHNESS)[number];
 
 /** Outcome label that lives next to the pipeline stage. Nullable because a
  *  brand-new lead has no outcome yet — agents only flip this once they know
- *  whether the lead went sold, dead, or is actively being worked. */
-export const LEAD_STATUSES = ["sold", "in_progress", "dead"] as const;
+ *  whether the lead went sold, dead, cancelled, or is actively being worked.
+ *  `cancelled` represents a previously-sold policy that fell off (chargeback /
+ *  cancellation) and is tracked separately so the dashboard can subtract its
+ *  annual premium from sold totals. */
+export const LEAD_STATUSES = ["sold", "in_progress", "dead", "cancelled"] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
 export const leads = pgTable("leads", {
@@ -80,6 +83,19 @@ export const leads = pgTable("leads", {
   doctorName: text("doctor_name").default("").notNull(),
   doctorPhone: text("doctor_phone").default("").notNull(),
   lastPhysicalDate: text("last_physical_date").default("").notNull(),
+
+  // ── Sales tracking ───────────────────────────────────────────────
+  // Annual premium in whole cents — typed integer so the dashboard can
+  // SUM accurately without parsing free-text. `premiumAmount` above is the
+  // free-text raw policy entry; `annualPremiumCents` is the normalized
+  // figure used by reports.
+  annualPremiumCents: integer("annual_premium_cents"),
+  // Set when the lead is marked sold; cleared when un-marked. Used by the
+  // dashboard's day/week/month roll-ups.
+  soldAt: timestamp("sold_at", { withTimezone: true }),
+  // Set when a previously sold policy is cancelled. Kept independent of
+  // soldAt so the dashboard can show both totals and the net.
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
 
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

@@ -20,6 +20,7 @@ import usersRouter from "./users";
 import notificationsRouter from "./notifications";
 import aiDraftsRouter from "./aiDrafts";
 import messagesRouter from "./messages";
+import dashboardRouter from "./dashboard";
 
 declare global {
   namespace Express {
@@ -66,5 +67,6 @@ router.use(usersRouter);
 router.use(notificationsRouter);
 router.use(aiDraftsRouter);
 router.use(messagesRouter);
+router.use(dashboardRouter);
 
 export default router;

@@ -5,6 +5,7 @@ import {
   Upload,
   Settings,
   BarChart3,
+  Home,
   LogOut,
   UsersRound,
   ScrollText,
@@ -23,7 +24,8 @@ import TutorialPlayer, { shouldAutoOpenTutorial } from "@/components/TutorialPla
 import { fetchMyProfile, type UserProfile } from "@/lib/api-users";
 
 const NAV = [
-  { href: "/", label: "Pipeline", icon: BarChart3 },
+  { href: "/", label: "Dashboard", icon: Home },
+  { href: "/pipeline", label: "Pipeline", icon: BarChart3 },
   { href: "/messages", label: "Messages", icon: MessageCircle },
   { href: "/appointments", label: "Appointments", icon: Calendar },
   { href: "/drafts", label: "AI Drafts", icon: Bot },

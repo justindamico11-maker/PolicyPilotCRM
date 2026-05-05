@@ -26,6 +26,7 @@ import type {
   CreateLeadRequest,
   DeleteResponse,
   ErrorResponse,
+  GetSalesDashboardParams,
   HealthStatus,
   ImportLeadsRequest,
   ImportResult,
@@ -34,9 +35,11 @@ import type {
   ListLeadsParams,
   ListMessageThreadsParams,
   MapColumnsRequest,
+  MarkLeadSaleRequest,
   MessageThread,
   MessageThreadDetail,
   PipelineStats,
+  SalesDashboard,
   SendSmsRequest,
   SmsResult,
   Templates,
@@ -726,6 +729,190 @@ export const useDeleteLead = <
 > => {
   return useMutation(getDeleteLeadMutationOptions(options));
 };
+
+/**
+ * @summary Mark a lead as Sold or Cancelled (or clear that mark)
+ */
+export const getMarkLeadSaleUrl = (id: string) => {
+  return `/api/leads/${id}/sale`;
+};
+
+export const markLeadSale = async (
+  id: string,
+  markLeadSaleRequest: MarkLeadSaleRequest,
+  options?: RequestInit,
+): Promise<Lead> => {
+  return customFetch<Lead>(getMarkLeadSaleUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(markLeadSaleRequest),
+  });
+};
+
+export const getMarkLeadSaleMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markLeadSale>>,
+    TError,
+    { id: string; data: BodyType<MarkLeadSaleRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof markLeadSale>>,
+  TError,
+  { id: string; data: BodyType<MarkLeadSaleRequest> },
+  TContext
+> => {
+  const mutationKey = ["markLeadSale"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof markLeadSale>>,
+    { id: string; data: BodyType<MarkLeadSaleRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return markLeadSale(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type MarkLeadSaleMutationResult = NonNullable<
+  Awaited<ReturnType<typeof markLeadSale>>
+>;
+export type MarkLeadSaleMutationBody = BodyType<MarkLeadSaleRequest>;
+export type MarkLeadSaleMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Mark a lead as Sold or Cancelled (or clear that mark)
+ */
+export const useMarkLeadSale = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markLeadSale>>,
+    TError,
+    { id: string; data: BodyType<MarkLeadSaleRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof markLeadSale>>,
+  TError,
+  { id: string; data: BodyType<MarkLeadSaleRequest> },
+  TContext
+> => {
+  return useMutation(getMarkLeadSaleMutationOptions(options));
+};
+
+/**
+ * @summary Sold / cancelled premium roll-up for a period (day/week/month)
+ */
+export const getGetSalesDashboardUrl = (params?: GetSalesDashboardParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/dashboard/sales?${stringifiedParams}`
+    : `/api/dashboard/sales`;
+};
+
+export const getSalesDashboard = async (
+  params?: GetSalesDashboardParams,
+  options?: RequestInit,
+): Promise<SalesDashboard> => {
+  return customFetch<SalesDashboard>(getGetSalesDashboardUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetSalesDashboardQueryKey = (
+  params?: GetSalesDashboardParams,
+) => {
+  return [`/api/dashboard/sales`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetSalesDashboardQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSalesDashboard>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetSalesDashboardParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getSalesDashboard>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetSalesDashboardQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getSalesDashboard>>
+  > = ({ signal }) => getSalesDashboard(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSalesDashboard>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSalesDashboardQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSalesDashboard>>
+>;
+export type GetSalesDashboardQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Sold / cancelled premium roll-up for a period (day/week/month)
+ */
+
+export function useGetSalesDashboard<
+  TData = Awaited<ReturnType<typeof getSalesDashboard>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetSalesDashboardParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getSalesDashboard>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSalesDashboardQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Get pipeline summary statistics

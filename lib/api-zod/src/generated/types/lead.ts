@@ -21,6 +21,12 @@ export interface Lead {
   status?: LeadStatus;
   notes?: string;
   isContact?: boolean;
+  /** Annual premium in whole cents. Set when status is sold/cancelled. */
+  annualPremiumCents?: number | null;
+  /** ISO timestamp when the lead was marked sold. */
+  soldAt?: string | null;
+  /** ISO timestamp when the lead was marked cancelled. */
+  cancelledAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }

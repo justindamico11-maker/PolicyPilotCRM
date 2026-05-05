@@ -209,6 +209,55 @@ send) picks the agent's channel consistently.
   `channel` / `service` / `wasDowngraded` / `fellBackToTwilio` so the
   client can show "delivered as iMessage" vs "fell back to SMS".
 
+## Sales Dashboard (Home page, `pages/Home.tsx`, `routes/dashboard.ts`)
+
+The signed-in landing page (`/`) is now a sales-roll-up dashboard. The
+old kanban moved to `/pipeline`; sidebar gained a Home item at the top.
+
+- **Schema**:
+  - `leads.annualPremiumCents` (int) + `leads.soldAt` / `leads.cancelledAt`
+    (timestamptz) capture per-policy revenue and the moment the agent
+    marked the outcome. `LEAD_STATUSES` was extended with `"cancelled"`.
+  - `users.commissionPercent` (real, default 0) — the agent's personal
+    cut as a percent (0-100). Surfaced through `PublicProfile`.
+- **Endpoints**:
+  - `PATCH /api/leads/:id/sale` — body `{ status: "sold"|"cancelled"|null,
+    annualPremium?: number }`. Stamps `soldAt` / `cancelledAt`,
+    converts dollars → cents, writes a `status_change` activity row.
+    Sending `status: null` clears both the status and the recorded
+    premium so the dashboard totals decrement immediately.
+  - `GET /api/dashboard/sales?period=day|week|month` — returns
+    `{ soldCount, cancelledCount, soldPremium, cancelledPremium,
+      netPremium, commissionPercent, yourCut, recentSold[] }` for the
+    caller across all visible leads (caller + teammates via
+    `getVisibleUserIds`). Each `recentSold` entry includes
+    `isMine` so the UI can label teammate rows. Period buckets:
+    day = midnight today, week = Monday 00:00, month = 1st 00:00
+    (server local TZ).
+  - `PATCH /api/users/me/commission` — clamps to 0-100 and returns the
+    refreshed `PublicProfile`.
+- **Mark Sold / Cancelled UX** (`pages/LeadDetail.tsx`): the existing
+  Outcome card grew to four buttons (Sold, In Progress, Dead, Cancelled).
+  Sold + Cancelled open a small dialog asking for the **annual premium
+  in dollars** which the client converts to cents and posts via
+  `useMarkLeadSale`. Tapping the active Sold/Cancelled clears it
+  without prompting (sends `status: null`). The card also displays the
+  recorded premium back to the agent so they can confirm what will roll
+  up to the dashboard.
+- **Dashboard UI** (`pages/Home.tsx`): period dropdown (Today / This
+  Week / This Month, polls every 60s), four KPI tiles (Sold premium,
+  Cancellations premium, Net annual premium, Your cut), commission
+  editor card with inline save (`updateCommission` in `lib/api-users.ts`),
+  and a "Recent Sold & Cancelled" list that links to each lead.
+  Cancelled rows render with a leading minus and rose color so the
+  net math is obvious at a glance.
+- **OpenAPI** (`lib/api-spec/openapi.yaml`): `Lead` gained
+  `annualPremiumCents` / `soldAt` / `cancelledAt` and a `"cancelled"`
+  status; new `markLeadSale` + `getSalesDashboard` operations and
+  `MarkLeadSaleRequest` / `SalesDashboard` / `SalesDashboardEntry`
+  schemas. Generated hooks `useMarkLeadSale`, `useGetSalesDashboard`,
+  and `getGetSalesDashboardQueryKey` are what the pages consume.
+
 ## Messages Inbox (`pages/Messages.tsx`, `routes/messages.ts`)
 
 A dedicated **Messages** sidebar tab gives agents an inbox-style view of

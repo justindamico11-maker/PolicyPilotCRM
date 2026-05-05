@@ -95,6 +95,8 @@ export type PublicProfile = {
   aiAutoBookEnabled: boolean;
   /** "twilio" (default, green SMS) | "sendblue" (blue iMessage with Twilio fallback). */
   defaultMessageChannel: "twilio" | "sendblue";
+  /** Agent's commission share of net annual premium (0-100). */
+  commissionPercent: number;
 };
 
 export function toPublicProfile(u: User): PublicProfile {
@@ -109,6 +111,7 @@ export function toPublicProfile(u: User): PublicProfile {
     aiAutoReplyEnabled: u.aiAutoReplyEnabled,
     aiAutoBookEnabled: u.aiAutoBookEnabled,
     defaultMessageChannel: u.defaultMessageChannel === "sendblue" ? "sendblue" : "twilio",
+    commissionPercent: u.commissionPercent,
   };
 }
 

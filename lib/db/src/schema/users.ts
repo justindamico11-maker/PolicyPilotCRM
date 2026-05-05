@@ -1,4 +1,4 @@
-import { boolean, pgTable, text, timestamp, index } from "drizzle-orm/pg-core";
+import { boolean, pgTable, real, text, timestamp, index } from "drizzle-orm/pg-core";
 
 /**
  * Local cache of Clerk user profiles. Source of truth for the parts of a
@@ -39,6 +39,13 @@ export const users = pgTable(
      *                 iMessage or SendBlue isn't configured.
      */
     defaultMessageChannel: text("default_message_channel").default("twilio").notNull(),
+    /**
+     * Agent's commission share of the annual premium, expressed as a
+     * percentage (0-100). Drives the "Your cut" tile on the dashboard:
+     *   yourCut = netAnnualPremium * commissionPercent / 100
+     * Default 0 so new users see $0 until they set their own number.
+     */
+    commissionPercent: real("commission_percent").default(0).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({

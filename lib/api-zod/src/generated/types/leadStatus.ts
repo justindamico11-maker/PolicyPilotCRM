@@ -12,4 +12,5 @@ export const LeadStatus = {
   sold: "sold",
   in_progress: "in_progress",
   dead: "dead",
+  cancelled: "cancelled",
 } as const;

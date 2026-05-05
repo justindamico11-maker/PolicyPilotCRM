@@ -33,6 +33,7 @@ export const LeadStatus = {
   sold: "sold",
   in_progress: "in_progress",
   dead: "dead",
+  cancelled: "cancelled",
 } as const;
 
 export interface Lead {
@@ -47,6 +48,12 @@ export interface Lead {
   status?: LeadStatus;
   notes?: string;
   isContact?: boolean;
+  /** Annual premium in whole cents. Set when status is sold/cancelled. */
+  annualPremiumCents?: number | null;
+  /** ISO timestamp when the lead was marked sold. */
+  soldAt?: string | null;
+  /** ISO timestamp when the lead was marked cancelled. */
+  cancelledAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -79,6 +86,7 @@ export const CreateLeadRequestStatus = {
   sold: "sold",
   in_progress: "in_progress",
   dead: "dead",
+  cancelled: "cancelled",
 } as const;
 
 export interface CreateLeadRequest {
@@ -122,6 +130,7 @@ export const UpdateLeadRequestStatus = {
   sold: "sold",
   in_progress: "in_progress",
   dead: "dead",
+  cancelled: "cancelled",
 } as const;
 
 export interface UpdateLeadRequest {
@@ -347,6 +356,75 @@ export interface DeleteResponse {
   success: boolean;
 }
 
+/**
+ * New sale status, or null to clear it.
+ */
+export type MarkLeadSaleRequestStatus =
+  | (typeof MarkLeadSaleRequestStatus)[keyof typeof MarkLeadSaleRequestStatus]
+  | null;
+
+export const MarkLeadSaleRequestStatus = {
+  sold: "sold",
+  cancelled: "cancelled",
+} as const;
+
+export interface MarkLeadSaleRequest {
+  /** New sale status, or null to clear it. */
+  status: MarkLeadSaleRequestStatus;
+  /** Annual premium in dollars. Required when status is sold or cancelled. */
+  annualPremium?: number;
+}
+
+export type SalesDashboardEntryStatus =
+  (typeof SalesDashboardEntryStatus)[keyof typeof SalesDashboardEntryStatus];
+
+export const SalesDashboardEntryStatus = {
+  sold: "sold",
+  cancelled: "cancelled",
+} as const;
+
+export interface SalesDashboardEntry {
+  leadId: string;
+  leadName: string;
+  annualPremium: number;
+  /** ISO timestamp of the most recent sale/cancel event in this period. */
+  soldAt: string;
+  ownerId: string;
+  isMine: boolean;
+  status: SalesDashboardEntryStatus;
+}
+
+export type SalesDashboardPeriod =
+  (typeof SalesDashboardPeriod)[keyof typeof SalesDashboardPeriod];
+
+export const SalesDashboardPeriod = {
+  day: "day",
+  week: "week",
+  month: "month",
+} as const;
+
+/**
+ * Sold / cancelled premium summary for the requested window.
+ */
+export interface SalesDashboard {
+  period: SalesDashboardPeriod;
+  /** ISO timestamp at the start of the bucket. */
+  periodStart: string;
+  soldCount: number;
+  cancelledCount: number;
+  /** Sum of annual premium for leads sold in this period (dollars). */
+  soldPremium: number;
+  /** Sum of annual premium for leads cancelled in this period (dollars). */
+  cancelledPremium: number;
+  /** soldPremium − cancelledPremium. */
+  netPremium: number;
+  /** Caller's commission share (0-100). */
+  commissionPercent: number;
+  /** netPremium × commissionPercent / 100. */
+  yourCut: number;
+  recentSold: SalesDashboardEntry[];
+}
+
 export interface ErrorResponse {
   error: string;
 }
@@ -366,6 +444,19 @@ export const ListLeadsStage = {
   Presented: "Presented",
   Closed_Won: "Closed Won",
   Not_Interested: "Not Interested",
+} as const;
+
+export type GetSalesDashboardParams = {
+  period?: GetSalesDashboardPeriod;
+};
+
+export type GetSalesDashboardPeriod =
+  (typeof GetSalesDashboardPeriod)[keyof typeof GetSalesDashboardPeriod];
+
+export const GetSalesDashboardPeriod = {
+  day: "day",
+  week: "week",
+  month: "month",
 } as const;
 
 export type ListMessageThreadsParams = {

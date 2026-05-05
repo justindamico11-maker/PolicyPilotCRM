@@ -12,7 +12,18 @@ export type UserProfile = {
   aiAutoBookEnabled: boolean;
   /** Default outbound channel: "twilio" (green SMS) or "sendblue" (blue iMessage). */
   defaultMessageChannel: "twilio" | "sendblue";
+  /** Agent's commission share of net annual premium (0-100). */
+  commissionPercent: number;
 };
+
+/** Update the agent's commission percentage shown on the dashboard. */
+export function updateCommission(commissionPercent: number): Promise<UserProfile> {
+  return customFetch("/api/users/me/commission", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ commissionPercent }),
+  });
+}
 
 export function updateAiSettings(input: {
   aiAutoReplyEnabled?: boolean;

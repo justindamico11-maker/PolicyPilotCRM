@@ -190,6 +190,50 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeleteResponse"
 
+  /leads/{id}/sale:
+    patch:
+      operationId: markLeadSale
+      tags: [leads]
+      summary: Mark a lead as Sold or Cancelled (or clear that mark)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarkLeadSaleRequest"
+      responses:
+        "200":
+          description: Updated lead
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+
+  /dashboard/sales:
+    get:
+      operationId: getSalesDashboard
+      tags: [dashboard]
+      summary: Sold / cancelled premium roll-up for a period (day/week/month)
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [day, week, month]
+      responses:
+        "200":
+          description: Sales summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesDashboard"
+
   /stats:
     get:
       operationId: getPipelineStats
@@ -443,11 +487,23 @@ components:
         status:
           type: string
           nullable: true
-          enum: [sold, in_progress, dead]
+          enum: [sold, in_progress, dead, cancelled]
         notes:
           type: string
         isContact:
           type: boolean
+        annualPremiumCents:
+          type: integer
+          nullable: true
+          description: Annual premium in whole cents. Set when status is sold/cancelled.
+        soldAt:
+          type: string
+          nullable: true
+          description: ISO timestamp when the lead was marked sold.
+        cancelledAt:
+          type: string
+          nullable: true
+          description: ISO timestamp when the lead was marked cancelled.
         createdAt:
           type: string
         updatedAt:
@@ -476,7 +532,7 @@ components:
         status:
           type: string
           nullable: true
-          enum: [sold, in_progress, dead]
+          enum: [sold, in_progress, dead, cancelled]
         notes:
           type: string
         isContact:
@@ -505,7 +561,7 @@ components:
         status:
           type: string
           nullable: true
-          enum: [sold, in_progress, dead]
+          enum: [sold, in_progress, dead, cancelled]
         notes:
           type: string
         isContact:
@@ -798,6 +854,77 @@ components:
         success:
           type: boolean
       required: [success]
+
+    MarkLeadSaleRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          nullable: true
+          enum: [sold, cancelled]
+          description: New sale status, or null to clear it.
+        annualPremium:
+          type: number
+          description: Annual premium in dollars. Required when status is sold or cancelled.
+      required: [status]
+
+    SalesDashboardEntry:
+      type: object
+      properties:
+        leadId:
+          type: string
+        leadName:
+          type: string
+        annualPremium:
+          type: number
+        soldAt:
+          type: string
+          description: ISO timestamp of the most recent sale/cancel event in this period.
+        ownerId:
+          type: string
+        isMine:
+          type: boolean
+        status:
+          type: string
+          enum: [sold, cancelled]
+      required: [leadId, leadName, annualPremium, soldAt, ownerId, isMine, status]
+
+    SalesDashboard:
+      type: object
+      description: Sold / cancelled premium summary for the requested window.
+      properties:
+        period:
+          type: string
+          enum: [day, week, month]
+        periodStart:
+          type: string
+          description: ISO timestamp at the start of the bucket.
+        soldCount:
+          type: integer
+        cancelledCount:
+          type: integer
+        soldPremium:
+          type: number
+          description: Sum of annual premium for leads sold in this period (dollars).
+        cancelledPremium:
+          type: number
+          description: Sum of annual premium for leads cancelled in this period (dollars).
+        netPremium:
+          type: number
+          description: soldPremium − cancelledPremium.
+        commissionPercent:
+          type: number
+          description: Caller's commission share (0-100).
+        yourCut:
+          type: number
+          description: netPremium × commissionPercent / 100.
+        recentSold:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesDashboardEntry"
+      required:
+        [period, periodStart, soldCount, cancelledCount, soldPremium,
+         cancelledPremium, netPremium, commissionPercent, yourCut, recentSold]
 
     ErrorResponse:
       type: object

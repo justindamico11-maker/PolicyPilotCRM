@@ -88,6 +88,32 @@ router.patch("/users/me/ai-settings", async (req, res) => {
 });
 
 /**
+ * Update the agent's commission percentage. Clamped to [0, 100] so the
+ * dashboard's "Your cut" tile can't go negative or exceed the full premium.
+ */
+router.patch("/users/me/commission", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    const raw = Number(req.body?.commissionPercent);
+    if (!Number.isFinite(raw)) {
+      res.status(400).json({ error: "commissionPercent must be a number" });
+      return;
+    }
+    const commissionPercent = Math.max(0, Math.min(100, raw));
+    await upsertUserFromClerk(userId);
+    const [row] = await db
+      .update(users)
+      .set({ commissionPercent, updatedAt: new Date() })
+      .where(eq(users.clerkUserId, userId))
+      .returning();
+    res.json(toPublicProfile(row!));
+  } catch (err) {
+    req.log.error({ err }, "Failed to update commission");
+    res.status(500).json({ error: "Failed to update commission" });
+  }
+});
+
+/**
  * Mark the in-app tutorial as seen for the current user. Idempotent — only
  * sets the timestamp the first time, so re-opening the tutorial later from
  * the sidebar won't change the original "first seen" value.
