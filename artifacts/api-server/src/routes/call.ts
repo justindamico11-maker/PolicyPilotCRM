@@ -1,34 +1,19 @@
 import { Router } from "express";
 import twilio from "twilio";
+import { db, leadActivity } from "@workspace/db";
 import { logger } from "../lib/logger";
-import { twilioRateLimit, jwtGuard } from "../middleware/rateLimit";
+import { twilioRateLimit } from "../middleware/rateLimit";
 
 const router = Router();
 
-/**
- * Returns the public base URL for Twilio webhook callbacks.
- * Uses PUBLIC_API_BASE_URL (explicit, recommended for production), then
- * falls back to REPLIT_DEV_DOMAIN (Replit dev environment).
- * Returns null if neither is set, causing a 503 in production.
- */
 function getWebhookBase(): string | null {
-  if (process.env["PUBLIC_API_BASE_URL"]) {
-    return process.env["PUBLIC_API_BASE_URL"];
-  }
-  if (process.env["REPLIT_DEV_DOMAIN"]) {
-    return `https://${process.env["REPLIT_DEV_DOMAIN"]}`;
-  }
+  if (process.env["PUBLIC_API_BASE_URL"]) return process.env["PUBLIC_API_BASE_URL"];
+  if (process.env["REPLIT_DEV_DOMAIN"]) return `https://${process.env["REPLIT_DEV_DOMAIN"]}`;
   return null;
 }
 
-/**
- * POST /api/call
- * Initiates a bridged click-to-call: agent's phone rings first, then connects to the lead.
- * Requires AGENT_PHONE_NUMBER — returns 503 if missing (no direct-to-lead fallback).
- */
 router.post(
   "/call",
-  jwtGuard,
   twilioRateLimit(20, 60_000),
   async (req, res) => {
     const { to, leadId } = req.body as { to: string; leadId?: string };
@@ -65,6 +50,8 @@ router.post(
       return;
     }
 
+    let success = false;
+
     try {
       const client = twilio(accountSid, authToken);
       const call = await client.calls.create({
@@ -72,12 +59,22 @@ router.post(
         to: agentPhone,
         url: `${webhookBase}/api/twilio/connect?leadPhone=${encodeURIComponent(to)}`,
       });
+      success = true;
       logger.info({ leadId, to, agentPhone, callSid: call.sid }, "Bridged call initiated");
       res.json({ success: true, callSid: call.sid });
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : "Failed to initiate call";
       logger.error({ err, leadId, to }, "Call failed");
       res.status(500).json({ error: errMsg });
+    } finally {
+      if (leadId) {
+        db.insert(leadActivity).values({
+          leadId,
+          userId: req.userId ?? null,
+          type: "call_out",
+          success,
+        }).catch((e: unknown) => logger.warn({ err: e }, "Failed to log call activity"));
+      }
     }
   },
 );

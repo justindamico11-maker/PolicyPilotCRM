@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParams, useLocation } from "wouter";
-import { ArrowLeft, Phone, MessageSquare, Calendar, UserCheck, Trash2, Save } from "lucide-react";
+import { ArrowLeft, Phone, MessageSquare, Calendar, UserCheck, Trash2, Save, PhoneIncoming, PhoneOutgoing, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   useGetLead,
   getGetLeadQueryKey,
@@ -22,7 +22,17 @@ import {
   getListLeadsQueryKey,
   getGetPipelineStatsQueryKey,
   getListAppointmentsQueryKey,
+  customFetch,
 } from "@workspace/api-client-react";
+
+type ActivityEntry = {
+  id: number;
+  type: "call_out" | "call_in" | "sms_out" | "sms_in";
+  content: string | null;
+  fromPhone: string | null;
+  success: boolean;
+  createdAt: string;
+};
 
 const STAGES = ["New Lead", "Contacted", "Appt Set", "Presented", "Closed Won", "Not Interested"] as const;
 
@@ -148,6 +158,13 @@ export default function LeadDetail() {
     );
   };
 
+  const { data: activity = [] } = useQuery<ActivityEntry[]>({
+    queryKey: ["lead-activity", id],
+    queryFn: () => customFetch(`/api/leads/${id}/activity`),
+    enabled: !!id,
+    refetchInterval: 30_000,
+  });
+
   const currentNotes = notes !== null ? notes : (lead.notes ?? "");
 
   return (
@@ -254,6 +271,48 @@ export default function LeadDetail() {
               {a.notes && <p className="text-muted-foreground text-xs">{a.notes}</p>}
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Activity History */}
+      {activity.length > 0 && (
+        <div className="bg-white border rounded-xl p-4 mb-4">
+          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Activity History</h3>
+          <div className="space-y-2">
+            {activity.map((entry) => {
+              const isInbound = entry.type === "call_in" || entry.type === "sms_in";
+              const isCall = entry.type === "call_out" || entry.type === "call_in";
+              const label =
+                entry.type === "call_out" ? "Call initiated" :
+                entry.type === "call_in" ? "Called back!" :
+                entry.type === "sms_out" ? "SMS sent" : "Replied via SMS";
+              const Icon =
+                entry.type === "call_in" ? PhoneIncoming :
+                entry.type === "call_out" ? PhoneOutgoing :
+                isInbound ? MessageCircle : MessageSquare;
+              const iconColor = isInbound ? "text-green-600" : isCall ? "text-blue-600" : "text-accent-foreground";
+              const bgColor = isInbound ? "bg-green-50" : isCall ? "bg-blue-50" : "bg-muted/40";
+              return (
+                <div key={entry.id} className={`flex items-start gap-3 rounded-lg p-3 ${bgColor}`}>
+                  <div className={`mt-0.5 shrink-0 ${iconColor}`}>
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className={`text-sm font-medium ${isInbound ? "text-green-700" : "text-foreground"}`}>
+                      {label}
+                      {!entry.success && <span className="text-destructive ml-1">(failed)</span>}
+                    </p>
+                    {entry.content && (
+                      <p className="text-xs text-muted-foreground truncate mt-0.5">"{entry.content}"</p>
+                    )}
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {new Date(entry.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 

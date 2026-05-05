@@ -1,47 +1,68 @@
 import { Router } from "express";
 import type { Request } from "express";
 import twilio from "twilio";
+import { eq, like, or } from "drizzle-orm";
+import { db, leads, leadActivity } from "@workspace/db";
 import { logger } from "../lib/logger";
 
 const router = Router();
 
-/**
- * Returns the public base URL for Twilio webhook signature verification.
- * Uses PUBLIC_API_BASE_URL (explicit env), then REPLIT_DEV_DOMAIN (dev).
- */
 function getWebhookBase(): string {
-  if (process.env["PUBLIC_API_BASE_URL"]) {
-    return process.env["PUBLIC_API_BASE_URL"];
-  }
-  if (process.env["REPLIT_DEV_DOMAIN"]) {
-    return `https://${process.env["REPLIT_DEV_DOMAIN"]}`;
-  }
-  // Fall back to localhost — only valid in local dev, not reachable by Twilio
+  if (process.env["PUBLIC_API_BASE_URL"]) return process.env["PUBLIC_API_BASE_URL"];
+  if (process.env["REPLIT_DEV_DOMAIN"]) return `https://${process.env["REPLIT_DEV_DOMAIN"]}`;
   return `http://localhost:${process.env["PORT"] ?? 3000}`;
 }
 
-/**
- * Validates that an inbound webhook request genuinely came from Twilio.
- * Returns true in dev (no TWILIO_AUTH_TOKEN set).
- */
 function validateTwilioRequest(req: Request): boolean {
   const authToken = process.env["TWILIO_AUTH_TOKEN"];
   if (!authToken) return true;
-
   const webhookBase = getWebhookBase();
   const fullUrl = `${webhookBase}${req.originalUrl}`;
   return twilio.validateExpressRequest(req, authToken, { url: fullUrl });
 }
 
-// Inbound call webhook — forward to agent's real phone
-router.post("/twilio/voice", (req, res) => {
+/** Extract last 10 digits from any phone string for fuzzy matching */
+function last10(phone: string): string {
+  return phone.replace(/\D/g, "").slice(-10);
+}
+
+async function findLeadsByPhone(fromPhone: string) {
+  const digits = last10(fromPhone);
+  if (!digits || digits.length < 7) return [];
+  return db.select().from(leads).where(
+    or(eq(leads.phone, fromPhone), like(leads.phone, `%${digits}`))
+  );
+}
+
+// Inbound call webhook — forward to agent's real phone + log callback
+router.post("/twilio/voice", async (req, res) => {
   if (!validateTwilioRequest(req)) {
     logger.warn({ path: req.path }, "Rejected Twilio webhook: invalid signature");
     res.status(403).send("Forbidden");
     return;
   }
 
+  const fromPhone = (req.body?.From as string) ?? "";
   const agentPhone = process.env["AGENT_PHONE_NUMBER"];
+
+  // Log inbound call against any matching lead
+  if (fromPhone) {
+    findLeadsByPhone(fromPhone)
+      .then((matchedLeads) => {
+        return Promise.all(
+          matchedLeads.map((lead) =>
+            db.insert(leadActivity).values({
+              leadId: lead.id,
+              userId: lead.userId ?? null,
+              type: "call_in",
+              fromPhone,
+              success: true,
+            })
+          )
+        );
+      })
+      .catch((e: unknown) => logger.warn({ err: e }, "Failed to log inbound call"));
+  }
 
   if (!agentPhone) {
     logger.warn("AGENT_PHONE_NUMBER not set — inbound call cannot be forwarded");
@@ -53,7 +74,7 @@ router.post("/twilio/voice", (req, res) => {
     return;
   }
 
-  logger.info({ from: req.body?.From }, "Inbound call — forwarding to agent");
+  logger.info({ from: fromPhone }, "Inbound call — forwarding to agent");
   const fromNumber = req.body?.To ?? process.env["TWILIO_FROM_NUMBER"] ?? "";
   const twiml = `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
@@ -92,6 +113,41 @@ router.post("/twilio/connect", (req, res) => {
   </Dial>
 </Response>`;
   res.type("text/xml").send(twiml);
+});
+
+// Inbound SMS webhook — log reply from lead
+router.post("/twilio/sms", async (req, res) => {
+  if (!validateTwilioRequest(req)) {
+    logger.warn({ path: req.path }, "Rejected Twilio webhook: invalid signature");
+    res.status(403).send("Forbidden");
+    return;
+  }
+
+  const fromPhone = (req.body?.From as string) ?? "";
+  const body = (req.body?.Body as string) ?? "";
+
+  logger.info({ from: fromPhone, body }, "Inbound SMS received");
+
+  if (fromPhone) {
+    findLeadsByPhone(fromPhone)
+      .then((matchedLeads) => {
+        return Promise.all(
+          matchedLeads.map((lead) =>
+            db.insert(leadActivity).values({
+              leadId: lead.id,
+              userId: lead.userId ?? null,
+              type: "sms_in",
+              content: body,
+              fromPhone,
+              success: true,
+            })
+          )
+        );
+      })
+      .catch((e: unknown) => logger.warn({ err: e }, "Failed to log inbound SMS"));
+  }
+
+  res.type("text/xml").send(`<?xml version="1.0" encoding="UTF-8"?><Response></Response>`);
 });
 
 export default router;

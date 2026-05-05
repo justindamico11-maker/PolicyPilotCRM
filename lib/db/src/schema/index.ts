@@ -1,3 +1,4 @@
 export * from "./leads";
 export * from "./appointments";
 export * from "./templates";
+export * from "./lead_activity";

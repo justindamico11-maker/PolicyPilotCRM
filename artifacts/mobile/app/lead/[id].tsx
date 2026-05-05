@@ -33,7 +33,18 @@ import {
   useInitiateCall,
   useSendSms,
   useCreateAppointment,
+  customFetch,
 } from "@workspace/api-client-react";
+import { useQuery } from "@tanstack/react-query";
+
+type ActivityEntry = {
+  id: number;
+  type: "call_out" | "call_in" | "sms_out" | "sms_in";
+  content: string | null;
+  fromPhone: string | null;
+  success: boolean;
+  createdAt: string;
+};
 
 type IoniconsName = ComponentProps<typeof Ionicons>["name"];
 
@@ -92,6 +103,13 @@ export default function LeadDetailScreen() {
 
   const [notes, setNotes] = useState(lead?.notes ?? "");
   const [stageModal, setStageModal] = useState(false);
+
+  const { data: serverActivity = [] } = useQuery<ActivityEntry[]>({
+    queryKey: ["lead-activity", id],
+    queryFn: () => customFetch(`/api/leads/${id}/activity`),
+    enabled: !!id,
+    refetchInterval: 30_000,
+  });
   const [apptModal, setApptModal] = useState(false);
   const [apptDate, setApptDate] = useState("");
   const [apptTime, setApptTime] = useState("");
@@ -438,43 +456,58 @@ export default function LeadDetailScreen() {
           </View>
         )}
 
-        {/* Communication History */}
-        {history.length > 0 && (
+        {/* Activity History */}
+        {serverActivity.length > 0 && (
           <View style={[styles.section, { borderRadius: colors.radius }]}>
-            <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>COMMUNICATION HISTORY</Text>
-            {history.map((entry, i) => (
-              <View
-                key={i}
-                style={[
-                  styles.historyItem,
-                  { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius },
-                ]}
-              >
-                <View style={[styles.historyIcon, { backgroundColor: (entry.type === "sms" ? colors.accent : colors.primary) + "20" }]}>
-                  <Ionicons
-                    name={entry.type === "sms" ? "chatbubble-outline" : "call-outline"}
-                    size={14}
-                    color={entry.type === "sms" ? colors.accent : colors.primary}
-                  />
-                </View>
-                <View style={styles.historyBody}>
-                  <Text style={[styles.historyTitle, { color: colors.foreground }]}>
-                    {entry.type === "sms" ? "SMS" : "Call"}{" "}
-                    <Text style={{ color: entry.success ? "#10B981" : colors.destructive }}>
-                      {entry.success ? "sent" : "failed"}
+            <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>ACTIVITY HISTORY</Text>
+            {serverActivity.map((entry) => {
+              const isInbound = entry.type === "call_in" || entry.type === "sms_in";
+              const isCall = entry.type === "call_out" || entry.type === "call_in";
+              const label =
+                entry.type === "call_out" ? "Call initiated" :
+                entry.type === "call_in" ? "Called back!" :
+                entry.type === "sms_out" ? "SMS sent" : "Replied via SMS";
+              const iconName: IoniconsName =
+                entry.type === "call_in" ? "call-outline" :
+                entry.type === "call_out" ? "call-outline" :
+                "chatbubble-outline";
+              const iconColor = isInbound ? "#10B981" : isCall ? colors.primary : colors.accent;
+              const bgColor = isInbound ? "#10B98120" : isCall ? colors.primary + "20" : colors.accent + "20";
+              return (
+                <View
+                  key={entry.id}
+                  style={[
+                    styles.historyItem,
+                    { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius },
+                  ]}
+                >
+                  <View style={[styles.historyIcon, { backgroundColor: bgColor }]}>
+                    <Ionicons name={iconName} size={14} color={iconColor} />
+                  </View>
+                  <View style={styles.historyBody}>
+                    <Text style={[styles.historyTitle, { color: isInbound ? "#10B981" : colors.foreground }]}>
+                      {label}
+                      {!entry.success && (
+                        <Text style={{ color: colors.destructive }}> (failed)</Text>
+                      )}
                     </Text>
-                  </Text>
-                  <Text style={[styles.historyTime, { color: colors.mutedForeground }]}>
-                    {new Date(entry.timestamp).toLocaleString([], {
-                      month: "short",
-                      day: "numeric",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </Text>
+                    {entry.content ? (
+                      <Text style={[styles.historyTime, { color: colors.mutedForeground }]} numberOfLines={1}>
+                        "{entry.content}"
+                      </Text>
+                    ) : null}
+                    <Text style={[styles.historyTime, { color: colors.mutedForeground }]}>
+                      {new Date(entry.createdAt).toLocaleString([], {
+                        month: "short",
+                        day: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </Text>
+                  </View>
                 </View>
-              </View>
-            ))}
+              );
+            })}
           </View>
         )}
 
