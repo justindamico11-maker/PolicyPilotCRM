@@ -80,6 +80,33 @@ function fmtMoney(n: number): string {
   }).format(n);
 }
 
+/**
+ * Monday-00:00 of the ISO week containing `d`. Mirrors the server's
+ * `weekStartOf` so the lead-spend editor and the API agree on which
+ * week a date belongs to (no off-by-one Sunday vs Monday surprises).
+ */
+function weekStartOf(d: Date): Date {
+  const start = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const day = start.getDay();
+  const offset = day === 0 ? 6 : day - 1;
+  start.setDate(start.getDate() - offset);
+  return start;
+}
+
+/**
+ * Render a Mon–Sun range like "Mar 17 – Mar 23" for a given week
+ * start. Crosses month boundaries cleanly ("Mar 31 – Apr 6").
+ */
+function fmtWeekRange(weekStart: Date): string {
+  const end = new Date(weekStart);
+  end.setDate(end.getDate() + 6);
+  const a = `${SHORT_MONTHS[weekStart.getMonth()]} ${weekStart.getDate()}`;
+  const b = weekStart.getMonth() === end.getMonth()
+    ? String(end.getDate())
+    : `${SHORT_MONTHS[end.getMonth()]} ${end.getDate()}`;
+  return `${a} – ${b}`;
+}
+
 /** Returns the [start, end) window for a given calendar month. */
 function monthWindow(year: number, monthIndex: number): { start: Date; end: Date } {
   const start = new Date(year, monthIndex, 1, 0, 0, 0, 0);
@@ -713,10 +740,24 @@ function ActivitySection() {
     },
   });
 
-  // Pull the raw weekly spend row so we know whether a *manual* lead
-  // count is on file (vs the auto-count). The editor seeds from this.
-  const { data: spendRow } = useGetLeadSpend(undefined, {
-    query: { queryKey: getGetLeadSpendQueryKey() },
+  // Which week the editor targets. Defaults to the current week, but
+  // the agent can step back/forward to record spend for past or future
+  // weeks. We track it as the Monday-00:00 of the chosen week so the
+  // backend's parseWeekStart sees a clean ISO date.
+  const currentWeekMonday = useMemo(() => weekStartOf(new Date()), []);
+  const [selectedWeek, setSelectedWeek] = useState<Date>(currentWeekMonday);
+  const selectedWeekIso = selectedWeek.toISOString();
+  const isCurrentWeek = selectedWeek.getTime() === currentWeekMonday.getTime();
+
+  // Pull the raw weekly spend row for the selected week so the editor
+  // can seed from it (and we know whether a *manual* lead count is on
+  // file for that week).
+  const spendQueryParams = useMemo(
+    () => ({ weekStart: selectedWeekIso }),
+    [selectedWeekIso],
+  );
+  const { data: spendRow } = useGetLeadSpend(spendQueryParams, {
+    query: { queryKey: getGetLeadSpendQueryKey(spendQueryParams) },
   });
 
   const calls = data?.calls ?? {
@@ -730,9 +771,11 @@ function ActivitySection() {
   const spend = data?.spend ?? 0;
   const leadsAdded = data?.leadsAdded ?? 0;
   const costPerLead = data?.costPerLead ?? 0;
-  // Whether the agent has imported a manual lead count for this week.
+  // Manual lead count for the *selected* week (whatever week the
+  // editor is currently pointed at), used to seed the editor.
   const manualLeadsCount =
     typeof spendRow?.leadsCount === "number" ? spendRow.leadsCount : null;
+  const selectedWeekSpend = spendRow?.amountDollars ?? 0;
 
   const [editingSpend, setEditingSpend] = useState(false);
   const [spendDraft, setSpendDraft] = useState("0");
@@ -740,11 +783,13 @@ function ActivitySection() {
   // from the leads table win." Numeric string means "use this".
   const [leadsDraft, setLeadsDraft] = useState("");
   useEffect(() => {
-    if (!editingSpend) {
-      setSpendDraft(String(spend.toFixed(2)));
-      setLeadsDraft(manualLeadsCount === null ? "" : String(manualLeadsCount));
-    }
-  }, [spend, manualLeadsCount, editingSpend]);
+    // Re-seed the editor whenever the underlying row changes — this
+    // includes both fresh fetches and the user navigating to another
+    // week. We deliberately re-seed even while editing if the target
+    // week shifts so the form always reflects the active week.
+    setSpendDraft(String(selectedWeekSpend.toFixed(2)));
+    setLeadsDraft(manualLeadsCount === null ? "" : String(manualLeadsCount));
+  }, [selectedWeekSpend, manualLeadsCount, selectedWeekIso]);
 
   const saveSpend = async () => {
     const n = Number(spendDraft);
@@ -762,15 +807,19 @@ function ActivitySection() {
       leadsCount = k;
     }
     try {
-      // Spend is stored weekly, so the editor always writes against the
-      // current week regardless of which period the dashboard is showing.
+      // Spend is stored weekly. Send the selected week explicitly so
+      // the agent can record spend for past weeks too — the dashboard
+      // will sum them into the monthly total automatically.
       await setSpend.mutateAsync({
-        data: { amountDollars: n, leadsCount },
+        data: { weekStart: selectedWeekIso, amountDollars: n, leadsCount },
       });
       setEditingSpend(false);
       const cpl = leadsCount && leadsCount > 0 ? n / leadsCount : 0;
+      const weekLabel = isCurrentWeek
+        ? "this week"
+        : `week of ${fmtWeekRange(selectedWeek)}`;
       toast({
-        title: `Lead spend set to ${fmtMoney(n)}`,
+        title: `Lead spend set to ${fmtMoney(n)} for ${weekLabel}`,
         description:
           leadsCount !== null
             ? `${leadsCount} leads · ${fmtMoney(cpl)} per lead`
@@ -779,6 +828,13 @@ function ActivitySection() {
     } catch {
       toast({ title: "Failed to save spend", variant: "destructive" });
     }
+  };
+
+  /** Step the editor's selected week by ±N weeks. */
+  const shiftWeek = (deltaWeeks: number) => {
+    const next = new Date(selectedWeek);
+    next.setDate(next.getDate() + deltaWeeks * 7);
+    setSelectedWeek(next);
   };
 
   // Sub-text for each tile reflects the active period so the agent
@@ -865,7 +921,50 @@ function ActivitySection() {
             {" "}You enter the totals weekly — daily/monthly are calculated.
           </p>
           {editingSpend ? (
-            <div className="space-y-2 mb-3">
+            <div className="space-y-3 mb-3">
+              {/* Week picker — agent can record spend for past or
+                  future weeks; the dashboard rolls them up automatically. */}
+              <div className="flex items-center justify-between rounded-md border bg-muted/40 px-2 py-1.5">
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-7 w-7"
+                  onClick={() => shiftWeek(-1)}
+                  disabled={setSpend.isPending}
+                  data-testid="lead-spend-prev-week"
+                  aria-label="Previous week"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </Button>
+                <div className="text-center leading-tight">
+                  <div className="text-xs font-semibold text-foreground" data-testid="lead-spend-week-label">
+                    {fmtWeekRange(selectedWeek)}
+                  </div>
+                  <div className="text-[10px] text-muted-foreground">
+                    {isCurrentWeek ? "This week" : (
+                      <button
+                        type="button"
+                        className="underline hover:text-foreground"
+                        onClick={() => setSelectedWeek(currentWeekMonday)}
+                        disabled={setSpend.isPending}
+                      >
+                        Jump to this week
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-7 w-7"
+                  onClick={() => shiftWeek(1)}
+                  disabled={setSpend.isPending}
+                  data-testid="lead-spend-next-week"
+                  aria-label="Next week"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </Button>
+              </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">
@@ -908,8 +1007,7 @@ function ActivitySection() {
                   variant="outline"
                   onClick={() => {
                     setEditingSpend(false);
-                    setSpendDraft(String(spend.toFixed(2)));
-                    setLeadsDraft(manualLeadsCount === null ? "" : String(manualLeadsCount));
+                    setSelectedWeek(currentWeekMonday);
                   }}
                   disabled={setSpend.isPending}
                 >
