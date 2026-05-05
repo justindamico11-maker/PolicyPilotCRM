@@ -3,6 +3,7 @@ import { eq, and, desc, inArray } from "drizzle-orm";
 import { db, leads, leadNotes, noteMentions } from "@workspace/db";
 import { getVisibleUserIds } from "../lib/team";
 import { upsertUserFromClerk, getProfilesByIds, formatDisplayName } from "../lib/users";
+import { createNotifications, preview } from "../lib/notifications";
 
 const router = Router();
 
@@ -153,6 +154,19 @@ router.post("/leads/:id/notes", async (req, res) => {
           displayName: p?.displayName || formatDisplayName(p ?? { email: "" }),
         };
       });
+
+      // Fire one bell-notification per mentioned teammate (never the author).
+      const authorName = me.displayName || formatDisplayName(me) || "A teammate";
+      await createNotifications(
+        uniqueMentionIds.map((mid) => ({
+          userId: mid,
+          type: "mention" as const,
+          leadId: note!.leadId,
+          noteId: note!.id,
+          title: `${authorName} mentioned you in a note`,
+          body: preview(content),
+        })),
+      );
     }
 
     const out: HydratedNote = {

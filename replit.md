@@ -26,6 +26,24 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 
 See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
 
+## In-App Notifications
+
+- **`notifications` table** (one row per recipient) with `type` =
+  `"mention" | "sms_in"`, optional `leadId` / `noteId`, a short `title` /
+  `body` preview, and a nullable `readAt` that drives the unread badge.
+- **Triggers**: `routes/notes.ts` fires a "mention" notification for every
+  tagged teammate when a note is posted; `routes/twilio.ts` inbound SMS
+  webhook fires a "sms_in" notification for the lead's owner whenever a
+  matched lead replies. Notifications are created via
+  `lib/notifications.ts#createNotifications`, which is fire-and-forget so
+  failures never break the originating action.
+- **Endpoints**: `GET /api/notifications`, `GET /api/notifications/unread-count`,
+  `POST /api/notifications/mark-all-read`, `POST /api/notifications/:id/read`.
+- **UI**: `components/NotificationBell.tsx` lives in the sidebar header
+  (top of the left nav). Unread count polls every 25s; the dropdown lazy-
+  loads the full list on open, marks an item read on click and routes to
+  `/leads/:leadId`.
+
 ## User Profiles + @Mentions
 
 - **`users` table** caches Clerk profiles plus three fields collected by the

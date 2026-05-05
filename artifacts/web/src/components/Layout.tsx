@@ -14,6 +14,7 @@ import { useGetPipelineStats } from "@workspace/api-client-react";
 import { useUser, useClerk } from "@clerk/react";
 import ThemeToggle from "@/components/ThemeToggle";
 import Logo from "@/components/Logo";
+import NotificationBell from "@/components/NotificationBell";
 
 const NAV = [
   { href: "/", label: "Pipeline", icon: BarChart3 },
@@ -37,7 +38,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <div className="px-4 pt-4 pb-3 flex items-center gap-2.5">
           <Logo size={28} className="text-sidebar-primary flex-shrink-0" />
           <div className="font-display text-sm text-sidebar-foreground">PolicyPilot</div>
-          <span className="ml-auto font-mono-label text-sidebar-foreground/40">v1.0</span>
+          <div className="ml-auto flex items-center gap-1.5">
+            <NotificationBell />
+            <span className="font-mono-label text-sidebar-foreground/40">v1.0</span>
+          </div>
         </div>
 
         {/* Stat tile */}

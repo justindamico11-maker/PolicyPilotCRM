@@ -16,6 +16,7 @@ import notesRouter from "./notes";
 import scriptsRouter from "./scripts";
 import callsRouter from "./calls";
 import usersRouter from "./users";
+import notificationsRouter from "./notifications";
 
 declare global {
   namespace Express {
@@ -58,5 +59,6 @@ router.use(notesRouter);
 router.use(scriptsRouter);
 router.use(callsRouter);
 router.use(usersRouter);
+router.use(notificationsRouter);
 
 export default router;

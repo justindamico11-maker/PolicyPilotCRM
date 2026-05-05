@@ -4,6 +4,7 @@ import twilio from "twilio";
 import { eq, like, or } from "drizzle-orm";
 import { db, leads, leadActivity } from "@workspace/db";
 import { logger } from "../lib/logger";
+import { createNotifications, preview } from "../lib/notifications";
 
 const router = Router();
 
@@ -155,8 +156,8 @@ router.post("/twilio/sms", async (req, res) => {
 
   if (fromPhone) {
     findLeadsByPhone(fromPhone)
-      .then((matchedLeads) => {
-        return Promise.all(
+      .then(async (matchedLeads) => {
+        await Promise.all(
           matchedLeads.map((lead) =>
             db.insert(leadActivity).values({
               leadId: lead.id,
@@ -165,8 +166,23 @@ router.post("/twilio/sms", async (req, res) => {
               content: body,
               fromPhone,
               success: true,
-            })
-          )
+            }),
+          ),
+        );
+        // Fire bell notifications for every owned matching lead so the agent
+        // sees inbound texts the moment they land in the CRM.
+        const leadName = (lead: { firstName?: string | null; lastName?: string | null; phone?: string | null }) =>
+          [lead.firstName, lead.lastName].filter(Boolean).join(" ").trim() || lead.phone || "a lead";
+        await createNotifications(
+          matchedLeads
+            .filter((lead) => !!lead.userId)
+            .map((lead) => ({
+              userId: lead.userId!,
+              type: "sms_in" as const,
+              leadId: lead.id,
+              title: `New text from ${leadName(lead)}`,
+              body: preview(body),
+            })),
         );
       })
       .catch((e: unknown) => logger.warn({ err: e }, "Failed to log inbound SMS"));
