@@ -355,92 +355,90 @@ export default function HomePage() {
         />
       </div>
 
-      {/* Earnings card — Net Annual Premium + Your Cut in the same big
-          format as the Lead Spend tile. Clicking the card opens the
-          same breakdown dialog. We keep the two halves visually
-          separate (headline number + footer row each) so the agent can
-          read both KPIs without context-switching. */}
-      <div
-        className="bg-card border rounded-xl p-6 hover:border-primary/40 hover:shadow-sm cursor-pointer transition-colors"
-        role="button"
-        tabIndex={0}
-        onClick={() => goToSalesBreakdown("net")}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            goToSalesBreakdown("net");
-          }
-        }}
-        data-testid="tile-earnings"
-      >
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Net Annual Premium */}
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <div className="flex items-center gap-2">
-                <DollarSign className="w-4 h-4 text-indigo-600" />
-                <h2 className="text-sm font-semibold text-foreground">
-                  Net Annual Premium
-                </h2>
-              </div>
-              <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
-                Tap for details
-              </span>
+      {/* Net Annual Premium + Your Cut — two visually distinct cards
+          side-by-side. Each card is independently clickable and
+          opens its own breakdown page. Stacks vertically on mobile. */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Net Annual Premium */}
+        <div
+          className="bg-card border rounded-xl p-6 hover:border-primary/40 hover:shadow-sm cursor-pointer transition-colors"
+          role="button"
+          tabIndex={0}
+          onClick={() => goToSalesBreakdown("net")}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              goToSalesBreakdown("net");
+            }
+          }}
+          data-testid="tile-earnings"
+        >
+          <div className="flex items-center justify-between mb-1">
+            <div className="flex items-center gap-2">
+              <DollarSign className="w-4 h-4 text-indigo-600" />
+              <h2 className="text-sm font-semibold text-foreground">
+                Net Annual Premium
+              </h2>
             </div>
-            <p className="text-xs text-muted-foreground mb-3">
-              Sold premium minus cancellations {windowSubLabel}.
-            </p>
-            <div
-              className="text-5xl md:text-6xl font-bold text-foreground tabular-nums tracking-tight"
-              data-testid="tile-net-amount"
-            >
-              {isLoading ? "—" : fmtMoney(summary.netPremium)}
-            </div>
-            <div className="pt-4 mt-4 border-t grid grid-cols-2 gap-4">
-              <div>
-                <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  Sold premium
-                </div>
-                <div className="text-lg font-semibold tabular-nums text-emerald-700 mt-1">
-                  {fmtMoney(summary.soldPremium)}
-                </div>
+            <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
+              Tap for details
+            </span>
+          </div>
+          <p className="text-xs text-muted-foreground mb-3">
+            Sold premium minus cancellations {windowSubLabel}.
+          </p>
+          <div
+            className="text-5xl md:text-6xl font-bold text-foreground tabular-nums tracking-tight"
+            data-testid="tile-net-amount"
+          >
+            {isLoading ? "—" : fmtMoney(summary.netPremium)}
+          </div>
+          <div className="pt-4 mt-4 border-t grid grid-cols-2 gap-4">
+            <div>
+              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                Sold premium
               </div>
-              <div>
-                <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  Cancelled
-                </div>
-                <div className="text-lg font-semibold tabular-nums text-rose-700 mt-1">
-                  −{fmtMoney(summary.cancelledPremium)}
-                </div>
+              <div className="text-lg font-semibold tabular-nums text-emerald-700 mt-1">
+                {fmtMoney(summary.soldPremium)}
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                Cancelled
+              </div>
+              <div className="text-lg font-semibold tabular-nums text-rose-700 mt-1">
+                −{fmtMoney(summary.cancelledPremium)}
               </div>
             </div>
           </div>
+        </div>
 
-          {/* Your Cut — same layout as the panel on the left so the
-              two big numbers line up visually. The commission editor
-              now lives inline under the headline so the agent can
-              tweak their cut without leaving the dashboard. While
-              editing, the outer click-to-open-dialog is suppressed so
-              the inputs behave normally. */}
-          <div
-            className="md:border-l md:pl-6"
-            role={editingPct ? undefined : "button"}
-            tabIndex={editingPct ? undefined : 0}
-            onClick={(e) => {
-              if (editingPct) return;
-              e.stopPropagation();
+        {/* Your Cut — its own card. The commission editor lives
+            inline under the headline so the agent can tweak their
+            cut without leaving the dashboard. While editing, the
+            card-level click-to-open-page is suppressed so the
+            inputs behave normally. */}
+        <div
+          className={cn(
+            "bg-card border rounded-xl p-6 transition-colors",
+            !editingPct &&
+              "hover:border-primary/40 hover:shadow-sm cursor-pointer",
+          )}
+          role={editingPct ? undefined : "button"}
+          tabIndex={editingPct ? undefined : 0}
+          onClick={() => {
+            if (editingPct) return;
+            goToSalesBreakdown("yourCut");
+          }}
+          onKeyDown={(e) => {
+            if (editingPct) return;
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
               goToSalesBreakdown("yourCut");
-            }}
-            onKeyDown={(e) => {
-              if (editingPct) return;
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                e.stopPropagation();
-                goToSalesBreakdown("yourCut");
-              }
-            }}
-            data-testid="tile-cut"
-          >
+            }
+          }}
+          data-testid="tile-cut"
+        >
             <div className="flex items-center justify-between mb-1 gap-2">
               <div className="flex items-center gap-2">
                 <Trophy className="w-4 h-4 text-amber-600" />
@@ -566,7 +564,6 @@ export default function HomePage() {
                 </div>
               </div>
             </div>
-          </div>
         </div>
       </div>
 
