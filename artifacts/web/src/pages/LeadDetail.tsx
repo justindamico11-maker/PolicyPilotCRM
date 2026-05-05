@@ -14,6 +14,7 @@ import CallScriptPicker from "@/components/CallScriptPicker";
 import LiveCallCoach from "@/components/LiveCallCoach";
 import CallSessionsList from "@/components/CallSessionsList";
 import MentionTextarea from "@/components/MentionTextarea";
+import CopyButton from "@/components/CopyButton";
 import { AtSign } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchMyProfile, type UserProfile } from "@/lib/api-users";
@@ -448,6 +449,7 @@ export default function LeadDetail() {
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-2xl font-bold text-foreground">{lead.name}</h1>
+              <CopyButton value={lead.name} label="Name" testId="copy-lead-name" />
               {/* Header status pill — same color/icon as the toggle buttons
                   below so the agent always sees the current outcome at a
                   glance, even if they scroll past the controls. */}
@@ -465,8 +467,19 @@ export default function LeadDetail() {
                 );
               })()}
             </div>
-            <p className="text-muted-foreground">
-              {lead.phone}
+            <p className="text-muted-foreground inline-flex items-center gap-1 flex-wrap">
+              <span>{lead.phone}</span>
+              <CopyButton value={lead.phone} label="Phone" testId="copy-lead-phone" />
+              {(lead as { email?: string | null }).email ? (
+                <>
+                  <span className="ml-2">{(lead as { email?: string }).email}</span>
+                  <CopyButton
+                    value={(lead as { email?: string }).email ?? ""}
+                    label="Email"
+                    testId="copy-lead-email"
+                  />
+                </>
+              ) : null}
               {(() => {
                 // Compute and surface the lead's age right next to the
                 // phone so the agent sees it at a glance without
@@ -753,7 +766,12 @@ export default function LeadDetail() {
           ].map(({ label, value }) => value ? (
             <div key={label}>
               <p className="text-xs text-muted-foreground">{label}</p>
-              <p className="text-sm text-foreground">{value}</p>
+              <div className="flex items-start gap-1">
+                <p className="text-sm text-foreground flex-1 min-w-0 break-words">{value}</p>
+                {label === "Address" ? (
+                  <CopyButton value={String(value)} label={label} testId="copy-lead-address" />
+                ) : null}
+              </div>
             </div>
           ) : null)
         )}
