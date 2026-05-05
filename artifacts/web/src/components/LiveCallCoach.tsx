@@ -19,10 +19,15 @@ export default function LiveCallCoach({
   sessionId,
   leadName,
   onClose,
+  onEnded,
 }: {
   sessionId: string;
   leadName: string;
   onClose: () => void;
+  /** Fired once when the call transitions to "ended" (either via the
+   *  End button or a server-side stream "ended" message). The parent
+   *  uses this to pop the post-call outcome+note prompt. */
+  onEnded?: () => void;
 }) {
   const { toast } = useToast();
   const [transcript, setTranscript] = useState<TranscriptLine[]>([]);
@@ -31,6 +36,18 @@ export default function LiveCallCoach({
   const [info, setInfo] = useState("");
   const transcriptScrollRef = useRef<HTMLDivElement>(null);
   const suggestionsScrollRef = useRef<HTMLDivElement>(null);
+  // Fires onEnded exactly once per session, regardless of whether
+  // status flipped because the user clicked End or the server stream
+  // sent {type:"ended"}. Re-keying on sessionId means the same
+  // component instance can be reused for a second call without
+  // suppressing the second wrap-up prompt.
+  const endedFiredRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (status === "ended" && endedFiredRef.current !== sessionId) {
+      endedFiredRef.current = sessionId;
+      onEnded?.();
+    }
+  }, [status, sessionId, onEnded]);
 
   useEffect(() => {
     const url = `/api/calls/${sessionId}/stream`;

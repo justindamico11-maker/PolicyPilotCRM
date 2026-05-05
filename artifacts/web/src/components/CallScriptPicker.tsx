@@ -33,7 +33,10 @@ export default function CallScriptPicker({
   leadId: string;
   leadPhone: string;
   leadName: string;
-  onCallStarted: (sessionId: string) => void;
+  /** Fired once the bridged call is initiated. `activityId` points at
+   *  the call_out row inserted by /api/call so the post-call prompt
+   *  can attach an outcome to *this* call (not "newest call_out"). */
+  onCallStarted: (info: { sessionId: string | null; activityId: number | null }) => void;
 }) {
   const { toast } = useToast();
   const [selectedId, setSelectedId] = useState<string>(NO_SCRIPT);
@@ -46,7 +49,7 @@ export default function CallScriptPicker({
 
   const startCall = useMutation({
     mutationFn: () =>
-      customFetch<{ success: boolean; callSid: string; sessionId?: string }>(`/api/call`, {
+      customFetch<{ success: boolean; callSid: string; sessionId?: string; activityId?: number | null }>(`/api/call`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -58,7 +61,10 @@ export default function CallScriptPicker({
     onSuccess: (res) => {
       toast({ title: "Calling your phone — answer to connect to the lead." });
       onOpenChange(false);
-      if (res.sessionId) onCallStarted(res.sessionId);
+      onCallStarted({
+        sessionId: res.sessionId ?? null,
+        activityId: res.activityId ?? null,
+      });
     },
     onError: (err: unknown) => {
       const msg = err instanceof Error ? err.message : "Call failed";

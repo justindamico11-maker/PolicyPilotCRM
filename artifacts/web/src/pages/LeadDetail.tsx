@@ -169,6 +169,19 @@ export default function LeadDetail() {
   const [callPickerOpen, setCallPickerOpen] = useState(false);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [viewingSessionId, setViewingSessionId] = useState<string | null>(null);
+  // After a call ends we pop a prompt asking the agent to tag the
+  // outcome and optionally write a note. We capture the activityId
+  // returned by /api/call (the call_out row for *this* call) so the
+  // outcome PATCH targets the right row even if other calls happened
+  // in parallel. activityId may be null if the call activity insert
+  // failed — in that case the prompt still lets the agent leave a
+  // note but disables outcome saving.
+  const [postCallPrompt, setPostCallPrompt] = useState<
+    null | { activityId: number | null; openedAt: number }
+  >(null);
+  // activityId for the *currently live* call, captured at start; we
+  // forward it to the wrap-up prompt when the call ends.
+  const [activeCallActivityId, setActiveCallActivityId] = useState<number | null>(null);
 
   // Inline edit mode for core contact fields. `draft` is null when not
   // editing; opening edit mode seeds it from the current lead.
@@ -757,7 +770,10 @@ export default function LeadDetail() {
           leadId={id!}
           leadPhone={lead.phone}
           leadName={lead.name}
-          onCallStarted={(sid) => setActiveSessionId(sid)}
+          onCallStarted={({ sessionId, activityId }) => {
+            setActiveSessionId(sessionId);
+            setActiveCallActivityId(activityId);
+          }}
         />
       )}
       {activeSessionId && (
@@ -765,6 +781,23 @@ export default function LeadDetail() {
           sessionId={activeSessionId}
           leadName={lead.name}
           onClose={() => setActiveSessionId(null)}
+          onEnded={() => {
+            // Close the coach modal and pop the wrap-up prompt so the
+            // agent can tag the outcome + jot a note while it's fresh.
+            // We snapshot the activityId now so a follow-up call
+            // doesn't overwrite the pending prompt's target.
+            const activityId = activeCallActivityId;
+            setActiveSessionId(null);
+            setActiveCallActivityId(null);
+            setPostCallPrompt({ activityId, openedAt: Date.now() });
+          }}
+        />
+      )}
+      {postCallPrompt && id && (
+        <PostCallPrompt
+          leadId={id}
+          activityId={postCallPrompt.activityId}
+          onClose={() => setPostCallPrompt(null)}
         />
       )}
       {viewingSessionId && viewingSessionId !== activeSessionId && (
@@ -1163,6 +1196,160 @@ export default function LeadDetail() {
  * outcome (toggle behavior). Invalidates both the lead-activity query
  * and the home dashboard so numbers update immediately.
  */
+
+/**
+ * Pops automatically when a call ends. Lets the agent tag the outcome
+ * (drives the home dashboard's call breakdown) and jot a quick note
+ * while the conversation is fresh. Both fields are optional — Skip
+ * just dismisses without writing anything.
+ *
+ * `activityId` is the call_out row id returned by /api/call when the
+ * call started. Threading it through avoids the "newest call_out for
+ * this lead" race that would mis-target the outcome if a teammate
+ * called the same lead in parallel. If activityId is null (call
+ * activity insert failed) the outcome chips are disabled with a
+ * helper note — the agent can still leave a note.
+ */
+function PostCallPrompt({
+  leadId,
+  activityId,
+  onClose,
+}: {
+  leadId: string;
+  activityId: number | null;
+  onClose: () => void;
+}) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const [outcome, setOutcome] = useState<CallOutcome | null>(null);
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const setOutcomeMut = useSetCallOutcome();
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const tasks: Promise<unknown>[] = [];
+      if (outcome && activityId !== null) {
+        tasks.push(
+          setOutcomeMut.mutateAsync({
+            id: leadId,
+            activityId,
+            data: { outcome },
+          }),
+        );
+      }
+      const trimmed = note.trim();
+      if (trimmed) {
+        tasks.push(
+          customFetch(`/api/leads/${leadId}/notes`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ content: trimmed, mentionedUserIds: [] }),
+          }),
+        );
+      }
+      await Promise.all(tasks);
+      qc.invalidateQueries({ queryKey: ["lead-activity", leadId] });
+      qc.invalidateQueries({ queryKey: ["lead-notes", leadId] });
+      qc.invalidateQueries({ queryKey: getGetActivityDashboardQueryKey() });
+      onClose();
+    } catch {
+      toast({ title: "Failed to save call wrap-up", variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const options: { value: CallOutcome; label: string; activeClass: string }[] = [
+    { value: "contacted",       label: "Contacted",     activeClass: "bg-emerald-600 text-white border-emerald-600" },
+    { value: "appointment_set", label: "Appt set",      activeClass: "bg-amber-600 text-white border-amber-600" },
+    { value: "voicemail",       label: "Voicemail",     activeClass: "bg-indigo-600 text-white border-indigo-600" },
+    { value: "no_answer",       label: "No answer",     activeClass: "bg-slate-600 text-white border-slate-600" },
+    { value: "wrong_number",    label: "Wrong number",  activeClass: "bg-rose-600 text-white border-rose-600" },
+  ];
+
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o && !saving) onClose(); }}>
+      <DialogContent className="sm:max-w-md" data-testid="post-call-prompt">
+        <DialogHeader>
+          <DialogTitle>How did the call go?</DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-4 pt-1">
+          <div>
+            <Label className="text-xs text-muted-foreground mb-2 block">
+              Outcome
+            </Label>
+            <div className="flex flex-wrap gap-1.5">
+              {options.map((opt) => {
+                const isActive = outcome === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    disabled={saving || activityId === null}
+                    onClick={() => setOutcome(isActive ? null : opt.value)}
+                    data-testid={`post-call-outcome-${opt.value}`}
+                    className={
+                      "text-xs px-3 py-1.5 rounded-full border transition-colors " +
+                      (activityId === null ? "opacity-50 cursor-not-allowed " : "") +
+                      (isActive
+                        ? opt.activeClass
+                        : "bg-white border-border text-foreground hover:bg-muted")
+                    }
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            {activityId === null && (
+              <p className="text-[11px] text-muted-foreground mt-2">
+                Couldn't link this call to an activity row — you can still leave a note.
+              </p>
+            )}
+          </div>
+
+          <div>
+            <Label htmlFor="post-call-note" className="text-xs text-muted-foreground mb-2 block">
+              Notes (optional)
+            </Label>
+            <Textarea
+              id="post-call-note"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="What did you talk about? Next steps?"
+              rows={4}
+              disabled={saving}
+              data-testid="post-call-note"
+            />
+          </div>
+        </div>
+
+        <DialogFooter className="gap-2 sm:gap-2">
+          <Button
+            variant="outline"
+            onClick={onClose}
+            disabled={saving}
+            data-testid="post-call-skip"
+          >
+            Skip
+          </Button>
+          <Button
+            onClick={save}
+            disabled={saving || (!outcome && !note.trim())}
+            data-testid="post-call-save"
+          >
+            {saving ? "Saving…" : "Save"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function CallOutcomePicker({
   leadId,
   activityId,

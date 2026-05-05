@@ -321,6 +321,13 @@ outreach activity).
     chip row under each `call_out` row. Tapping the active pill
     toggles it off. On change, invalidates both `["lead-activity",
     leadId]` and the home activity dashboard so numbers update live.
+  - `<PostCallPrompt />` (also in `LeadDetail.tsx`) pops automatically
+    when a call ends — `LiveCallCoach` fires `onEnded` once when its
+    status flips to `"ended"`, the parent closes the coach modal and
+    opens the prompt. The prompt asks for an outcome (chip row) and a
+    free-text note, then on Save patches the most recent `call_out`
+    activity row + posts a note via `/api/leads/:id/notes`. Either
+    field is optional; Skip dismisses without writing.
 
 ## Messages Inbox (`pages/Messages.tsx`, `routes/messages.ts`)
 

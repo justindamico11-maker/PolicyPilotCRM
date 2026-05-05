@@ -116,6 +116,8 @@ router.post(
       await createCoach({ sessionId, leadId, userId, scriptId: validatedScriptId });
     }
 
+    let activityId: number | null = null;
+    let callSid: string | null = null;
     try {
       const client = twilio(accountSid, authToken);
       const sessionParam = sessionId ? `&sessionId=${sessionId}` : "";
@@ -124,27 +126,53 @@ router.post(
         to: agentPhone,
         url: `${webhookBase}/api/twilio/connect?leadPhone=${encodeURIComponent(to)}${sessionParam}`,
       });
+      callSid = call.sid;
       // Persist the Twilio CallSid on the session so we can correlate it later
       if (sessionId) {
         await db.update(callSessions).set({ callSid: call.sid }).where(eq(callSessions.id, sessionId)).catch(() => {});
       }
       success = true;
       logger.info({ leadId, to, agentPhone, callSid: call.sid, sessionId }, "Bridged call initiated");
-      res.json({ success: true, callSid: call.sid, sessionId });
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : "Failed to initiate call";
       logger.error({ err, leadId, to }, "Call failed");
-      res.status(500).json({ error: errMsg });
-    } finally {
+      // Log the activity row even on failure (so it shows in the timeline as
+      // "call attempted, success=false") then surface the error to the client.
       if (leadId) {
-        db.insert(leadActivity).values({
+        try {
+          const [row] = await db.insert(leadActivity).values({
+            leadId,
+            userId: req.userId ?? null,
+            type: "call_out",
+            success: false,
+          }).returning({ id: leadActivity.id });
+          activityId = row?.id ?? null;
+        } catch (e) {
+          logger.warn({ err: e }, "Failed to log call activity");
+        }
+      }
+      res.status(500).json({ error: errMsg, activityId });
+      return;
+    }
+
+    // Success path: insert the call_out activity row synchronously so the
+    // returned activityId can be used by the post-call wrap-up prompt to
+    // attach the outcome to *this exact* call (not "the most recent
+    // call_out for the lead", which would race with concurrent calls).
+    if (leadId) {
+      try {
+        const [row] = await db.insert(leadActivity).values({
           leadId,
           userId: req.userId ?? null,
           type: "call_out",
           success,
-        }).catch((e: unknown) => logger.warn({ err: e }, "Failed to log call activity"));
+        }).returning({ id: leadActivity.id });
+        activityId = row?.id ?? null;
+      } catch (e) {
+        logger.warn({ err: e }, "Failed to log call activity");
       }
     }
+    res.json({ success: true, callSid, sessionId, activityId });
   },
 );
 
