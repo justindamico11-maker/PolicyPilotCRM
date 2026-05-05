@@ -105,7 +105,6 @@ function SignUpPage() {
         path={`${basePath}/sign-up`}
         signInUrl={`${basePath}/sign-in`}
         fallbackRedirectUrl={`${basePath}/`}
-        initialValues={{ emailAddress: ".pinnacle@gmail.com" }}
       />
     </div>
   );
@@ -178,7 +177,7 @@ function ClerkProviderWithRoutes() {
         signUp: {
           start: {
             title: "Create your account",
-            subtitle: "Use your name.pinnacle@gmail.com email",
+            subtitle: "Get started with PolicyPilot",
           },
         },
         signIn: {
