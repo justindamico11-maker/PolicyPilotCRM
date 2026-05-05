@@ -53,6 +53,9 @@ function previewScript(content: string, lead: Lead | undefined): string {
 }
 
 const STAGES = ["New Lead", "Contacted", "Appt Set", "Presented", "Closed Won", "Not Interested"] as const;
+// Display label override — underlying value stays "Closed Won" for API/DB
+// compatibility, but the UI shows "Sold" everywhere.
+const stageLabel = (s: string) => (s === "Closed Won" ? "Sold" : s);
 
 const STAGE_COLORS: Record<string, string> = {
   "New Lead": "bg-blue-50 text-blue-700 border-blue-200",
@@ -249,7 +252,7 @@ export default function Pipeline() {
                 {liveStageCounts[stage] ?? 0}
               </div>
               <div className="text-[11px] text-muted-foreground whitespace-nowrap mt-1">
-                {stage}
+                {stageLabel(stage)}
               </div>
             </div>
           ))}
@@ -277,7 +280,7 @@ export default function Pipeline() {
               }`}
             >
               {isDeadTab && <Skull className="w-3.5 h-3.5" />}
-              {stage}
+              {stage === "All" || isDeadTab ? stage : stageLabel(stage)}
               {count !== undefined && (
                 <span className="text-xs opacity-60">({count})</span>
               )}
@@ -362,7 +365,7 @@ export default function Pipeline() {
                         </span>
                       )}
                       <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${STAGE_COLORS[lead.stage] ?? "bg-gray-100 text-gray-600"}`}>
-                        {lead.stage}
+                        {stageLabel(lead.stage)}
                       </span>
                     </>
                   )}

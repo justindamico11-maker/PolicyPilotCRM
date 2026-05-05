@@ -116,6 +116,9 @@ type NoteEntry = {
 };
 
 const STAGES = ["New Lead", "Contacted", "Appt Set", "Presented", "Closed Won", "Not Interested"] as const;
+// Display label override — the underlying stage value stays "Closed Won"
+// for API/DB compatibility, but we show "Sold" everywhere in the UI.
+const stageLabel = (s: string) => (s === "Closed Won" ? "Sold" : s);
 
 export default function LeadDetail() {
   const { id } = useParams<{ id: string }>();
@@ -678,7 +681,7 @@ export default function LeadDetail() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {STAGES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+              {STAGES.map(s => <SelectItem key={s} value={s}>{stageLabel(s)}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
