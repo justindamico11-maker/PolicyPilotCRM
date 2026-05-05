@@ -16,6 +16,12 @@ import {
   ListChecks,
   UserPlus,
   Sparkles,
+  Send,
+  Wand2,
+  BadgeCheck,
+  Loader2,
+  XCircle,
+  CalendarCheck,
 } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { markTutorialSeen, type UserProfile } from "@/lib/api-users";
@@ -30,6 +36,9 @@ type ChapterKey =
   | "notes"
   | "calls"
   | "texts"
+  | "bulkOutreach"
+  | "aiReplies"
+  | "outcomeLabels"
   | "notifications"
   | "done";
 
@@ -47,6 +56,9 @@ const CHAPTERS: Chapter[] = [
   { key: "notes", title: "Notes and @mentions", subtitle: "Document every call. Tag a teammate to loop them in instantly.", Scene: NotesScene },
   { key: "calls", title: "Calls with scripts ready", subtitle: "One click to dial. Your call script stays right next to you.", Scene: CallsScene },
   { key: "texts", title: "Two-way texting built in", subtitle: "Send SMS to leads and see their replies in the timeline.", Scene: TextsScene },
+  { key: "bulkOutreach", title: "Outreach on autopilot", subtitle: "Pick a Fresh and an Aged script — PolicyPilot personalizes and sends each lead the right one.", Scene: BulkOutreachScene },
+  { key: "aiReplies", title: "AI handles the replies", subtitle: "When a lead writes back, the AI drafts a response and can even book the appointment for you.", Scene: AiRepliesScene },
+  { key: "outcomeLabels", title: "Track every outcome", subtitle: "Mark each lead Sold, In Progress, or Dead — the colored badge and full history follow them everywhere.", Scene: OutcomeLabelsScene },
   { key: "notifications", title: "Never miss a reply", subtitle: "The bell up top lights up when a teammate tags you or a lead writes back.", Scene: NotificationsScene },
   { key: "done", title: "You're ready to go", subtitle: "Replay this tutorial any time from the Tutorial tab in the sidebar.", Scene: DoneScene },
 ];
@@ -702,6 +714,258 @@ function NotificationsScene() {
             </motion.div>
           ))}
         </div>
+      </div>
+    </SceneFrame>
+  );
+}
+
+function BulkOutreachScene() {
+  const fanMessages = [
+    { name: "Maria Lopez", body: "Hi Maria — congrats on the new home!", delay: 1.6, x: -110, rot: -8 },
+    { name: "Marcus Bennett", body: "Hey Marcus, quick question about your $385K mortgage…", delay: 1.85, x: 0, rot: 0 },
+    { name: "Priya Shah", body: "Hi Priya — circling back on protecting your loan.", delay: 2.1, x: 110, rot: 8 },
+  ];
+  return (
+    <SceneFrame>
+      <div className="w-full max-w-2xl">
+        <div className="grid grid-cols-2 gap-3">
+          {[
+            { label: "Fresh script", tint: "emerald", body: "Hi {{firstName}} — congrats on the new home!" },
+            { label: "Aged script", tint: "amber", body: "Hey {{firstName}}, circling back on your {{mortgageCompany}} loan." },
+          ].map((s, i) => (
+            <motion.div
+              key={s.label}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.15 + i * 0.15, duration: 0.4 }}
+              className="rounded-xl bg-card border border-border p-3 shadow-sm"
+            >
+              <div className="flex items-center justify-between mb-2">
+                <span
+                  className={cn(
+                    "text-[10px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded-full",
+                    s.tint === "emerald"
+                      ? "bg-emerald-500/15 text-emerald-700"
+                      : "bg-amber-500/20 text-amber-700",
+                  )}
+                >
+                  {s.label}
+                </span>
+                <Check className="w-3.5 h-3.5 text-primary" />
+              </div>
+              <div className="text-[11px] text-muted-foreground leading-snug">{s.body}</div>
+            </motion.div>
+          ))}
+        </div>
+        <motion.button
+          type="button"
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.7, duration: 0.35 }}
+          className="mt-3 w-full rounded-md bg-primary text-primary-foreground text-xs font-semibold py-2 flex items-center justify-center gap-1.5"
+        >
+          <Send className="w-3.5 h-3.5" />
+          Send to 247 leads
+        </motion.button>
+        <div className="relative h-24 mt-2">
+          {fanMessages.map((m, i) => (
+            <motion.div
+              key={i}
+              initial={{ opacity: 0, y: 0, x: 0, rotate: 0, scale: 0.85 }}
+              animate={{
+                opacity: [0, 1, 1, 0.85],
+                y: [0, -16, -28, -28],
+                x: [0, m.x * 0.4, m.x, m.x],
+                rotate: [0, m.rot * 0.5, m.rot, m.rot],
+                scale: [0.85, 1, 1, 1],
+              }}
+              transition={{ duration: 2.2, delay: m.delay, times: [0, 0.4, 0.7, 1], ease: "easeOut" }}
+              className="absolute left-1/2 top-1 -translate-x-1/2 w-44 rounded-2xl bg-primary text-primary-foreground px-3 py-1.5 shadow-lg"
+            >
+              <div className="text-[10px] font-semibold opacity-90 truncate">{m.name}</div>
+              <div className="text-[10px] opacity-80 truncate">{m.body}</div>
+            </motion.div>
+          ))}
+        </div>
+      </div>
+    </SceneFrame>
+  );
+}
+
+function AiRepliesScene() {
+  return (
+    <SceneFrame>
+      <div className="w-full max-w-md space-y-2">
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35 }}
+          className="mr-auto max-w-[80%] rounded-2xl bg-muted text-foreground px-3 py-1.5 text-xs"
+        >
+          Yeah Thursday at 3pm works for me.
+        </motion.div>
+        <motion.div
+          initial={{ opacity: 0, y: 8, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ delay: 0.9, duration: 0.4 }}
+          className="rounded-xl border border-primary/40 bg-primary/5 p-3 shadow-md"
+        >
+          <div className="flex items-center gap-2 mb-2">
+            <span className="w-7 h-7 rounded-full bg-primary/15 flex items-center justify-center">
+              <Wand2 className="w-3.5 h-3.5 text-primary" />
+            </span>
+            <div className="flex-1">
+              <div className="text-[11px] font-semibold text-foreground">AI draft ready</div>
+              <div className="text-[10px] text-muted-foreground">Marcus Bennett · just now</div>
+            </div>
+            <span className="text-[9px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700">
+              Picked time
+            </span>
+          </div>
+          <div className="text-[11px] text-foreground leading-snug bg-card rounded-md p-2 border border-border">
+            Perfect — you're booked for Thursday at 3:00 PM. I'll send a reminder. Looking forward to it!
+          </div>
+          <div className="flex items-center gap-1.5 mt-2">
+            <motion.button
+              type="button"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 1.6, duration: 0.3 }}
+              className="flex-1 rounded-md bg-primary text-primary-foreground text-[10px] font-semibold py-1.5 flex items-center justify-center gap-1"
+            >
+              <Send className="w-3 h-3" />
+              Send
+            </motion.button>
+            <motion.button
+              type="button"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 1.7, duration: 0.3 }}
+              className="rounded-md border border-border text-[10px] py-1.5 px-2"
+            >
+              Edit
+            </motion.button>
+            <motion.button
+              type="button"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 1.8, duration: 0.3 }}
+              className="rounded-md border border-border text-[10px] py-1.5 px-2 text-muted-foreground"
+            >
+              Dismiss
+            </motion.button>
+          </div>
+        </motion.div>
+        <motion.div
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 2.4, duration: 0.4 }}
+          className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3 py-2"
+        >
+          <CalendarCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+          <div className="text-[11px] text-foreground">
+            <span className="font-semibold">Auto-book on:</span>
+            <span className="text-muted-foreground"> appointment added to your calendar</span>
+          </div>
+        </motion.div>
+      </div>
+    </SceneFrame>
+  );
+}
+
+function OutcomeLabelsScene() {
+  const states: Array<{
+    key: "in_progress" | "sold" | "dead";
+    label: string;
+    Icon: typeof BadgeCheck;
+    pill: string;
+    chip: string;
+    note: string;
+    delay: number;
+    spin?: boolean;
+  }> = [
+    {
+      key: "in_progress",
+      label: "In Progress",
+      Icon: Loader2,
+      pill: "bg-amber-500/15 text-amber-700 border-amber-500/30",
+      chip: "bg-amber-500/15 text-amber-700",
+      note: "Marked as In Progress · 2:14 PM",
+      delay: 0.4,
+      spin: true,
+    },
+    {
+      key: "sold",
+      label: "Sold",
+      Icon: BadgeCheck,
+      pill: "bg-emerald-500/15 text-emerald-700 border-emerald-500/30",
+      chip: "bg-emerald-500/15 text-emerald-700",
+      note: "Marked as Sold · 4:02 PM",
+      delay: 2.1,
+    },
+    {
+      key: "dead",
+      label: "Dead",
+      Icon: XCircle,
+      pill: "bg-rose-500/15 text-rose-700 border-rose-500/30",
+      chip: "bg-rose-500/15 text-rose-700",
+      note: "Marked as Dead · later",
+      delay: 3.6,
+    },
+  ];
+  return (
+    <SceneFrame>
+      <div className="w-full max-w-md">
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4 }}
+          className="rounded-xl bg-card border border-border p-4 shadow-md"
+        >
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <div className="text-sm font-semibold text-foreground">Marcus Bennett</div>
+              <div className="text-[10px] text-muted-foreground">Mortgage protection · $385K</div>
+            </div>
+            <div className="relative h-6 w-24">
+              <AnimatePresence>
+                {states.map((s) => (
+                  <motion.span
+                    key={s.key}
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 6 }}
+                    transition={{ duration: 0.35, delay: s.delay }}
+                    className={cn(
+                      "absolute inset-0 flex items-center justify-center gap-1 px-2 rounded-full border text-[11px] font-semibold",
+                      s.pill,
+                    )}
+                  >
+                    <s.Icon className={cn("w-3 h-3", s.spin && "animate-spin")} />
+                    {s.label}
+                  </motion.span>
+                ))}
+              </AnimatePresence>
+            </div>
+          </div>
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1.5">
+            Activity history
+          </div>
+          <div className="space-y-1.5">
+            {states.map((s) => (
+              <motion.div
+                key={s.key}
+                initial={{ opacity: 0, x: -8 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: s.delay + 0.15, duration: 0.3 }}
+                className={cn("flex items-center gap-2 rounded-md px-2 py-1.5", s.chip)}
+              >
+                <s.Icon className={cn("w-3 h-3", s.spin && "animate-spin")} />
+                <span className="text-[10px] font-medium">{s.note}</span>
+              </motion.div>
+            ))}
+          </div>
+        </motion.div>
       </div>
     </SceneFrame>
   );
