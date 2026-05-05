@@ -719,7 +719,6 @@ function ActivitySection() {
     query: { queryKey: getGetLeadSpendQueryKey() },
   });
 
-  const leadsContacted = data?.leadsContacted ?? 0;
   const calls = data?.calls ?? {
     total: 0, contacted: 0, voicemail: 0, noAnswer: 0,
     appointmentSet: 0, wrongNumber: 0, untagged: 0,
@@ -796,7 +795,7 @@ function ActivitySection() {
         <div>
           <h2 className="text-base font-semibold text-foreground">Outreach Activity</h2>
           <p className="text-xs text-muted-foreground">
-            Leads contacted, phone calls, and lead spend.
+            Phone call breakdown and lead spend.
           </p>
         </div>
         <Select value={period} onValueChange={(v) => setPeriod(v as Period)}>
@@ -811,43 +810,25 @@ function ActivitySection() {
         </Select>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Leads contacted */}
-        <div className="bg-card border rounded-xl p-5" data-testid="tile-total-contacted">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              Leads Contacted
-            </span>
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-violet-50 text-violet-700">
-              <Users className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="mt-3 text-3xl font-bold text-foreground tabular-nums">
-            {isLoading ? "—" : leadsContacted.toLocaleString()}
-          </div>
-          <div className="text-xs text-muted-foreground mt-0.5">
-            Distinct leads called or texted {sub}
-          </div>
-        </div>
-
-        {/* Calls breakdown */}
-        <div className="bg-card border rounded-xl p-5" data-testid="tile-calls-today">
+      <div className="space-y-4">
+        {/* Calls breakdown — compact horizontal strip of icons */}
+        <div className="bg-card border rounded-xl p-4" data-testid="tile-calls-today">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <PhoneCall className="w-4 h-4 text-blue-600" />
               <h2 className="text-sm font-semibold text-foreground">Phone Calls — {subTitle}</h2>
             </div>
-            <span className="text-2xl font-bold text-foreground tabular-nums" data-testid="calls-today-total">
+            <span className="text-xl font-bold text-foreground tabular-nums" data-testid="calls-today-total">
               {isLoading ? "—" : calls.total}
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
-            <CallStat icon={PhoneCall}      label="Contacted"     value={calls.contacted}      tone="emerald" testId="calls-contacted" />
-            <CallStat icon={CalendarCheck}  label="Appt set"      value={calls.appointmentSet} tone="amber"   testId="calls-appt" />
-            <CallStat icon={Voicemail}      label="Voicemail"     value={calls.voicemail}      tone="indigo"  testId="calls-voicemail" />
-            <CallStat icon={PhoneMissed}    label="No answer"     value={calls.noAnswer}       tone="slate"   testId="calls-no-answer" />
-            <CallStat icon={PhoneOff}       label="Wrong number"  value={calls.wrongNumber}    tone="rose"    testId="calls-wrong" />
-            <CallStat icon={PhoneCall}      label="Untagged"      value={calls.untagged}       tone="muted"   testId="calls-untagged" />
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            <CallChip icon={PhoneCall}     label="Contacted"    value={calls.contacted}      tone="emerald" testId="calls-contacted"  />
+            <CallChip icon={CalendarCheck} label="Appt set"     value={calls.appointmentSet} tone="amber"   testId="calls-appt"       />
+            <CallChip icon={Voicemail}     label="Voicemail"    value={calls.voicemail}      tone="indigo"  testId="calls-voicemail"  />
+            <CallChip icon={PhoneMissed}   label="No answer"    value={calls.noAnswer}       tone="slate"   testId="calls-no-answer"  />
+            <CallChip icon={PhoneOff}      label="Wrong number" value={calls.wrongNumber}    tone="rose"    testId="calls-wrong"      />
+            <CallChip icon={PhoneCall}     label="Untagged"     value={calls.untagged}       tone="muted"   testId="calls-untagged"   />
           </div>
           {calls.untagged > 0 && (
             <p className="text-[11px] text-muted-foreground mt-3">
@@ -856,8 +837,8 @@ function ActivitySection() {
           )}
         </div>
 
-        {/* Lead spend */}
-        <div className="bg-card border rounded-xl p-5" data-testid="tile-lead-spend">
+        {/* Lead spend — full-width, large format */}
+        <div className="bg-card border rounded-xl p-6" data-testid="tile-lead-spend">
           <div className="flex items-center justify-between mb-1">
             <div className="flex items-center gap-2">
               <Banknote className="w-4 h-4 text-emerald-600" />
@@ -940,24 +921,30 @@ function ActivitySection() {
               </div>
             </div>
           ) : (
-            <div className="text-3xl font-bold text-foreground tabular-nums mb-3" data-testid="lead-spend-amount">
+            <div
+              className="text-5xl md:text-6xl font-bold text-foreground tabular-nums mb-4 tracking-tight"
+              data-testid="lead-spend-amount"
+            >
               {isLoading ? "—" : fmtMoney(spend)}
             </div>
           )}
-          <div className="pt-3 border-t space-y-1.5 text-xs text-muted-foreground">
-            <Row
-              label={
-                manualLeadsCount !== null
-                  ? `Leads ${sub} (imported)`
-                  : `Leads added ${sub}`
-              }
-              value={leadsAdded.toString()}
-            />
-            <Row
-              label="Cost per lead"
-              value={leadsAdded > 0 ? fmtMoney(costPerLead) : "—"}
-              bold
-            />
+          <div className="pt-4 border-t grid grid-cols-2 gap-4">
+            <div>
+              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                {manualLeadsCount !== null ? `Leads ${sub} (imported)` : `Leads added ${sub}`}
+              </div>
+              <div className="text-2xl font-semibold tabular-nums text-foreground mt-1">
+                {leadsAdded}
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                Cost per lead
+              </div>
+              <div className="text-2xl font-semibold tabular-nums text-foreground mt-1">
+                {leadsAdded > 0 ? fmtMoney(costPerLead) : "—"}
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -965,7 +952,23 @@ function ActivitySection() {
   );
 }
 
-function CallStat({
+type CallTone = "emerald" | "indigo" | "amber" | "slate" | "rose" | "muted";
+
+const CALL_TONE: Record<CallTone, { text: string; bg: string }> = {
+  emerald: { text: "text-emerald-700", bg: "bg-emerald-50" },
+  indigo:  { text: "text-indigo-700",  bg: "bg-indigo-50"  },
+  amber:   { text: "text-amber-700",   bg: "bg-amber-50"   },
+  slate:   { text: "text-slate-600",   bg: "bg-slate-50"   },
+  rose:    { text: "text-rose-700",    bg: "bg-rose-50"    },
+  muted:   { text: "text-muted-foreground", bg: "bg-muted/40" },
+};
+
+/**
+ * Compact icon + count chip used in the Phone Calls strip on the
+ * dashboard. Shows a tinted icon, the count in bold, and a small
+ * label underneath so the strip stays readable at a glance.
+ */
+function CallChip({
   icon: Icon,
   label,
   value,
@@ -975,24 +978,22 @@ function CallStat({
   icon: typeof PhoneCall;
   label: string;
   value: number;
-  tone: "emerald" | "indigo" | "amber" | "slate" | "rose" | "muted";
+  tone: CallTone;
   testId?: string;
 }) {
-  const toneClass = {
-    emerald: "text-emerald-700",
-    indigo: "text-indigo-700",
-    amber: "text-amber-700",
-    slate: "text-slate-600",
-    rose: "text-rose-700",
-    muted: "text-muted-foreground",
-  }[tone];
+  const t = CALL_TONE[tone];
   return (
-    <div className="flex items-center justify-between gap-2 py-1" data-testid={testId}>
-      <span className={cn("flex items-center gap-1.5", toneClass)}>
+    <div
+      className="flex items-center gap-2 rounded-lg border bg-background/40 px-2.5 py-2"
+      data-testid={testId}
+    >
+      <div className={cn("w-7 h-7 rounded-md flex items-center justify-center shrink-0", t.bg, t.text)}>
         <Icon className="w-3.5 h-3.5" />
-        <span>{label}</span>
-      </span>
-      <span className="font-semibold tabular-nums text-foreground">{value}</span>
+      </div>
+      <div className="min-w-0 leading-tight">
+        <div className="text-base font-bold tabular-nums text-foreground">{value}</div>
+        <div className="text-[11px] text-muted-foreground truncate">{label}</div>
+      </div>
     </div>
   );
 }
