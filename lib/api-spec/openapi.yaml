@@ -504,6 +504,29 @@ paths:
                 $ref: "#/components/schemas/AppointmentReminder"
 
   /appointments/{id}:
+    patch:
+      operationId: updateAppointment
+      tags: [appointments]
+      summary: Update an existing appointment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAppointmentRequest"
+      responses:
+        "200":
+          description: Appointment updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppointmentReminder"
     delete:
       operationId: deleteAppointment
       tags: [appointments]
@@ -950,7 +973,27 @@ components:
           type: string
         agentPhone:
           type: string
+        meetingLink:
+          type: string
       required: [id, leadId, leadName, phone, date, agentPhone]
+
+    UpdateAppointmentRequest:
+      type: object
+      properties:
+        date:
+          type: string
+        address:
+          type: string
+        notes:
+          type: string
+        meetingLink:
+          type: string
+        leadName:
+          type: string
+        phone:
+          type: string
+        agentPhone:
+          type: string
 
     AppointmentReminder:
       type: object
@@ -971,13 +1014,15 @@ components:
           type: string
         agentPhone:
           type: string
+        meetingLink:
+          type: string
         reminderSent24h:
           type: boolean
         reminderSent1h:
           type: boolean
         createdAt:
           type: string
-      required: [id, leadId, leadName, phone, date, agentPhone, reminderSent24h, reminderSent1h, createdAt]
+      required: [id, leadId, leadName, phone, date, agentPhone, meetingLink, reminderSent24h, reminderSent1h, createdAt]
 
     DeleteResponse:
       type: object

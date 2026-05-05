@@ -15,6 +15,7 @@ export interface AppointmentReminder {
   date: string;
   notes?: string;
   agentPhone: string;
+  meetingLink: string;
   reminderSent24h: boolean;
   reminderSent1h: boolean;
   createdAt: string;

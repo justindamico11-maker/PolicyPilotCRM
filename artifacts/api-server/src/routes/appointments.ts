@@ -50,6 +50,7 @@ router.post(
         date: body.date,
         notes: body.notes ?? "",
         agentPhone: body.agentPhone,
+        meetingLink: body.meetingLink ?? "",
         reminderSent24h: false,
         reminderSent1h: false,
       }).returning();
@@ -68,6 +69,63 @@ router.post(
     }
   },
 );
+
+// Partial update. Only the fields the client actually sends are
+// touched; everything else is left intact. After a successful write
+// we re-push to Google so the connected calendar mirrors the change.
+router.patch("/appointments/:id", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    const id = String(req.params["id"]);
+    const visibleIds = await getVisibleUserIds(userId);
+    const body = req.body ?? {};
+
+    const patch: Partial<typeof appointments.$inferInsert> = {};
+    if (typeof body.date === "string") patch.date = body.date;
+    if (typeof body.address === "string") patch.address = body.address;
+    if (typeof body.notes === "string") patch.notes = body.notes;
+    if (typeof body.meetingLink === "string") patch.meetingLink = body.meetingLink;
+    if (typeof body.leadName === "string") patch.leadName = body.leadName;
+    if (typeof body.phone === "string") patch.phone = body.phone;
+    if (typeof body.agentPhone === "string") patch.agentPhone = body.agentPhone;
+
+    if (Object.keys(patch).length === 0) {
+      res.status(400).json({ error: "No updatable fields supplied" });
+      return;
+    }
+
+    // If the appointment date moved forward we should give the
+    // reminder cron another chance to fire — otherwise an event
+    // that was rescheduled past its original 1h/24h window would
+    // never re-alert. Reset the flags whenever date changes.
+    if (patch.date) {
+      patch.reminderSent24h = false;
+      patch.reminderSent1h = false;
+    }
+
+    const [updated] = await db
+      .update(appointments)
+      .set(patch)
+      .where(and(eq(appointments.id, id), inArray(appointments.userId, visibleIds)))
+      .returning();
+
+    if (!updated) {
+      res.status(404).json({ error: "Appointment not found" });
+      return;
+    }
+
+    // Mirror the edit into Google Calendar (best-effort; same
+    // pattern as create).
+    pushAppointment(updated).catch((err) =>
+      logger.warn({ err, id: updated.id }, "Google Calendar push (update) failed (background)"),
+    );
+
+    res.json(serialize(updated));
+  } catch (err) {
+    logger.error({ err }, "Failed to update appointment");
+    res.status(500).json({ error: "Failed to update appointment" });
+  }
+});
 
 router.delete("/appointments/:id", async (req, res) => {
   try {

@@ -15,4 +15,5 @@ export interface CreateAppointmentRequest {
   date: string;
   notes?: string;
   agentPhone: string;
+  meetingLink?: string;
 }

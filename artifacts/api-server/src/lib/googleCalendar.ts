@@ -77,6 +77,7 @@ export async function pushAppointment(
     description: [
       `Lead: ${appt.leadName}`,
       appt.phone ? `Phone: ${appt.phone}` : null,
+      appt.meetingLink ? `Meeting link: ${appt.meetingLink}` : null,
       appt.notes ? `\nNotes:\n${appt.notes}` : null,
       `\n— Synced from PolicyPilot (lead ${appt.leadId})`,
     ]

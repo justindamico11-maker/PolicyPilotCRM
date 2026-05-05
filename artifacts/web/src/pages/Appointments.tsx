@@ -10,6 +10,9 @@ import {
   ChevronRight,
   List as ListIcon,
   LayoutGrid,
+  Pencil,
+  Video,
+  ExternalLink,
 } from "lucide-react";
 import {
   addMonths,
@@ -33,10 +36,21 @@ import {
   useListAppointments,
   getListAppointmentsQueryKey,
   useDeleteAppointment,
+  useUpdateAppointment,
   type AppointmentReminder,
 } from "@workspace/api-client-react";
 import { GoogleCalendarBanner } from "@/components/GoogleCalendarBanner";
 import { cn } from "@/lib/utils";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
 type Appt = AppointmentReminder;
 
@@ -47,6 +61,60 @@ export default function AppointmentsPage() {
     query: { queryKey: getListAppointmentsQueryKey() },
   });
   const deleteMut = useDeleteAppointment();
+  const updateMut = useUpdateAppointment();
+
+  // Edit dialog state. `editing` doubles as the open flag; while it
+  // is non-null we render the controlled form bound to these fields.
+  const [editing, setEditing] = useState<Appt | null>(null);
+  const [editDate, setEditDate] = useState("");
+  const [editAddress, setEditAddress] = useState("");
+  const [editNotes, setEditNotes] = useState("");
+  const [editMeetingLink, setEditMeetingLink] = useState("");
+  const [editAgentPhone, setEditAgentPhone] = useState("");
+
+  const openEdit = (a: Appt) => {
+    setEditing(a);
+    // <input type="datetime-local"> wants `YYYY-MM-DDTHH:mm` in the
+    // viewer's local timezone. Build that from the stored ISO string.
+    const d = new Date(a.date);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    setEditDate(
+      isNaN(d.getTime())
+        ? ""
+        : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`,
+    );
+    setEditAddress(a.address ?? "");
+    setEditNotes(a.notes ?? "");
+    setEditMeetingLink(a.meetingLink ?? "");
+    setEditAgentPhone(a.agentPhone ?? "");
+  };
+
+  const saveEdit = () => {
+    if (!editing) return;
+    updateMut.mutate(
+      {
+        id: editing.id,
+        data: {
+          // Convert local datetime back to ISO so the server stores
+          // a timezone-anchored value.
+          date: editDate ? new Date(editDate).toISOString() : editing.date,
+          address: editAddress,
+          notes: editNotes,
+          meetingLink: editMeetingLink,
+          agentPhone: editAgentPhone,
+        },
+      } as any,
+      {
+        onSuccess: () => {
+          qc.invalidateQueries({ queryKey: getListAppointmentsQueryKey() });
+          toast({ title: "Appointment updated" });
+          setEditing(null);
+        },
+        onError: () =>
+          toast({ title: "Failed to update", variant: "destructive" }),
+      },
+    );
+  };
 
   const [view, setView] = useState<"calendar" | "list">("calendar");
   const [cursor, setCursor] = useState<Date>(() => startOfMonth(new Date()));
@@ -234,6 +302,20 @@ export default function AppointmentsPage() {
               <span className="truncate">{a.address}</span>
             </div>
           )}
+          {a.meetingLink && (
+            <a
+              href={a.meetingLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline mt-0.5 max-w-full"
+              title={a.meetingLink}
+            >
+              <Video className="w-3 h-3 flex-shrink-0" />
+              <span className="truncate">Join meeting</span>
+              <ExternalLink className="w-3 h-3 flex-shrink-0 opacity-60" />
+            </a>
+          )}
           {a.notes && (
             <p className="text-xs text-muted-foreground mt-1 italic line-clamp-2">
               {a.notes}
@@ -249,6 +331,16 @@ export default function AppointmentsPage() {
               <LinkIcon className="w-4 h-4" />
             </a>
           </Link>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-muted-foreground hover:text-foreground"
+            onClick={() => openEdit(a)}
+            title="Edit appointment"
+            data-testid={`appt-edit-${a.id}`}
+          >
+            <Pencil className="w-4 h-4" />
+          </Button>
           {!isPast && (
             <Button
               variant="ghost"
@@ -622,6 +714,88 @@ export default function AppointmentsPage() {
           )}
         </div>
       )}
+
+      {/* Edit appointment dialog — controlled by `editing`. */}
+      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit appointment</DialogTitle>
+          </DialogHeader>
+          {editing && (
+            <div className="space-y-3">
+              <div className="text-sm text-muted-foreground">
+                {editing.leadName || "Unnamed lead"}
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground mb-1 block">
+                  Date & time
+                </Label>
+                <Input
+                  type="datetime-local"
+                  value={editDate}
+                  onChange={(e) => setEditDate(e.target.value)}
+                  data-testid="edit-appt-date"
+                />
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground mb-1 block">
+                  Meeting link
+                </Label>
+                <Input
+                  type="url"
+                  placeholder="https://zoom.us/j/... or https://meet.google.com/..."
+                  value={editMeetingLink}
+                  onChange={(e) => setEditMeetingLink(e.target.value)}
+                  data-testid="edit-appt-link"
+                />
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground mb-1 block">
+                  Address
+                </Label>
+                <Input
+                  value={editAddress}
+                  onChange={(e) => setEditAddress(e.target.value)}
+                  placeholder="Optional"
+                />
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground mb-1 block">
+                  Your phone (for reminders)
+                </Label>
+                <Input
+                  value={editAgentPhone}
+                  onChange={(e) => setEditAgentPhone(e.target.value)}
+                  placeholder="+1 555 000 0000"
+                />
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground mb-1 block">
+                  Notes
+                </Label>
+                <Textarea
+                  rows={3}
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  placeholder="Meeting notes..."
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditing(null)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={saveEdit}
+              disabled={updateMut.isPending}
+              data-testid="edit-appt-save"
+            >
+              {updateMut.isPending ? "Saving..." : "Save changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

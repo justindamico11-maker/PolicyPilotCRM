@@ -828,6 +828,7 @@ export const ListAppointmentsResponseItem = zod.object({
   date: zod.string(),
   notes: zod.string().optional(),
   agentPhone: zod.string(),
+  meetingLink: zod.string(),
   reminderSent24h: zod.boolean(),
   reminderSent1h: zod.boolean(),
   createdAt: zod.string(),
@@ -846,6 +847,39 @@ export const CreateAppointmentBody = zod.object({
   date: zod.string(),
   notes: zod.string().optional(),
   agentPhone: zod.string(),
+  meetingLink: zod.string().optional(),
+});
+
+/**
+ * @summary Update an existing appointment
+ */
+export const UpdateAppointmentParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const UpdateAppointmentBody = zod.object({
+  date: zod.string().optional(),
+  address: zod.string().optional(),
+  notes: zod.string().optional(),
+  meetingLink: zod.string().optional(),
+  leadName: zod.string().optional(),
+  phone: zod.string().optional(),
+  agentPhone: zod.string().optional(),
+});
+
+export const UpdateAppointmentResponse = zod.object({
+  id: zod.string(),
+  leadId: zod.string(),
+  leadName: zod.string(),
+  phone: zod.string(),
+  address: zod.string().optional(),
+  date: zod.string(),
+  notes: zod.string().optional(),
+  agentPhone: zod.string(),
+  meetingLink: zod.string(),
+  reminderSent24h: zod.boolean(),
+  reminderSent1h: zod.boolean(),
+  createdAt: zod.string(),
 });
 
 /**

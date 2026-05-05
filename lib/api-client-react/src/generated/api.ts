@@ -52,6 +52,7 @@ import type {
   SetLeadSpendRequest,
   SmsResult,
   Templates,
+  UpdateAppointmentRequest,
   UpdateLeadRequest,
 } from "./api.schemas";
 
@@ -2044,6 +2045,93 @@ export const useCreateAppointment = <
   TContext
 > => {
   return useMutation(getCreateAppointmentMutationOptions(options));
+};
+
+/**
+ * @summary Update an existing appointment
+ */
+export const getUpdateAppointmentUrl = (id: string) => {
+  return `/api/appointments/${id}`;
+};
+
+export const updateAppointment = async (
+  id: string,
+  updateAppointmentRequest: UpdateAppointmentRequest,
+  options?: RequestInit,
+): Promise<AppointmentReminder> => {
+  return customFetch<AppointmentReminder>(getUpdateAppointmentUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateAppointmentRequest),
+  });
+};
+
+export const getUpdateAppointmentMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAppointment>>,
+    TError,
+    { id: string; data: BodyType<UpdateAppointmentRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateAppointment>>,
+  TError,
+  { id: string; data: BodyType<UpdateAppointmentRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateAppointment"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateAppointment>>,
+    { id: string; data: BodyType<UpdateAppointmentRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateAppointment(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateAppointmentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateAppointment>>
+>;
+export type UpdateAppointmentMutationBody = BodyType<UpdateAppointmentRequest>;
+export type UpdateAppointmentMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update an existing appointment
+ */
+export const useUpdateAppointment = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAppointment>>,
+    TError,
+    { id: string; data: BodyType<UpdateAppointmentRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateAppointment>>,
+  TError,
+  { id: string; data: BodyType<UpdateAppointmentRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateAppointmentMutationOptions(options));
 };
 
 /**

@@ -76,6 +76,7 @@ export * from "./smsResult";
 export * from "./smsResultChannel";
 export * from "./smsResultService";
 export * from "./templates";
+export * from "./updateAppointmentRequest";
 export * from "./updateLeadRequest";
 export * from "./updateLeadRequestFreshness";
 export * from "./updateLeadRequestStage";

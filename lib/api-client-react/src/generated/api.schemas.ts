@@ -340,6 +340,17 @@ export interface CreateAppointmentRequest {
   date: string;
   notes?: string;
   agentPhone: string;
+  meetingLink?: string;
+}
+
+export interface UpdateAppointmentRequest {
+  date?: string;
+  address?: string;
+  notes?: string;
+  meetingLink?: string;
+  leadName?: string;
+  phone?: string;
+  agentPhone?: string;
 }
 
 export interface AppointmentReminder {
@@ -351,6 +362,7 @@ export interface AppointmentReminder {
   date: string;
   notes?: string;
   agentPhone: string;
+  meetingLink: string;
   reminderSent24h: boolean;
   reminderSent1h: boolean;
   createdAt: string;

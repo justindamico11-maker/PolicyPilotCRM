@@ -12,6 +12,10 @@ export const appointments = pgTable("appointments", {
   date: text("date").notNull(),
   notes: text("notes").default("").notNull(),
   agentPhone: text("agent_phone").notNull(),
+  // Optional meeting URL (Zoom / Google Meet / custom). Surfaced as a
+  // clickable link on the appointment row and pushed to Google Calendar
+  // so the same link is present on both sides.
+  meetingLink: text("meeting_link").default("").notNull(),
   reminderSent24h: boolean("reminder_sent_24h").default(false).notNull(),
   reminderSent1h: boolean("reminder_sent_1h").default(false).notNull(),
   // Google Calendar sync — googleEventId is set once we've successfully

@@ -158,6 +158,7 @@ export default function LeadDetail() {
   const [apptDate, setApptDate] = useState("");
   const [apptNotes, setApptNotes] = useState("");
   const [agentPhone, setAgentPhone] = useState("");
+  const [apptMeetingLink, setApptMeetingLink] = useState("");
 
   // Sale-mark dialog: opens when the agent taps "Sold" or "Cancelled"
   // so they can enter the policy's annual premium. The mutation routes
@@ -387,6 +388,7 @@ export default function LeadDetail() {
           date: apptDate,
           notes: apptNotes,
           agentPhone,
+          meetingLink: apptMeetingLink,
         },
       },
       {
@@ -394,7 +396,7 @@ export default function LeadDetail() {
           toast({ title: "Appointment scheduled!" });
           qc.invalidateQueries({ queryKey: getListAppointmentsQueryKey() });
           setApptOpen(false);
-          setApptDate(""); setApptNotes(""); setAgentPhone("");
+          setApptDate(""); setApptNotes(""); setAgentPhone(""); setApptMeetingLink("");
           changeStage("Appt Set");
         },
         onError: () => toast({ title: "Failed to schedule", variant: "destructive" }),
@@ -1099,6 +1101,15 @@ export default function LeadDetail() {
             <div>
               <Label className="text-xs text-muted-foreground mb-1 block">Your Phone (for reminders) *</Label>
               <Input placeholder="+1 555 000 0000" value={agentPhone} onChange={e => setAgentPhone(e.target.value)} />
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground mb-1 block">Meeting link</Label>
+              <Input
+                type="url"
+                placeholder="https://zoom.us/j/... or https://meet.google.com/..."
+                value={apptMeetingLink}
+                onChange={e => setApptMeetingLink(e.target.value)}
+              />
             </div>
             <div>
               <Label className="text-xs text-muted-foreground mb-1 block">Notes</Label>
