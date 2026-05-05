@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 
 export const templates = pgTable("templates", {
   id: text("id").primaryKey().default("singleton"),
+  agentPhone: text("agent_phone"),
   initialOutreach: text("initial_outreach").notNull().default(
     "Hi {{name}}, this is {{agent}} with MortgageShield. I noticed your mortgage with {{company}} and wanted to reach out about protecting your family's home. Can we chat for a few minutes?"
   ),

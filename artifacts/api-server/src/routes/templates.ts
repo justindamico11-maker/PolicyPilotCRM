@@ -11,21 +11,26 @@ const DEFAULT_TEMPLATES = {
   appointmentConfirmation: "Hi {{name}}, your appointment is confirmed for {{date}} at {{address}}. See you then!",
 };
 
+function rowToResponse(row: typeof templates.$inferSelect) {
+  return {
+    agentPhone: row.agentPhone ?? "",
+    initialOutreach: row.initialOutreach,
+    followUp: row.followUp,
+    appointmentReminder: row.appointmentReminder,
+    appointmentConfirmation: row.appointmentConfirmation,
+  };
+}
+
 router.get("/templates", async (req, res) => {
   try {
     const userId = req.userId!;
     const [row] = await db.select().from(templates).where(eq(templates.id, userId));
     if (!row) {
       await db.insert(templates).values({ id: userId, ...DEFAULT_TEMPLATES });
-      res.json(DEFAULT_TEMPLATES);
+      res.json({ agentPhone: "", ...DEFAULT_TEMPLATES });
       return;
     }
-    res.json({
-      initialOutreach: row.initialOutreach,
-      followUp: row.followUp,
-      appointmentReminder: row.appointmentReminder,
-      appointmentConfirmation: row.appointmentConfirmation,
-    });
+    res.json(rowToResponse(row));
   } catch (err) {
     req.log.error({ err }, "Failed to get templates");
     res.status(500).json({ error: "Failed to get templates" });
@@ -39,10 +44,10 @@ router.put("/templates", async (req, res) => {
     const [existing] = await db.select().from(templates).where(eq(templates.id, userId));
     if (!existing) {
       const [row] = await db.insert(templates).values({ id: userId, ...DEFAULT_TEMPLATES, ...body }).returning();
-      res.json({ initialOutreach: row.initialOutreach, followUp: row.followUp, appointmentReminder: row.appointmentReminder, appointmentConfirmation: row.appointmentConfirmation });
+      res.json(rowToResponse(row));
     } else {
       const [row] = await db.update(templates).set(body).where(eq(templates.id, userId)).returning();
-      res.json({ initialOutreach: row.initialOutreach, followUp: row.followUp, appointmentReminder: row.appointmentReminder, appointmentConfirmation: row.appointmentConfirmation });
+      res.json(rowToResponse(row));
     }
   } catch (err) {
     req.log.error({ err }, "Failed to update templates");

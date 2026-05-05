@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
-import { Save, RotateCcw } from "lucide-react";
+import { Save, RotateCcw, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
@@ -44,6 +45,7 @@ export default function SettingsPage() {
   });
   const updateMut = useUpdateTemplates();
 
+  const [agentPhone, setAgentPhone] = useState("");
   const [templates, setTemplates] = useState<Record<TemplateKey, string>>({
     initialOutreach: "",
     followUp: "",
@@ -54,6 +56,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (saved) {
+      setAgentPhone((saved as any).agentPhone ?? "");
       setTemplates({
         initialOutreach: saved.initialOutreach,
         followUp: saved.followUp,
@@ -71,11 +74,11 @@ export default function SettingsPage() {
 
   const save = () => {
     updateMut.mutate(
-      { data: templates },
+      { data: { agentPhone, ...templates } as any },
       {
         onSuccess: () => {
           qc.invalidateQueries({ queryKey: getGetTemplatesQueryKey() });
-          toast({ title: "Templates saved!" });
+          toast({ title: "Settings saved!" });
           setDirty(false);
         },
         onError: () => toast({ title: "Failed to save", variant: "destructive" }),
@@ -85,6 +88,7 @@ export default function SettingsPage() {
 
   const reset = () => {
     if (saved) {
+      setAgentPhone((saved as any).agentPhone ?? "");
       setTemplates({
         initialOutreach: saved.initialOutreach,
         followUp: saved.followUp,
@@ -100,7 +104,7 @@ export default function SettingsPage() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-xl font-bold text-foreground">Settings</h1>
-          <p className="text-sm text-muted-foreground">Customize your SMS message templates</p>
+          <p className="text-sm text-muted-foreground">Your phone number and SMS message templates</p>
         </div>
         <div className="flex gap-2">
           {dirty && (
@@ -120,6 +124,25 @@ export default function SettingsPage() {
         <div className="text-center py-12 text-muted-foreground text-sm">Loading...</div>
       ) : (
         <div className="space-y-6">
+          {/* Agent Phone Number */}
+          <div className="bg-white border rounded-xl p-4">
+            <div className="flex items-center gap-2 mb-1">
+              <Phone className="w-4 h-4 text-primary" />
+              <Label className="text-sm font-semibold text-foreground">Your Phone Number</Label>
+            </div>
+            <p className="text-xs text-muted-foreground mb-3">
+              When you call a lead, Twilio rings this number first then bridges you to the lead. Also used for appointment reminders.
+            </p>
+            <Input
+              type="tel"
+              placeholder="+1 555 000 0000"
+              value={agentPhone}
+              onChange={e => { setAgentPhone(e.target.value); setDirty(true); }}
+              className="text-sm"
+            />
+          </div>
+
+          {/* SMS Templates */}
           <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 text-sm text-blue-700">
             Use placeholders like <code className="bg-blue-100 px-1 rounded">{"{{name}}"}</code>, <code className="bg-blue-100 px-1 rounded">{"{{company}}"}</code>, <code className="bg-blue-100 px-1 rounded">{"{{time}}"}</code>, <code className="bg-blue-100 px-1 rounded">{"{{address}}"}</code> in your messages.
           </div>

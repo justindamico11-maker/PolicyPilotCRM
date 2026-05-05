@@ -1,6 +1,7 @@
 import { Router } from "express";
 import twilio from "twilio";
-import { db, leadActivity } from "@workspace/db";
+import { eq } from "drizzle-orm";
+import { db, leadActivity, templates } from "@workspace/db";
 import { logger } from "../lib/logger";
 import { twilioRateLimit } from "../middleware/rateLimit";
 
@@ -26,7 +27,6 @@ router.post(
     const accountSid = process.env["TWILIO_ACCOUNT_SID"];
     const authToken = process.env["TWILIO_AUTH_TOKEN"];
     const fromNumber = process.env["TWILIO_FROM_NUMBER"];
-    const agentPhone = process.env["AGENT_PHONE_NUMBER"];
 
     if (!accountSid || !authToken || !fromNumber) {
       res.status(503).json({
@@ -35,9 +35,14 @@ router.post(
       return;
     }
 
+    // Prefer per-user agentPhone from DB, fall back to env var
+    const userId = req.userId!;
+    const [userSettings] = await db.select({ agentPhone: templates.agentPhone }).from(templates).where(eq(templates.id, userId));
+    const agentPhone = userSettings?.agentPhone || process.env["AGENT_PHONE_NUMBER"];
+
     if (!agentPhone) {
       res.status(503).json({
-        error: "AGENT_PHONE_NUMBER is not configured. Bridged click-to-call requires the agent's phone number.",
+        error: "No agent phone number configured. Add your phone number in Settings.",
       });
       return;
     }
