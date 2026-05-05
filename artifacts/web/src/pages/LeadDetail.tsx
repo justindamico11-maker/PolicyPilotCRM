@@ -676,197 +676,6 @@ export default function LeadDetail() {
           Tap the active label again to clear it. Sold &amp; Cancelled prompt for an annual premium so totals roll up on your dashboard.
         </p>
       </div>
-
-      {/* Stage selector + Fresh/Aged label */}
-      <div className="bg-card border rounded-xl p-4 mb-4 space-y-4">
-        <div>
-          <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-2 block">Pipeline Stage</Label>
-          <Select value={lead.stage} onValueChange={changeStage}>
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {STAGES.map(s => <SelectItem key={s} value={s}>{stageLabel(s)}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-        <div>
-          <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-2 block">Lead Label</Label>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => changeFreshness("fresh")}
-              disabled={updateMut.isPending}
-              className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left transition-colors disabled:opacity-60 ${
-                (lead.freshness ?? "fresh") === "fresh"
-                  ? "border-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 ring-1 ring-emerald-200 dark:ring-emerald-800"
-                  : "border-border bg-card hover:bg-muted/30"
-              }`}
-            >
-              <Sparkles className={`w-4 h-4 ${(lead.freshness ?? "fresh") === "fresh" ? "text-emerald-600" : "text-muted-foreground"}`} />
-              <span className={`text-sm font-medium ${(lead.freshness ?? "fresh") === "fresh" ? "text-emerald-700" : "text-foreground"}`}>
-                Fresh
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => changeFreshness("aged")}
-              disabled={updateMut.isPending}
-              className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left transition-colors disabled:opacity-60 ${
-                lead.freshness === "aged"
-                  ? "border-amber-400 bg-amber-50 dark:bg-amber-950/40 ring-1 ring-amber-200 dark:ring-amber-800"
-                  : "border-border bg-card hover:bg-muted/30"
-              }`}
-            >
-              <Clock className={`w-4 h-4 ${lead.freshness === "aged" ? "text-amber-600" : "text-muted-foreground"}`} />
-              <span className={`text-sm font-medium ${lead.freshness === "aged" ? "text-amber-700" : "text-foreground"}`}>
-                Aged
-              </span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Save as contact */}
-      <div className="bg-card border rounded-xl p-4 mb-4 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <UserCheck className="w-4 h-4 text-green-600" />
-          <div>
-            <p className="text-sm font-medium">Save as Contact</p>
-            <p className="text-xs text-muted-foreground">Mark as a confirmed policy holder</p>
-          </div>
-        </div>
-        <Switch checked={lead.isContact ?? false} onCheckedChange={toggleContact} />
-      </div>
-
-      {/* Lead info */}
-      <div className="bg-card border rounded-xl p-4 mb-4 space-y-3">
-        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Lead Info</h3>
-        {draft ? (
-          <div className="space-y-3">
-            <div>
-              <Label className="text-xs text-muted-foreground mb-1 block">Email</Label>
-              <Input
-                type="email"
-                value={draft.email}
-                onChange={(e) => setDraft({ ...draft, email: e.target.value })}
-                placeholder="lead@example.com"
-                data-testid="input-lead-email"
-              />
-            </div>
-            <div>
-              <Label className="text-xs text-muted-foreground mb-1 block">Address</Label>
-              <Input
-                value={draft.address}
-                onChange={(e) => setDraft({ ...draft, address: e.target.value })}
-                placeholder="123 Main St, City, State"
-              />
-            </div>
-            <div>
-              <Label className="text-xs text-muted-foreground mb-1 block">Mortgage Company</Label>
-              <Input
-                value={draft.mortgageCompany}
-                onChange={(e) => setDraft({ ...draft, mortgageCompany: e.target.value })}
-                placeholder="Lender name"
-              />
-            </div>
-            <div>
-              <Label className="text-xs text-muted-foreground mb-1 block">Loan Amount</Label>
-              <Input
-                value={draft.loanAmount}
-                onChange={(e) => setDraft({ ...draft, loanAmount: e.target.value })}
-                placeholder="$250,000"
-              />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Added</p>
-              <p className="text-sm text-foreground">{new Date(lead.createdAt).toLocaleDateString()}</p>
-            </div>
-          </div>
-        ) : (
-          [
-            { label: "Address", value: lead.address },
-            { label: "Mortgage Company", value: lead.mortgageCompany },
-            { label: "Loan Amount", value: lead.loanAmount },
-            { label: "Added", value: new Date(lead.createdAt).toLocaleDateString() },
-          ].map(({ label, value }) => value ? (
-            <div key={label}>
-              <p className="text-xs text-muted-foreground">{label}</p>
-              <div className="flex items-start gap-1">
-                <p className="text-sm text-foreground flex-1 min-w-0 break-words">{value}</p>
-                {label === "Address" ? (
-                  <CopyButton value={String(value)} label={label} testId="copy-lead-address" />
-                ) : null}
-              </div>
-            </div>
-          ) : null)
-        )}
-      </div>
-
-      {/* Insurance / Customer / Policy / Health */}
-      <InsurancePolicyEditor lead={lead as unknown as Record<string, unknown>} />
-
-      {/* Past coached calls */}
-      <CallSessionsList leadId={id!} onView={setViewingSessionId} />
-
-      {callPickerOpen && (
-        <CallScriptPicker
-          open={callPickerOpen}
-          onOpenChange={setCallPickerOpen}
-          leadId={id!}
-          leadPhone={lead.phone}
-          leadName={lead.name}
-          onCallStarted={({ sessionId, activityId }) => {
-            setActiveSessionId(sessionId);
-            setActiveCallActivityId(activityId);
-          }}
-        />
-      )}
-      {activeSessionId && (
-        <LiveCallCoach
-          sessionId={activeSessionId}
-          leadName={lead.name}
-          onClose={() => setActiveSessionId(null)}
-          onEnded={() => {
-            // Close the coach modal and pop the wrap-up prompt so the
-            // agent can tag the outcome + jot a note while it's fresh.
-            // We snapshot the activityId now so a follow-up call
-            // doesn't overwrite the pending prompt's target.
-            const activityId = activeCallActivityId;
-            setActiveSessionId(null);
-            setActiveCallActivityId(null);
-            setPostCallPrompt({ activityId, openedAt: Date.now() });
-          }}
-        />
-      )}
-      {postCallPrompt && id && (
-        <PostCallPrompt
-          leadId={id}
-          activityId={postCallPrompt.activityId}
-          onClose={() => setPostCallPrompt(null)}
-        />
-      )}
-      {viewingSessionId && viewingSessionId !== activeSessionId && (
-        <LiveCallCoach
-          sessionId={viewingSessionId}
-          leadName={lead.name}
-          onClose={() => setViewingSessionId(null)}
-        />
-      )}
-
-      {/* Appointments */}
-      {appts.length > 0 && (
-        <div className="bg-card border rounded-xl p-4 mb-4">
-          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Appointments</h3>
-          {appts.map(a => (
-            <div key={a.id} className="text-sm border-l-2 border-primary pl-3 mb-2">
-              <p className="font-medium">{new Date(a.date).toLocaleString()}</p>
-              {a.notes && <p className="text-muted-foreground text-xs">{a.notes}</p>}
-            </div>
-          ))}
-        </div>
-      )}
-
       {/* Unified Activity — composer + chronological feed of notes/calls/texts */}
       <div className="bg-card border rounded-xl p-4 mb-4">
         <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-2">
@@ -1093,6 +902,198 @@ export default function LeadDetail() {
           </div>
         )}
       </div>
+
+
+      {/* Stage selector + Fresh/Aged label */}
+      <div className="bg-card border rounded-xl p-4 mb-4 space-y-4">
+        <div>
+          <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-2 block">Pipeline Stage</Label>
+          <Select value={lead.stage} onValueChange={changeStage}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {STAGES.map(s => <SelectItem key={s} value={s}>{stageLabel(s)}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-2 block">Lead Label</Label>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => changeFreshness("fresh")}
+              disabled={updateMut.isPending}
+              className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left transition-colors disabled:opacity-60 ${
+                (lead.freshness ?? "fresh") === "fresh"
+                  ? "border-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 ring-1 ring-emerald-200 dark:ring-emerald-800"
+                  : "border-border bg-card hover:bg-muted/30"
+              }`}
+            >
+              <Sparkles className={`w-4 h-4 ${(lead.freshness ?? "fresh") === "fresh" ? "text-emerald-600" : "text-muted-foreground"}`} />
+              <span className={`text-sm font-medium ${(lead.freshness ?? "fresh") === "fresh" ? "text-emerald-700" : "text-foreground"}`}>
+                Fresh
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => changeFreshness("aged")}
+              disabled={updateMut.isPending}
+              className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left transition-colors disabled:opacity-60 ${
+                lead.freshness === "aged"
+                  ? "border-amber-400 bg-amber-50 dark:bg-amber-950/40 ring-1 ring-amber-200 dark:ring-amber-800"
+                  : "border-border bg-card hover:bg-muted/30"
+              }`}
+            >
+              <Clock className={`w-4 h-4 ${lead.freshness === "aged" ? "text-amber-600" : "text-muted-foreground"}`} />
+              <span className={`text-sm font-medium ${lead.freshness === "aged" ? "text-amber-700" : "text-foreground"}`}>
+                Aged
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Save as contact */}
+      <div className="bg-card border rounded-xl p-4 mb-4 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <UserCheck className="w-4 h-4 text-green-600" />
+          <div>
+            <p className="text-sm font-medium">Save as Contact</p>
+            <p className="text-xs text-muted-foreground">Mark as a confirmed policy holder</p>
+          </div>
+        </div>
+        <Switch checked={lead.isContact ?? false} onCheckedChange={toggleContact} />
+      </div>
+
+      {/* Lead info */}
+      <div className="bg-card border rounded-xl p-4 mb-4 space-y-3">
+        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Lead Info</h3>
+        {draft ? (
+          <div className="space-y-3">
+            <div>
+              <Label className="text-xs text-muted-foreground mb-1 block">Email</Label>
+              <Input
+                type="email"
+                value={draft.email}
+                onChange={(e) => setDraft({ ...draft, email: e.target.value })}
+                placeholder="lead@example.com"
+                data-testid="input-lead-email"
+              />
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground mb-1 block">Address</Label>
+              <Input
+                value={draft.address}
+                onChange={(e) => setDraft({ ...draft, address: e.target.value })}
+                placeholder="123 Main St, City, State"
+              />
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground mb-1 block">Mortgage Company</Label>
+              <Input
+                value={draft.mortgageCompany}
+                onChange={(e) => setDraft({ ...draft, mortgageCompany: e.target.value })}
+                placeholder="Lender name"
+              />
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground mb-1 block">Loan Amount</Label>
+              <Input
+                value={draft.loanAmount}
+                onChange={(e) => setDraft({ ...draft, loanAmount: e.target.value })}
+                placeholder="$250,000"
+              />
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Added</p>
+              <p className="text-sm text-foreground">{new Date(lead.createdAt).toLocaleDateString()}</p>
+            </div>
+          </div>
+        ) : (
+          [
+            { label: "Address", value: lead.address },
+            { label: "Mortgage Company", value: lead.mortgageCompany },
+            { label: "Loan Amount", value: lead.loanAmount },
+            { label: "Added", value: new Date(lead.createdAt).toLocaleDateString() },
+          ].map(({ label, value }) => value ? (
+            <div key={label}>
+              <p className="text-xs text-muted-foreground">{label}</p>
+              <div className="flex items-start gap-1">
+                <p className="text-sm text-foreground flex-1 min-w-0 break-words">{value}</p>
+                {label === "Address" ? (
+                  <CopyButton value={String(value)} label={label} testId="copy-lead-address" />
+                ) : null}
+              </div>
+            </div>
+          ) : null)
+        )}
+      </div>
+
+      {/* Insurance / Customer / Policy / Health */}
+      <InsurancePolicyEditor lead={lead as unknown as Record<string, unknown>} />
+
+      {/* Past coached calls */}
+      <CallSessionsList leadId={id!} onView={setViewingSessionId} />
+
+      {callPickerOpen && (
+        <CallScriptPicker
+          open={callPickerOpen}
+          onOpenChange={setCallPickerOpen}
+          leadId={id!}
+          leadPhone={lead.phone}
+          leadName={lead.name}
+          onCallStarted={({ sessionId, activityId }) => {
+            setActiveSessionId(sessionId);
+            setActiveCallActivityId(activityId);
+          }}
+        />
+      )}
+      {activeSessionId && (
+        <LiveCallCoach
+          sessionId={activeSessionId}
+          leadName={lead.name}
+          onClose={() => setActiveSessionId(null)}
+          onEnded={() => {
+            // Close the coach modal and pop the wrap-up prompt so the
+            // agent can tag the outcome + jot a note while it's fresh.
+            // We snapshot the activityId now so a follow-up call
+            // doesn't overwrite the pending prompt's target.
+            const activityId = activeCallActivityId;
+            setActiveSessionId(null);
+            setActiveCallActivityId(null);
+            setPostCallPrompt({ activityId, openedAt: Date.now() });
+          }}
+        />
+      )}
+      {postCallPrompt && id && (
+        <PostCallPrompt
+          leadId={id}
+          activityId={postCallPrompt.activityId}
+          onClose={() => setPostCallPrompt(null)}
+        />
+      )}
+      {viewingSessionId && viewingSessionId !== activeSessionId && (
+        <LiveCallCoach
+          sessionId={viewingSessionId}
+          leadName={lead.name}
+          onClose={() => setViewingSessionId(null)}
+        />
+      )}
+
+      {/* Appointments */}
+      {appts.length > 0 && (
+        <div className="bg-card border rounded-xl p-4 mb-4">
+          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Appointments</h3>
+          {appts.map(a => (
+            <div key={a.id} className="text-sm border-l-2 border-primary pl-3 mb-2">
+              <p className="font-medium">{new Date(a.date).toLocaleString()}</p>
+              {a.notes && <p className="text-muted-foreground text-xs">{a.notes}</p>}
+            </div>
+          ))}
+        </div>
+      )}
+
 
       {/* SMS dialog */}
       <Dialog open={smsOpen} onOpenChange={setSmsOpen}>
