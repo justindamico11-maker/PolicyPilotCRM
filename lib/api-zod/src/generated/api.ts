@@ -440,6 +440,12 @@ export const GetLeadSpendQueryParams = zod.object({
 export const GetLeadSpendResponse = zod.object({
   weekStart: zod.string(),
   amountDollars: zod.number(),
+  leadsCount: zod
+    .number()
+    .nullish()
+    .describe(
+      "Manually-entered lead count for the week (overrides the auto-\ncount derived from rows in the `leads` table). Null when the\nagent hasn't recorded an import for this week.\n",
+    ),
 });
 
 /**
@@ -455,11 +461,23 @@ export const SetLeadSpendBody = zod.object({
   amountDollars: zod
     .number()
     .describe("Total lead spend for the week, in dollars (non-negative)."),
+  leadsCount: zod
+    .number()
+    .nullish()
+    .describe(
+      "Optional manual lead count for the week. Pass a non-negative\ninteger to override the auto-count, or null to clear it and\nfall back to the auto-count.\n",
+    ),
 });
 
 export const SetLeadSpendResponse = zod.object({
   weekStart: zod.string(),
   amountDollars: zod.number(),
+  leadsCount: zod
+    .number()
+    .nullish()
+    .describe(
+      "Manually-entered lead count for the week (overrides the auto-\ncount derived from rows in the `leads` table). Null when the\nagent hasn't recorded an import for this week.\n",
+    ),
 });
 
 /**

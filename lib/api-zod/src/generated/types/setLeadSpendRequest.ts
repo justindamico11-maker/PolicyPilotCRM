@@ -11,4 +11,9 @@ export interface SetLeadSpendRequest {
   weekStart?: string;
   /** Total lead spend for the week, in dollars (non-negative). */
   amountDollars: number;
+  /** Optional manual lead count for the week. Pass a non-negative
+integer to override the auto-count, or null to clear it and
+fall back to the auto-count.
+ */
+  leadsCount?: number | null;
 }

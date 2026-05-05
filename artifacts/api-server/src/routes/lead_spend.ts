@@ -143,7 +143,8 @@ router.get("/dashboard/activity", async (req, res) => {
       }
     }
 
-    // Leads added (created) in the window.
+    // Leads added (created) in the window — fallback when the agent
+    // hasn't recorded a manual import count for the week(s).
     const [leadsAddedRow] = await db
       .select({ count: sql<number>`count(*)::int` })
       .from(leads)
@@ -155,15 +156,19 @@ router.get("/dashboard/activity", async (req, res) => {
           lt(leads.createdAt, end),
         ),
       );
-    const leadsAdded = Number(leadsAddedRow?.count ?? 0);
+    const autoLeadsAdded = Number(leadsAddedRow?.count ?? 0);
 
     // Spend — sum of weekly rows whose week [weekStart, weekStart+7)
     // overlaps the window. Lead spend is a personal cost so we don't
     // aggregate across the team. We compute "weekStart + 7 days" in
     // SQL via interval arithmetic so the index on week_start can still
-    // be used for the `< end` clause.
+    // be used for the `< end` clause. We also pull `leadsCount` so a
+    // manually-entered import overrides the auto-count.
     const spendRows = await db
-      .select({ amountCents: leadSpend.amountCents })
+      .select({
+        amountCents: leadSpend.amountCents,
+        leadsCount: leadSpend.leadsCount,
+      })
       .from(leadSpend)
       .where(
         and(
@@ -174,6 +179,16 @@ router.get("/dashboard/activity", async (req, res) => {
       );
     const spendCents = spendRows.reduce((acc, r) => acc + (r.amountCents ?? 0), 0);
     const spend = spendCents / 100;
+    // If the agent recorded a manual import count for any week in the
+    // window, sum those (a month-long window may cover several weeks).
+    // Otherwise fall back to the auto-count of leads created. Never
+    // mix the two so cost-per-lead stays meaningful.
+    const manualCounts = spendRows
+      .map((r) => r.leadsCount)
+      .filter((n): n is number => typeof n === "number");
+    const leadsAdded = manualCounts.length > 0
+      ? manualCounts.reduce((a, b) => a + b, 0)
+      : autoLeadsAdded;
     const costPerLead = leadsAdded > 0 ? spend / leadsAdded : 0;
 
     res.json({
@@ -207,6 +222,7 @@ router.get("/lead-spend", async (req, res) => {
     res.json({
       weekStart: requested.toISOString(),
       amountDollars: (row?.amountCents ?? 0) / 100,
+      leadsCount: row?.leadsCount ?? null,
     });
   } catch (err) {
     req.log.error({ err }, "Failed to load lead spend");
@@ -221,7 +237,11 @@ router.get("/lead-spend", async (req, res) => {
 router.put("/lead-spend", async (req, res) => {
   try {
     const userId = req.userId!;
-    const body = (req.body ?? {}) as { weekStart?: unknown; amountDollars?: unknown };
+    const body = (req.body ?? {}) as {
+      weekStart?: unknown;
+      amountDollars?: unknown;
+      leadsCount?: unknown;
+    };
     const ws = parseWeekStart(body.weekStart) ?? weekStartOf(new Date());
     const dollars = Number(body.amountDollars);
     if (!Number.isFinite(dollars) || dollars < 0) {
@@ -229,17 +249,58 @@ router.put("/lead-spend", async (req, res) => {
       return;
     }
     const cents = Math.round(dollars * 100);
+
+    // leadsCount is optional. Three valid shapes:
+    //   - omitted entirely      → don't touch the existing column.
+    //   - explicit `null`       → clear the manual override.
+    //   - non-negative integer  → set the manual override.
+    let leadsCountUpdate: number | null | undefined;
+    if (body.leadsCount === undefined) {
+      leadsCountUpdate = undefined;
+    } else if (body.leadsCount === null) {
+      leadsCountUpdate = null;
+    } else {
+      const n = Number(body.leadsCount);
+      if (!Number.isInteger(n) || n < 0) {
+        res
+          .status(400)
+          .json({ error: "leadsCount must be a non-negative integer or null" });
+        return;
+      }
+      leadsCountUpdate = n;
+    }
+
     // Atomic upsert via the (userId, weekStart) unique index.
+    const updateSet: Record<string, unknown> = {
+      amountCents: cents,
+      updatedAt: new Date(),
+    };
+    if (leadsCountUpdate !== undefined) {
+      updateSet["leadsCount"] = leadsCountUpdate;
+    }
     await db
       .insert(leadSpend)
-      .values({ userId, weekStart: ws, amountCents: cents })
+      .values({
+        userId,
+        weekStart: ws,
+        amountCents: cents,
+        leadsCount: leadsCountUpdate ?? null,
+      })
       .onConflictDoUpdate({
         target: [leadSpend.userId, leadSpend.weekStart],
-        set: { amountCents: cents, updatedAt: new Date() },
+        set: updateSet,
       });
+
+    // Echo back the row we just wrote so the client can sync without
+    // a second round-trip.
+    const [row] = await db
+      .select()
+      .from(leadSpend)
+      .where(and(eq(leadSpend.userId, userId), eq(leadSpend.weekStart, ws)));
     res.json({
       weekStart: ws.toISOString(),
-      amountDollars: cents / 100,
+      amountDollars: (row?.amountCents ?? cents) / 100,
+      leadsCount: row?.leadsCount ?? null,
     });
   } catch (err) {
     req.log.error({ err }, "Failed to save lead spend");

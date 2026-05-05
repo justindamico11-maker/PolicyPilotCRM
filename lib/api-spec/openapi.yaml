@@ -1124,6 +1124,13 @@ components:
           type: string
         amountDollars:
           type: number
+        leadsCount:
+          type: integer
+          nullable: true
+          description: |
+            Manually-entered lead count for the week (overrides the auto-
+            count derived from rows in the `leads` table). Null when the
+            agent hasn't recorded an import for this week.
       required: [weekStart, amountDollars]
 
     SetLeadSpendRequest:
@@ -1135,6 +1142,13 @@ components:
         amountDollars:
           type: number
           description: Total lead spend for the week, in dollars (non-negative).
+        leadsCount:
+          type: integer
+          nullable: true
+          description: |
+            Optional manual lead count for the week. Pass a non-negative
+            integer to override the auto-count, or null to clear it and
+            fall back to the auto-count.
       required: [amountDollars]
 
     SetCallOutcomeRequest:

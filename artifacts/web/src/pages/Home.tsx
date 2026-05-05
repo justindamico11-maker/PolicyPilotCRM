@@ -28,6 +28,8 @@ import {
   useGetActivityDashboard,
   getGetActivityDashboardQueryKey,
   useSetLeadSpend,
+  useGetLeadSpend,
+  getGetLeadSpendQueryKey,
 } from "@workspace/api-client-react";
 import {
   Select,
@@ -717,8 +719,15 @@ function ActivitySection() {
     mutation: {
       onSuccess: () => {
         qc.invalidateQueries({ queryKey: getGetActivityDashboardQueryKey() });
+        qc.invalidateQueries({ queryKey: getGetLeadSpendQueryKey() });
       },
     },
+  });
+
+  // Pull the raw weekly spend row so we know whether a *manual* lead
+  // count is on file (vs the auto-count). The editor seeds from this.
+  const { data: spendRow } = useGetLeadSpend(undefined, {
+    query: { queryKey: getGetLeadSpendQueryKey() },
   });
 
   const leadsContacted = data?.leadsContacted ?? 0;
@@ -730,12 +739,21 @@ function ActivitySection() {
   const spend = weekData?.spend ?? 0;
   const leadsAdded = weekData?.leadsAdded ?? 0;
   const costPerLead = weekData?.costPerLead ?? 0;
+  // Whether the agent has imported a manual lead count for this week.
+  const manualLeadsCount =
+    typeof spendRow?.leadsCount === "number" ? spendRow.leadsCount : null;
 
   const [editingSpend, setEditingSpend] = useState(false);
   const [spendDraft, setSpendDraft] = useState("0");
+  // Empty string ("") means "no manual override — let the auto-count
+  // from the leads table win." Numeric string means "use this".
+  const [leadsDraft, setLeadsDraft] = useState("");
   useEffect(() => {
-    if (!editingSpend) setSpendDraft(String(spend.toFixed(2)));
-  }, [spend, editingSpend]);
+    if (!editingSpend) {
+      setSpendDraft(String(spend.toFixed(2)));
+      setLeadsDraft(manualLeadsCount === null ? "" : String(manualLeadsCount));
+    }
+  }, [spend, manualLeadsCount, editingSpend]);
 
   const saveSpend = async () => {
     const n = Number(spendDraft);
@@ -743,12 +761,30 @@ function ActivitySection() {
       toast({ title: "Enter a non-negative dollar amount", variant: "destructive" });
       return;
     }
+    let leadsCount: number | null = null;
+    if (leadsDraft.trim() !== "") {
+      const k = Number(leadsDraft);
+      if (!Number.isInteger(k) || k < 0) {
+        toast({ title: "Leads must be a whole number ≥ 0", variant: "destructive" });
+        return;
+      }
+      leadsCount = k;
+    }
     try {
       // Spend is stored weekly, so the editor always writes against the
       // current week regardless of which period the dashboard is showing.
-      await setSpend.mutateAsync({ data: { amountDollars: n } });
+      await setSpend.mutateAsync({
+        data: { amountDollars: n, leadsCount },
+      });
       setEditingSpend(false);
-      toast({ title: `Lead spend set to ${fmtMoney(n)}` });
+      const cpl = leadsCount && leadsCount > 0 ? n / leadsCount : 0;
+      toast({
+        title: `Lead spend set to ${fmtMoney(n)}`,
+        description:
+          leadsCount !== null
+            ? `${leadsCount} leads · ${fmtMoney(cpl)} per lead`
+            : "Cost per lead will use the auto-count from your leads list.",
+      });
     } catch {
       toast({ title: "Failed to save spend", variant: "destructive" });
     }
@@ -848,37 +884,65 @@ function ActivitySection() {
             )}
           </div>
           <p className="text-xs text-muted-foreground mb-3">
-            What you spent acquiring leads this week (Mon–Sun).
+            What you spent acquiring leads this week (Mon–Sun) and how
+            many leads you bought. Leave the leads field blank to use
+            the auto-count from your Pipeline.
           </p>
           {editingSpend ? (
-            <div className="flex items-center gap-2 mb-3">
-              <div className="relative flex-1">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground pointer-events-none">$</span>
-                <Input
-                  type="number"
-                  min={0}
-                  step={1}
-                  value={spendDraft}
-                  onChange={(e) => setSpendDraft(e.target.value)}
-                  disabled={setSpend.isPending}
-                  className="pl-6"
-                  data-testid="lead-spend-input"
-                />
+            <div className="space-y-2 mb-3">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">
+                    Spend ($)
+                  </label>
+                  <div className="relative mt-1">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground pointer-events-none">$</span>
+                    <Input
+                      type="number"
+                      min={0}
+                      step={1}
+                      value={spendDraft}
+                      onChange={(e) => setSpendDraft(e.target.value)}
+                      disabled={setSpend.isPending}
+                      className="pl-6"
+                      data-testid="lead-spend-input"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">
+                    Leads bought
+                  </label>
+                  <Input
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={leadsDraft}
+                    onChange={(e) => setLeadsDraft(e.target.value)}
+                    disabled={setSpend.isPending}
+                    placeholder="auto"
+                    className="mt-1"
+                    data-testid="lead-count-input"
+                  />
+                </div>
               </div>
-              <Button size="sm" onClick={saveSpend} disabled={setSpend.isPending} data-testid="lead-spend-save">
-                <Check className="w-4 h-4" />
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setEditingSpend(false);
-                  setSpendDraft(String(spend.toFixed(2)));
-                }}
-                disabled={setSpend.isPending}
-              >
-                <X className="w-4 h-4" />
-              </Button>
+              <div className="flex items-center justify-end gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setEditingSpend(false);
+                    setSpendDraft(String(spend.toFixed(2)));
+                    setLeadsDraft(manualLeadsCount === null ? "" : String(manualLeadsCount));
+                  }}
+                  disabled={setSpend.isPending}
+                >
+                  <X className="w-4 h-4" />
+                </Button>
+                <Button size="sm" onClick={saveSpend} disabled={setSpend.isPending} data-testid="lead-spend-save">
+                  <Check className="w-4 h-4 mr-1" /> Save
+                </Button>
+              </div>
             </div>
           ) : (
             <div className="text-3xl font-bold text-foreground tabular-nums mb-3" data-testid="lead-spend-amount">
@@ -886,7 +950,14 @@ function ActivitySection() {
             </div>
           )}
           <div className="pt-3 border-t space-y-1.5 text-xs text-muted-foreground">
-            <Row label="Leads added this week" value={leadsAdded.toString()} />
+            <Row
+              label={
+                manualLeadsCount !== null
+                  ? "Leads this week (imported)"
+                  : "Leads added this week"
+              }
+              value={leadsAdded.toString()}
+            />
             <Row
               label="Cost per lead"
               value={leadsAdded > 0 ? fmtMoney(costPerLead) : "—"}

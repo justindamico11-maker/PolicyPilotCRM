@@ -19,6 +19,11 @@ export const leadSpend = pgTable(
     userId: text("user_id").notNull(),
     weekStart: timestamp("week_start", { withTimezone: true }).notNull(),
     amountCents: integer("amount_cents").notNull().default(0),
+    // Manually-entered lead count for the week — overrides the
+    // auto-count from the `leads` table when the agent imports leads
+    // from a vendor/spreadsheet that bypassed the in-app intake. Null
+    // means "fall back to counting rows in `leads` created this week."
+    leadsCount: integer("leads_count"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

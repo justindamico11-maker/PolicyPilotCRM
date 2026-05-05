@@ -9,4 +9,9 @@
 export interface LeadSpend {
   weekStart: string;
   amountDollars: number;
+  /** Manually-entered lead count for the week (overrides the auto-
+count derived from rows in the `leads` table). Null when the
+agent hasn't recorded an import for this week.
+ */
+  leadsCount?: number | null;
 }

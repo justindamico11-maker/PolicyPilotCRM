@@ -507,6 +507,11 @@ export interface ActivityDashboard {
 export interface LeadSpend {
   weekStart: string;
   amountDollars: number;
+  /** Manually-entered lead count for the week (overrides the auto-
+count derived from rows in the `leads` table). Null when the
+agent hasn't recorded an import for this week.
+ */
+  leadsCount?: number | null;
 }
 
 export interface SetLeadSpendRequest {
@@ -514,6 +519,11 @@ export interface SetLeadSpendRequest {
   weekStart?: string;
   /** Total lead spend for the week, in dollars (non-negative). */
   amountDollars: number;
+  /** Optional manual lead count for the week. Pass a non-negative
+integer to override the auto-count, or null to clear it and
+fall back to the auto-count.
+ */
+  leadsCount?: number | null;
 }
 
 /**
