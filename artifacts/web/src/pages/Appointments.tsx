@@ -53,6 +53,9 @@ export default function AppointmentsPage() {
   const [selectedDay, setSelectedDay] = useState<Date>(() =>
     startOfDay(new Date()),
   );
+  // List view day filter: "all" → grouped view, otherwise a yyyy-MM-dd
+  // key picked from the day chip strip at the top.
+  const [listDay, setListDay] = useState<string>("all");
 
   const cancel = (id: string) => {
     if (!confirm("Cancel this appointment?")) return;
@@ -148,6 +151,47 @@ export default function AppointmentsPage() {
   }
   const upcomingByDay = useMemo(() => groupByDay(upcoming), [upcoming]);
   const pastByDay = useMemo(() => groupByDay(past), [past]);
+
+  // Build the day-chip strip for the List view. We always lead with
+  // "All", then surface every day that actually has an appointment
+  // (upcoming first, then past). That way the agent only sees days
+  // that matter and can jump straight to one.
+  const listDayChips = useMemo(() => {
+    const chips: Array<{ key: string; label: string; short: string; count: number; isPast: boolean }> = [];
+    const seen = new Set<string>();
+    const push = (g: { key: string; date: Date; items: Appt[] }, isPast: boolean) => {
+      if (seen.has(g.key)) return;
+      seen.add(g.key);
+      const short = isToday(g.date)
+        ? "Today"
+        : isTomorrow(g.date)
+        ? "Tomorrow"
+        : isYesterday(g.date)
+        ? "Yesterday"
+        : format(g.date, "EEE, MMM d");
+      chips.push({
+        key: g.key,
+        label: dayLabel(g.date),
+        short,
+        count: g.items.length,
+        isPast,
+      });
+    };
+    for (const g of upcomingByDay) push(g, false);
+    for (const g of pastByDay) push(g, true);
+    return chips;
+  }, [upcomingByDay, pastByDay]);
+
+  // When a specific day chip is active, find that day's group from
+  // either upcoming or past so we can render a single focused section.
+  const focusedGroup = useMemo(() => {
+    if (listDay === "all") return null;
+    return (
+      upcomingByDay.find((g) => g.key === listDay) ??
+      pastByDay.find((g) => g.key === listDay) ??
+      null
+    );
+  }, [listDay, upcomingByDay, pastByDay]);
 
   // ─── Sub-components ────────────────────────────────────────────────────────
 
@@ -427,10 +471,84 @@ export default function AppointmentsPage() {
           </div>
         </div>
       ) : (
-        // List view — appointments grouped under their day with a
-        // friendly "Today / Tomorrow / weekday" header on each section.
-        <div className="space-y-8">
-          {upcomingByDay.length > 0 && (
+        // List view — a horizontal strip of day chips at the top lets
+        // the agent jump to a single day; "All" falls back to the
+        // full grouped view (Upcoming / Past sections).
+        <div className="space-y-5">
+          {/* Day chip strip — horizontally scrollable on narrow screens. */}
+          <div className="-mx-4 sm:mx-0 px-4 sm:px-0 overflow-x-auto">
+            <div className="flex items-center gap-2 pb-1 min-w-max">
+              <button
+                type="button"
+                onClick={() => setListDay("all")}
+                className={cn(
+                  "px-3 py-1.5 rounded-full text-xs font-medium border transition-colors whitespace-nowrap",
+                  listDay === "all"
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-card text-muted-foreground hover:text-foreground border-border",
+                )}
+                data-testid="list-day-all"
+              >
+                All
+              </button>
+              {listDayChips.map((c) => {
+                const active = listDay === c.key;
+                return (
+                  <button
+                    type="button"
+                    key={c.key}
+                    onClick={() => setListDay(c.key)}
+                    className={cn(
+                      "px-3 py-1.5 rounded-full text-xs font-medium border transition-colors whitespace-nowrap flex items-center gap-1.5",
+                      active
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : c.isPast
+                        ? "bg-card text-muted-foreground/80 hover:text-foreground border-border"
+                        : "bg-card text-foreground hover:border-primary/40 border-border",
+                    )}
+                    data-testid={`list-day-${c.key}`}
+                  >
+                    <span>{c.short}</span>
+                    <span
+                      className={cn(
+                        "text-[10px] tabular-nums px-1.5 rounded-full",
+                        active
+                          ? "bg-primary-foreground/20 text-primary-foreground"
+                          : "bg-muted text-muted-foreground",
+                      )}
+                    >
+                      {c.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {focusedGroup ? (
+            <div>
+              <div className="flex items-baseline justify-between mb-3">
+                <h2 className="text-base font-semibold text-foreground">
+                  {focusedGroup.label}
+                </h2>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {focusedGroup.items.length}{" "}
+                  {focusedGroup.items.length === 1 ? "appt" : "appts"}
+                </span>
+              </div>
+              <div className="space-y-2">
+                {focusedGroup.items.map((a) => (
+                  <ApptRow
+                    key={a.id}
+                    a={a}
+                    isPast={new Date(a.date) < now}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-8">
+              {upcomingByDay.length > 0 && (
             <div>
               <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">
                 Upcoming
@@ -482,6 +600,8 @@ export default function AppointmentsPage() {
                   </div>
                 ))}
               </div>
+            </div>
+          )}
             </div>
           )}
         </div>
