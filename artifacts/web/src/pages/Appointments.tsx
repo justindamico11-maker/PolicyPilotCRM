@@ -19,6 +19,8 @@ import {
   isSameDay,
   isSameMonth,
   isToday,
+  isTomorrow,
+  isYesterday,
   startOfDay,
   startOfMonth,
   startOfWeek,
@@ -118,6 +120,34 @@ export default function AppointmentsPage() {
 
   const selectedKey = format(selectedDay, "yyyy-MM-dd");
   const selectedAppts = byDay.get(selectedKey) ?? [];
+
+  // Group the list-view appointments by day so each day gets its own
+  // labeled section. Upcoming runs forward (today → future); past runs
+  // backward (most recent first) so the agent sees yesterday before
+  // last week.
+  function groupByDay(list: Appt[]): Array<{ key: string; label: string; date: Date; items: Appt[] }> {
+    const groups = new Map<string, { date: Date; items: Appt[] }>();
+    for (const a of list) {
+      const d = startOfDay(new Date(a.date));
+      const key = format(d, "yyyy-MM-dd");
+      if (!groups.has(key)) groups.set(key, { date: d, items: [] });
+      groups.get(key)!.items.push(a);
+    }
+    return Array.from(groups.entries()).map(([key, { date, items }]) => ({
+      key,
+      label: dayLabel(date),
+      date,
+      items,
+    }));
+  }
+  function dayLabel(d: Date): string {
+    if (isToday(d)) return `Today · ${format(d, "EEE, MMM d")}`;
+    if (isTomorrow(d)) return `Tomorrow · ${format(d, "EEE, MMM d")}`;
+    if (isYesterday(d)) return `Yesterday · ${format(d, "EEE, MMM d")}`;
+    return format(d, "EEEE, MMM d");
+  }
+  const upcomingByDay = useMemo(() => groupByDay(upcoming), [upcoming]);
+  const pastByDay = useMemo(() => groupByDay(past), [past]);
 
   // ─── Sub-components ────────────────────────────────────────────────────────
 
@@ -397,28 +427,59 @@ export default function AppointmentsPage() {
           </div>
         </div>
       ) : (
-        // List view
-        <div className="space-y-6">
-          {upcoming.length > 0 && (
+        // List view — appointments grouped under their day with a
+        // friendly "Today / Tomorrow / weekday" header on each section.
+        <div className="space-y-8">
+          {upcomingByDay.length > 0 && (
             <div>
               <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">
                 Upcoming
               </h2>
-              <div className="space-y-2">
-                {upcoming.map((a) => (
-                  <ApptRow key={a.id} a={a} />
+              <div className="space-y-5">
+                {upcomingByDay.map((g) => (
+                  <div key={g.key}>
+                    <div className="flex items-baseline justify-between mb-2">
+                      <h3 className="text-sm font-semibold text-foreground">
+                        {g.label}
+                      </h3>
+                      <span className="text-[11px] text-muted-foreground tabular-nums">
+                        {g.items.length}{" "}
+                        {g.items.length === 1 ? "appt" : "appts"}
+                      </span>
+                    </div>
+                    <div className="space-y-2">
+                      {g.items.map((a) => (
+                        <ApptRow key={a.id} a={a} />
+                      ))}
+                    </div>
+                  </div>
                 ))}
               </div>
             </div>
           )}
-          {past.length > 0 && (
+          {pastByDay.length > 0 && (
             <div>
               <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">
                 Past
               </h2>
-              <div className="space-y-2">
-                {past.map((a) => (
-                  <ApptRow key={a.id} a={a} isPast />
+              <div className="space-y-5">
+                {pastByDay.map((g) => (
+                  <div key={g.key}>
+                    <div className="flex items-baseline justify-between mb-2">
+                      <h3 className="text-sm font-semibold text-foreground">
+                        {g.label}
+                      </h3>
+                      <span className="text-[11px] text-muted-foreground tabular-nums">
+                        {g.items.length}{" "}
+                        {g.items.length === 1 ? "appt" : "appts"}
+                      </span>
+                    </div>
+                    <div className="space-y-2">
+                      {g.items.map((a) => (
+                        <ApptRow key={a.id} a={a} isPast />
+                      ))}
+                    </div>
+                  </div>
                 ))}
               </div>
             </div>
