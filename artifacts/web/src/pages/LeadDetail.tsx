@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParams, useLocation } from "wouter";
-import { ArrowLeft, Phone, MessageSquare, Calendar, UserCheck, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles, Clock } from "lucide-react";
+import { ArrowLeft, Phone, MessageSquare, Calendar, UserCheck, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles, Clock, Pencil, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -88,6 +88,16 @@ export default function LeadDetail() {
   const [callPickerOpen, setCallPickerOpen] = useState(false);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [viewingSessionId, setViewingSessionId] = useState<string | null>(null);
+
+  // Inline edit mode for core contact fields. `draft` is null when not
+  // editing; opening edit mode seeds it from the current lead.
+  const [draft, setDraft] = useState<null | {
+    name: string;
+    phone: string;
+    address: string;
+    mortgageCompany: string;
+    loanAmount: string;
+  }>(null);
 
   // NOTE: every hook MUST be declared before the loading / not-found early
   // returns below — otherwise React throws "Rendered more hooks than during
@@ -184,6 +194,48 @@ export default function LeadDetail() {
     );
   };
 
+  const startEdit = () => {
+    setDraft({
+      name: lead.name ?? "",
+      phone: lead.phone ?? "",
+      address: lead.address ?? "",
+      mortgageCompany: lead.mortgageCompany ?? "",
+      loanAmount: lead.loanAmount ?? "",
+    });
+  };
+
+  const cancelEdit = () => setDraft(null);
+
+  const saveEdit = () => {
+    if (!draft) return;
+    const trimmedName = draft.name.trim();
+    const trimmedPhone = draft.phone.trim();
+    if (!trimmedName || !trimmedPhone) {
+      toast({ title: "Name and phone are required", variant: "destructive" });
+      return;
+    }
+    updateMut.mutate(
+      {
+        id: id!,
+        data: {
+          name: trimmedName,
+          phone: trimmedPhone,
+          address: draft.address.trim(),
+          mortgageCompany: draft.mortgageCompany.trim(),
+          loanAmount: draft.loanAmount.trim(),
+        },
+      },
+      {
+        onSuccess: () => {
+          invalidate();
+          setDraft(null);
+          toast({ title: "Lead updated" });
+        },
+        onError: () => toast({ title: "Failed to save", variant: "destructive" }),
+      }
+    );
+  };
+
   const toggleContact = (val: boolean) => {
     updateMut.mutate(
       { id: id!, data: { isContact: val } },
@@ -254,27 +306,82 @@ export default function LeadDetail() {
       </button>
 
       {/* Header */}
-      <div className="flex items-start justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">{lead.name}</h1>
-          <p className="text-muted-foreground">{lead.phone}</p>
+      <div className="flex items-start justify-between gap-3 mb-6">
+        {draft ? (
+          <div className="flex-1 space-y-2">
+            <Input
+              value={draft.name}
+              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+              placeholder="Full name"
+              className="text-2xl font-bold h-auto py-1.5"
+              autoFocus
+            />
+            <Input
+              value={draft.phone}
+              onChange={(e) => setDraft({ ...draft, phone: e.target.value })}
+              placeholder="Phone number"
+              type="tel"
+            />
+          </div>
+        ) : (
+          <div>
+            <h1 className="text-2xl font-bold text-foreground">{lead.name}</h1>
+            <p className="text-muted-foreground">{lead.phone}</p>
+          </div>
+        )}
+        <div className="flex gap-2 flex-shrink-0">
+          {draft ? (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={cancelEdit}
+                disabled={updateMut.isPending}
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                onClick={saveEdit}
+                disabled={updateMut.isPending || !draft.name.trim() || !draft.phone.trim()}
+              >
+                <Check className="w-4 h-4 mr-1" />
+                {updateMut.isPending ? "Saving..." : "Save"}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="outline" size="sm" onClick={startEdit}>
+                <Pencil className="w-4 h-4 mr-1" />
+                Edit
+              </Button>
+              <Button variant="destructive" size="sm" onClick={doDelete}>
+                <Trash2 className="w-4 h-4" />
+              </Button>
+            </>
+          )}
         </div>
-        <Button variant="destructive" size="sm" onClick={doDelete}>
-          <Trash2 className="w-4 h-4" />
-        </Button>
       </div>
+
+      {/* Edit-mode notice — Call/SMS/Schedule actions use saved values, so
+          we lock them while editing to avoid sending to a stale phone. */}
+      {draft && (
+        <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          Save your changes to enable Call, SMS, and Schedule actions.
+        </div>
+      )}
 
       {/* Action buttons */}
       <div className="flex gap-2 mb-3">
-        <Button onClick={doCall} className="flex-1">
+        <Button onClick={doCall} className="flex-1" disabled={!!draft}>
           <Phone className="w-4 h-4 mr-2" />
           Call
         </Button>
-        <Button variant="outline" onClick={() => setSmsOpen(true)} className="flex-1">
+        <Button variant="outline" onClick={() => setSmsOpen(true)} className="flex-1" disabled={!!draft}>
           <MessageSquare className="w-4 h-4 mr-2" />
           SMS
         </Button>
-        <Button variant="outline" onClick={() => setApptOpen(true)} className="flex-1">
+        <Button variant="outline" onClick={() => setApptOpen(true)} className="flex-1" disabled={!!draft}>
           <Calendar className="w-4 h-4 mr-2" />
           Schedule
         </Button>
@@ -283,7 +390,8 @@ export default function LeadDetail() {
       {/* AI Live Conversation Coach — dedicated entry point */}
       <button
         onClick={doCall}
-        className="w-full mb-6 group relative overflow-hidden rounded-xl border border-amber-300 bg-gradient-to-r from-amber-50 via-yellow-50 to-orange-50 hover:from-amber-100 hover:via-yellow-100 hover:to-orange-100 transition-all px-4 py-3 text-left shadow-sm"
+        disabled={!!draft}
+        className="w-full mb-6 group relative overflow-hidden rounded-xl border border-amber-300 bg-gradient-to-r from-amber-50 via-yellow-50 to-orange-50 hover:from-amber-100 hover:via-yellow-100 hover:to-orange-100 transition-all px-4 py-3 text-left shadow-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:from-amber-50 disabled:hover:via-yellow-50 disabled:hover:to-orange-50"
       >
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center flex-shrink-0 shadow-md">
@@ -367,17 +475,50 @@ export default function LeadDetail() {
       {/* Lead info */}
       <div className="bg-white border rounded-xl p-4 mb-4 space-y-3">
         <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Lead Info</h3>
-        {[
-          { label: "Address", value: lead.address },
-          { label: "Mortgage Company", value: lead.mortgageCompany },
-          { label: "Loan Amount", value: lead.loanAmount },
-          { label: "Added", value: new Date(lead.createdAt).toLocaleDateString() },
-        ].map(({ label, value }) => value ? (
-          <div key={label}>
-            <p className="text-xs text-muted-foreground">{label}</p>
-            <p className="text-sm text-foreground">{value}</p>
+        {draft ? (
+          <div className="space-y-3">
+            <div>
+              <Label className="text-xs text-muted-foreground mb-1 block">Address</Label>
+              <Input
+                value={draft.address}
+                onChange={(e) => setDraft({ ...draft, address: e.target.value })}
+                placeholder="123 Main St, City, State"
+              />
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground mb-1 block">Mortgage Company</Label>
+              <Input
+                value={draft.mortgageCompany}
+                onChange={(e) => setDraft({ ...draft, mortgageCompany: e.target.value })}
+                placeholder="Lender name"
+              />
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground mb-1 block">Loan Amount</Label>
+              <Input
+                value={draft.loanAmount}
+                onChange={(e) => setDraft({ ...draft, loanAmount: e.target.value })}
+                placeholder="$250,000"
+              />
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Added</p>
+              <p className="text-sm text-foreground">{new Date(lead.createdAt).toLocaleDateString()}</p>
+            </div>
           </div>
-        ) : null)}
+        ) : (
+          [
+            { label: "Address", value: lead.address },
+            { label: "Mortgage Company", value: lead.mortgageCompany },
+            { label: "Loan Amount", value: lead.loanAmount },
+            { label: "Added", value: new Date(lead.createdAt).toLocaleDateString() },
+          ].map(({ label, value }) => value ? (
+            <div key={label}>
+              <p className="text-xs text-muted-foreground">{label}</p>
+              <p className="text-sm text-foreground">{value}</p>
+            </div>
+          ) : null)
+        )}
       </div>
 
       {/* Insurance / Customer / Policy / Health */}
