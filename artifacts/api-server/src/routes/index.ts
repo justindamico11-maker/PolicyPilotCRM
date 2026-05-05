@@ -11,6 +11,8 @@ import twilioRouter from "./twilio";
 import aiRouter from "./ai";
 import appointmentsRouter from "./appointments";
 import activityRouter from "./activity";
+import teamsRouter from "./teams";
+import notesRouter from "./notes";
 
 declare global {
   namespace Express {
@@ -48,5 +50,7 @@ router.use(callRouter);
 router.use(aiRouter);
 router.use(appointmentsRouter);
 router.use(activityRouter);
+router.use(teamsRouter);
+router.use(notesRouter);
 
 export default router;

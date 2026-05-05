@@ -1,8 +1,10 @@
 import { Router } from "express";
 import twilio from "twilio";
-import { db, leadActivity } from "@workspace/db";
+import { eq, and, inArray } from "drizzle-orm";
+import { db, leadActivity, leads } from "@workspace/db";
 import { logger } from "../lib/logger";
 import { twilioRateLimit } from "../middleware/rateLimit";
+import { getVisibleUserIds } from "../lib/team";
 
 const router = Router();
 
@@ -19,6 +21,20 @@ router.post(
     if (!to || !message) {
       res.status(400).json({ error: "to and message are required" });
       return;
+    }
+
+    // If a leadId is provided, verify the caller can act on that lead
+    if (leadId) {
+      const userId = req.userId!;
+      const visibleIds = await getVisibleUserIds(userId);
+      const [lead] = await db
+        .select({ id: leads.id })
+        .from(leads)
+        .where(and(eq(leads.id, leadId), inArray(leads.userId, visibleIds)));
+      if (!lead) {
+        res.status(404).json({ error: "Lead not found" });
+        return;
+      }
     }
 
     const accountSid = process.env["TWILIO_ACCOUNT_SID"];

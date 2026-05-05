@@ -1,9 +1,10 @@
 import { Router } from "express";
 import twilio from "twilio";
-import { eq } from "drizzle-orm";
-import { db, leadActivity, templates } from "@workspace/db";
+import { eq, and, inArray } from "drizzle-orm";
+import { db, leadActivity, templates, leads } from "@workspace/db";
 import { logger } from "../lib/logger";
 import { twilioRateLimit } from "../middleware/rateLimit";
+import { getVisibleUserIds } from "../lib/team";
 
 const router = Router();
 
@@ -37,6 +38,20 @@ router.post(
 
     // Prefer per-user agentPhone from DB, fall back to env var
     const userId = req.userId!;
+
+    // If a leadId is provided, verify the caller can act on that lead
+    if (leadId) {
+      const visibleIds = await getVisibleUserIds(userId);
+      const [lead] = await db
+        .select({ id: leads.id })
+        .from(leads)
+        .where(and(eq(leads.id, leadId), inArray(leads.userId, visibleIds)));
+      if (!lead) {
+        res.status(404).json({ error: "Lead not found" });
+        return;
+      }
+    }
+
     const [userSettings] = await db.select({ agentPhone: templates.agentPhone }).from(templates).where(eq(templates.id, userId));
     const agentPhone = userSettings?.agentPhone || process.env["AGENT_PHONE_NUMBER"];
 

@@ -1,9 +1,10 @@
 import { Router } from "express";
-import { eq, ilike, or, and } from "drizzle-orm";
+import { eq, ilike, or, and, inArray } from "drizzle-orm";
 import { db, leads, LEAD_STAGES } from "@workspace/db";
 import type { LeadStage } from "@workspace/db";
 import { randomUUID } from "crypto";
 import { logger } from "../lib/logger";
+import { getVisibleUserIds } from "../lib/team";
 
 const router = Router();
 
@@ -21,8 +22,10 @@ router.get("/leads", async (req, res) => {
       return;
     }
 
+    const visibleIds = await getVisibleUserIds(userId);
+
     let query = db.select().from(leads).$dynamic();
-    const conditions = [eq(leads.userId, userId)];
+    const conditions = [inArray(leads.userId, visibleIds)];
     if (stage) conditions.push(eq(leads.stage, stage as LeadStage));
     if (search) {
       conditions.push(
@@ -133,6 +136,7 @@ router.post("/leads/bulk-sms", async (req, res) => {
       res.json({ sent: 0, failed: leadIds.length, error: "Twilio not configured" });
       return;
     }
+    const visibleIds = await getVisibleUserIds(userId);
     const twilio = (await import("twilio")).default;
     const client = twilio(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN);
     let sent = 0;
@@ -141,7 +145,7 @@ router.post("/leads/bulk-sms", async (req, res) => {
     for (const leadId of leadIds) {
       try {
         const [lead] = await db.select().from(leads).where(
-          and(eq(leads.id, leadId), eq(leads.userId, userId))
+          and(eq(leads.id, leadId), inArray(leads.userId, visibleIds))
         );
         if (!lead) { failed++; continue; }
         await client.messages.create({ body: message, to: lead.phone, from: TWILIO_FROM_NUMBER });
@@ -162,8 +166,9 @@ router.post("/leads/bulk-sms", async (req, res) => {
 router.get("/leads/:id", async (req, res) => {
   try {
     const userId = req.userId!;
+    const visibleIds = await getVisibleUserIds(userId);
     const [lead] = await db.select().from(leads).where(
-      and(eq(leads.id, req.params.id), eq(leads.userId, userId))
+      and(eq(leads.id, req.params.id), inArray(leads.userId, visibleIds))
     );
     if (!lead) { res.status(404).json({ error: "Lead not found" }); return; }
     res.json(serializeLead(lead));
@@ -195,10 +200,11 @@ router.put("/leads/:id", async (req, res) => {
     if (body.smsSent !== undefined) update.smsSent = Boolean(body.smsSent);
     if (body.called !== undefined) update.called = Boolean(body.called);
 
+    const visibleIds = await getVisibleUserIds(userId);
     const [lead] = await db
       .update(leads)
       .set(update)
-      .where(and(eq(leads.id, req.params.id), eq(leads.userId, userId)))
+      .where(and(eq(leads.id, req.params.id), inArray(leads.userId, visibleIds)))
       .returning();
     if (!lead) { res.status(404).json({ error: "Lead not found" }); return; }
     res.json(serializeLead(lead));
@@ -211,8 +217,9 @@ router.put("/leads/:id", async (req, res) => {
 router.delete("/leads/:id", async (req, res) => {
   try {
     const userId = req.userId!;
+    const visibleIds = await getVisibleUserIds(userId);
     await db.delete(leads).where(
-      and(eq(leads.id, req.params.id), eq(leads.userId, userId))
+      and(eq(leads.id, req.params.id), inArray(leads.userId, visibleIds))
     );
     res.json({ success: true });
   } catch (err) {

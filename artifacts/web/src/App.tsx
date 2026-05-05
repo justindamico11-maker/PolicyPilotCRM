@@ -10,6 +10,7 @@ import LeadDetail from "@/pages/LeadDetail";
 import ImportPage from "@/pages/Import";
 import AppointmentsPage from "@/pages/Appointments";
 import SettingsPage from "@/pages/Settings";
+import TeamPage from "@/pages/Team";
 import NotFound from "@/pages/not-found";
 import LandingPage from "@/pages/Landing";
 
@@ -138,6 +139,7 @@ function AuthenticatedApp() {
             <Route path="/leads/:id" component={LeadDetail} />
             <Route path="/import" component={ImportPage} />
             <Route path="/appointments" component={AppointmentsPage} />
+            <Route path="/team" component={TeamPage} />
             <Route path="/settings" component={SettingsPage} />
             <Route component={NotFound} />
           </Switch>

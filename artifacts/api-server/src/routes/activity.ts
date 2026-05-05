@@ -1,6 +1,7 @@
 import { Router } from "express";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, inArray } from "drizzle-orm";
 import { db, leads, leadActivity } from "@workspace/db";
+import { getVisibleUserIds } from "../lib/team";
 
 const router = Router();
 
@@ -8,11 +9,12 @@ router.get("/leads/:id/activity", async (req, res) => {
   try {
     const userId = req.userId!;
     const leadId = req.params.id;
+    const visibleIds = await getVisibleUserIds(userId);
 
     const [lead] = await db
       .select({ id: leads.id })
       .from(leads)
-      .where(and(eq(leads.id, leadId), eq(leads.userId, userId)));
+      .where(and(eq(leads.id, leadId), inArray(leads.userId, visibleIds)));
 
     if (!lead) {
       res.status(404).json({ error: "Lead not found" });

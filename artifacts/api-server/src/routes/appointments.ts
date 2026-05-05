@@ -1,9 +1,10 @@
 import { Router } from "express";
 import { db, appointments } from "@workspace/db";
-import { eq, gte, and } from "drizzle-orm";
+import { eq, gte, and, inArray } from "drizzle-orm";
 import twilio from "twilio";
 import { logger } from "../lib/logger";
 import { twilioRateLimit } from "../middleware/rateLimit";
+import { getVisibleUserIds } from "../lib/team";
 
 const router = Router();
 
@@ -12,8 +13,9 @@ const router = Router();
 router.get("/appointments", async (req, res) => {
   try {
     const userId = req.userId!;
+    const visibleIds = await getVisibleUserIds(userId);
     const rows = await db.select().from(appointments)
-      .where(eq(appointments.userId, userId))
+      .where(inArray(appointments.userId, visibleIds))
       .orderBy(appointments.date);
     res.json(rows.map(serialize));
   } catch (err) {
@@ -59,8 +61,9 @@ router.delete("/appointments/:id", async (req, res) => {
   try {
     const userId = req.userId!;
     const id = String(req.params["id"]);
+    const visibleIds = await getVisibleUserIds(userId);
     await db.delete(appointments).where(
-      and(eq(appointments.id, id), eq(appointments.userId, userId))
+      and(eq(appointments.id, id), inArray(appointments.userId, visibleIds))
     );
     res.json({ success: true });
   } catch (err) {

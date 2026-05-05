@@ -6,6 +6,7 @@ import {
   Settings,
   BarChart3,
   LogOut,
+  UsersRound,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useGetPipelineStats } from "@workspace/api-client-react";
@@ -15,6 +16,7 @@ const NAV = [
   { href: "/", label: "Pipeline", icon: BarChart3 },
   { href: "/appointments", label: "Appointments", icon: Calendar },
   { href: "/import", label: "Import Leads", icon: Upload },
+  { href: "/team", label: "Team", icon: UsersRound },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 

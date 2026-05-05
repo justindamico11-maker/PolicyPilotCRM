@@ -1,16 +1,18 @@
 import { Router } from "express";
 import { db, leads, appointments } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
+import { getVisibleUserIds } from "../lib/team";
 
 const router = Router();
 
 router.get("/stats", async (req, res) => {
   try {
     const userId = req.userId!;
+    const visibleIds = await getVisibleUserIds(userId);
     const allLeads = await db
       .select({ stage: leads.stage, isContact: leads.isContact })
       .from(leads)
-      .where(eq(leads.userId, userId));
+      .where(inArray(leads.userId, visibleIds));
     const total = allLeads.length;
     const byStage: Record<string, number> = {};
     let contacts = 0;
@@ -24,7 +26,7 @@ router.get("/stats", async (req, res) => {
     const appts = await db
       .select({ date: appointments.date })
       .from(appointments)
-      .where(eq(appointments.userId, userId));
+      .where(inArray(appointments.userId, visibleIds));
     const appointmentsThisWeek = appts.filter(a => {
       const d = a.date.split("T")[0];
       return d >= today && d <= weekFromNow.toISOString().split("T")[0];

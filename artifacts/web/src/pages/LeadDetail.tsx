@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParams, useLocation } from "wouter";
-import { ArrowLeft, Phone, MessageSquare, Calendar, UserCheck, Trash2, Save, PhoneIncoming, PhoneOutgoing, MessageCircle } from "lucide-react";
+import { ArrowLeft, Phone, MessageSquare, Calendar, UserCheck, Trash2, Save, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   useGetLead,
   getGetLeadQueryKey,
@@ -31,6 +31,15 @@ type ActivityEntry = {
   content: string | null;
   fromPhone: string | null;
   success: boolean;
+  createdAt: string;
+};
+
+type NoteEntry = {
+  id: number;
+  leadId: string;
+  authorUserId: string;
+  authorEmail: string;
+  content: string;
   createdAt: string;
 };
 
@@ -59,6 +68,7 @@ export default function LeadDetail() {
   const apptMut = useCreateAppointment();
 
   const [notes, setNotes] = useState<string | null>(null);
+  const [newNote, setNewNote] = useState("");
   const [smsMsg, setSmsMsg] = useState("");
   const [smsOpen, setSmsOpen] = useState(false);
   const [apptOpen, setApptOpen] = useState(false);
@@ -165,6 +175,34 @@ export default function LeadDetail() {
     refetchInterval: 30_000,
   });
 
+  const notesKey = ["lead-notes", id] as const;
+  const { data: leadNotes = [] } = useQuery<NoteEntry[]>({
+    queryKey: notesKey,
+    queryFn: () => customFetch(`/api/leads/${id}/notes`),
+    enabled: !!id,
+  });
+
+  const addNote = useMutation({
+    mutationFn: (content: string) =>
+      customFetch(`/api/leads/${id}/notes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content }),
+      }),
+    onSuccess: () => {
+      setNewNote("");
+      qc.invalidateQueries({ queryKey: notesKey });
+    },
+    onError: () => toast({ title: "Failed to add note", variant: "destructive" }),
+  });
+
+  const deleteNote = useMutation({
+    mutationFn: (noteId: number) =>
+      customFetch(`/api/leads/${id}/notes/${noteId}`, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: notesKey }),
+    onError: () => toast({ title: "Failed to delete note", variant: "destructive" }),
+  });
+
   const currentNotes = notes !== null ? notes : (lead.notes ?? "");
 
   return (
@@ -258,6 +296,86 @@ export default function LeadDetail() {
             <Save className="w-3 h-3 mr-1" />
             Save Notes
           </Button>
+        )}
+      </div>
+
+      {/* Shared Team Notes */}
+      <div className="bg-white border rounded-xl p-4 mb-4">
+        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-2">
+          <StickyNote className="w-4 h-4" />
+          Notes
+          <span className="text-xs font-normal normal-case text-muted-foreground/70">
+            ({leadNotes.length})
+          </span>
+        </h3>
+        <div className="flex gap-2 mb-3">
+          <Textarea
+            rows={2}
+            value={newNote}
+            onChange={(e) => setNewNote(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && newNote.trim()) {
+                addNote.mutate(newNote.trim());
+              }
+            }}
+            placeholder="Add a note for your team... (Cmd/Ctrl+Enter to save)"
+            className="resize-none flex-1 text-sm"
+          />
+          <Button
+            size="sm"
+            className="self-end"
+            onClick={() => addNote.mutate(newNote.trim())}
+            disabled={!newNote.trim() || addNote.isPending}
+          >
+            <Send className="w-4 h-4" />
+          </Button>
+        </div>
+        {leadNotes.length === 0 ? (
+          <p className="text-xs text-muted-foreground italic">
+            No notes yet. Add the first one above.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {leadNotes.map((n) => {
+              const initial = (n.authorEmail?.[0] ?? "?").toUpperCase();
+              return (
+                <div key={n.id} className="bg-muted/40 rounded-lg p-3 flex gap-3">
+                  <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary flex-shrink-0">
+                    {initial}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <p className="text-xs font-medium text-foreground truncate">
+                        {n.authorEmail || "Unknown"}
+                      </p>
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        <p className="text-xs text-muted-foreground">
+                          {new Date(n.createdAt).toLocaleString([], {
+                            month: "short",
+                            day: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </p>
+                        <button
+                          onClick={() => {
+                            if (confirm("Delete this note?")) deleteNote.mutate(n.id);
+                          }}
+                          className="text-muted-foreground hover:text-destructive transition-colors"
+                          aria-label="Delete note"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                    <p className="text-sm text-foreground whitespace-pre-wrap break-words">
+                      {n.content}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         )}
       </div>
 
