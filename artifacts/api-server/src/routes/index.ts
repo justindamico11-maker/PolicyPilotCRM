@@ -23,7 +23,7 @@ import aiDraftsRouter from "./aiDrafts";
 import messagesRouter from "./messages";
 import dashboardRouter from "./dashboard";
 import leadSpendRouter from "./lead_spend";
-import gmailRouter from "./gmail";
+import gmailRouter, { publicGmailRouter } from "./gmail";
 
 declare global {
   namespace Express {
@@ -43,6 +43,7 @@ router.use(sendblueRouter);
 // must be registered before the global requireAuth gate. CSRF is
 // covered by the HMAC-signed `state` we issued in /oauth/url.
 router.use(publicGoogleCalendarRouter);
+router.use(publicGmailRouter);
 
 function requireAuth(req: Request, res: Response, next: NextFunction) {
   const auth = getAuth(req);

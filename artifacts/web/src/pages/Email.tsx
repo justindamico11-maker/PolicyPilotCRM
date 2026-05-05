@@ -1,11 +1,13 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Mail, RefreshCw, ExternalLink, Inbox, AlertCircle } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLocation } from "wouter";
+import { ArrowLeft, Mail, RefreshCw, ExternalLink, Inbox, AlertCircle, LogOut } from "lucide-react";
 import { customFetch } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
-type GmailStatus = { connected: boolean; email?: string | null };
+type GmailStatus = { configured: boolean; connected: boolean; email: string | null };
 type GmailMessage = {
   id: string;
   threadId?: string | null;
@@ -24,7 +26,6 @@ type GmailMessageDetail = {
   body: string;
 };
 
-/** Pull a clean display name out of a "Name <addr>" header. */
 function fromName(raw: string): string {
   if (!raw) return "Unknown sender";
   const m = raw.match(/^(.*)<.*>$/);
@@ -47,11 +48,37 @@ function formatDate(raw: string): string {
 
 export default function Email() {
   const [openId, setOpenId] = useState<string | null>(null);
+  const [connecting, setConnecting] = useState(false);
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const qc = useQueryClient();
+
+  // After the OAuth round-trip Google bounces us back to /email?gmail=…
+  // — surface that as a toast and clean the query string.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const flag = url.searchParams.get("gmail");
+    if (!flag) return;
+    if (flag === "connected") {
+      toast({ title: "Gmail connected", description: "Loading your inbox…" });
+      qc.invalidateQueries({ queryKey: ["gmail"] });
+    } else if (flag === "denied") {
+      toast({ title: "Connection cancelled", variant: "destructive" });
+    } else {
+      toast({
+        title: "Gmail connection failed",
+        description: "Please try again.",
+        variant: "destructive",
+      });
+    }
+    url.searchParams.delete("gmail");
+    setLocation(url.pathname + (url.search ? url.search : ""), { replace: true });
+  }, [qc, setLocation, toast]);
 
   const status = useQuery<GmailStatus>({
     queryKey: ["gmail", "status"],
     queryFn: () => customFetch<GmailStatus>("/api/gmail/status"),
-    staleTime: 60_000,
+    staleTime: 30_000,
   });
 
   const list = useQuery<{ messages: GmailMessage[] }>({
@@ -69,13 +96,59 @@ export default function Email() {
     staleTime: 5 * 60_000,
   });
 
-  // Connection screen — agents who haven't linked Gmail yet land here.
-  // The actual OAuth happens in Replit's Auth pane, since the connector
-  // is shared at the workspace level.
+  async function startConnect() {
+    setConnecting(true);
+    try {
+      const { url } = await customFetch<{ url: string }>("/api/gmail/oauth/url", {
+        method: "POST",
+      });
+      window.location.href = url;
+    } catch (err) {
+      setConnecting(false);
+      toast({
+        title: "Couldn't start sign-in",
+        description: err instanceof Error ? err.message : "Try again",
+        variant: "destructive",
+      });
+    }
+  }
+
+  async function disconnect() {
+    try {
+      await customFetch("/api/gmail/disconnect", { method: "POST" });
+      qc.invalidateQueries({ queryKey: ["gmail"] });
+      setOpenId(null);
+      toast({ title: "Gmail disconnected" });
+    } catch (err) {
+      toast({
+        title: "Couldn't disconnect",
+        description: err instanceof Error ? err.message : "Try again",
+        variant: "destructive",
+      });
+    }
+  }
+
   if (status.isLoading) {
     return (
       <div className="flex items-center justify-center h-full text-sm text-muted-foreground">
         Checking Gmail connection…
+      </div>
+    );
+  }
+
+  if (status.data && !status.data.configured) {
+    return (
+      <div className="max-w-xl mx-auto p-8">
+        <div className="bg-card border rounded-xl p-8 text-center">
+          <AlertCircle className="w-8 h-8 mx-auto text-amber-500 mb-3" />
+          <h1 className="font-display text-xl text-foreground mb-2">
+            Gmail sign-in isn't configured
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Ask the admin to set <code>GOOGLE_CLIENT_ID</code> and{" "}
+            <code>GOOGLE_CLIENT_SECRET</code> on the server.
+          </p>
+        </div>
       </div>
     );
   }
@@ -87,24 +160,22 @@ export default function Email() {
           <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 mx-auto flex items-center justify-center mb-4">
             <Mail className="w-6 h-6" />
           </div>
-          <h1 className="font-display text-xl text-foreground mb-2">
-            Connect your Gmail
-          </h1>
+          <h1 className="font-display text-xl text-foreground mb-2">Connect your Gmail</h1>
           <p className="text-sm text-muted-foreground mb-6">
-            Sign in with your Google account so PolicyPilot can show your
-            inbox right here. Open the workspace Auth pane and connect the
-            Gmail integration, then come back and refresh.
+            Sign in with your Google account so PolicyPilot can show your inbox right here.
+            We only request read-only access to your email.
           </p>
-          <div className="flex gap-2 justify-center">
-            <Button
-              variant="outline"
-              onClick={() => status.refetch()}
-              disabled={status.isFetching}
-            >
-              <RefreshCw className={cn("w-4 h-4 mr-2", status.isFetching && "animate-spin")} />
-              I've connected — refresh
-            </Button>
-          </div>
+          <Button onClick={startConnect} disabled={connecting}>
+            {connecting ? (
+              <>
+                <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> Redirecting…
+              </>
+            ) : (
+              <>
+                <Mail className="w-4 h-4 mr-2" /> Sign in with Google
+              </>
+            )}
+          </Button>
         </div>
       </div>
     );
@@ -130,14 +201,13 @@ export default function Email() {
             {status.data.email ?? "Connected"}
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => list.refetch()}
-          disabled={list.isFetching}
-        >
+        <Button variant="outline" size="sm" onClick={() => list.refetch()} disabled={list.isFetching}>
           <RefreshCw className={cn("w-4 h-4 mr-2", list.isFetching && "animate-spin")} />
           Refresh
+        </Button>
+        <Button variant="ghost" size="sm" onClick={disconnect} title="Disconnect Gmail">
+          <LogOut className="w-4 h-4 mr-2" />
+          Disconnect
         </Button>
       </div>
 
@@ -151,9 +221,7 @@ export default function Email() {
             </div>
           ) : openMessage ? (
             <div className="max-w-3xl mx-auto bg-card border rounded-xl p-6">
-              <h2 className="font-display text-lg text-foreground mb-2">
-                {openMessage.subject}
-              </h2>
+              <h2 className="font-display text-lg text-foreground mb-2">{openMessage.subject}</h2>
               <div className="text-xs text-muted-foreground mb-1">
                 <span className="font-medium text-foreground">{fromName(openMessage.from)}</span>
                 <span className="opacity-70"> · {openMessage.from.match(/<(.*)>/)?.[1] ?? ""}</span>
@@ -183,7 +251,9 @@ export default function Email() {
       ) : (
         <div className="flex-1 overflow-y-auto">
           {list.isLoading ? (
-            <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">Loading inbox…</div>
+            <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">
+              Loading inbox…
+            </div>
           ) : list.error ? (
             <div className="flex flex-col items-center justify-center h-40 gap-2 text-sm text-rose-600">
               <AlertCircle className="w-5 h-5" />
@@ -229,9 +299,7 @@ export default function Email() {
                     >
                       {m.subject}
                     </div>
-                    <div className="text-xs text-muted-foreground truncate mt-0.5">
-                      {m.snippet}
-                    </div>
+                    <div className="text-xs text-muted-foreground truncate mt-0.5">{m.snippet}</div>
                   </div>
                   <div className="text-[11px] text-muted-foreground whitespace-nowrap pt-1">
                     {formatDate(m.date)}
