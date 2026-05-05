@@ -1072,19 +1072,16 @@ function OutreachCallsCard() {
               {isLoading ? "—" : calls.total}
             </span>
           </div>
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+          {/* Untagged removed per UX request — agents found the bucket
+              noisy. Untagged calls still exist in the underlying data
+              and roll into "All calls" in the breakdown page. */}
+          <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
             <CallChip icon={PhoneCall}     label="Contacted"    value={calls.contacted}      tone="emerald" testId="calls-contacted"  outcome="contacted"       period={period} />
             <CallChip icon={CalendarCheck} label="Appt set"     value={calls.appointmentSet} tone="amber"   testId="calls-appt"       outcome="appointment_set" period={period} />
             <CallChip icon={Voicemail}     label="Voicemail"    value={calls.voicemail}      tone="indigo"  testId="calls-voicemail"  outcome="voicemail"       period={period} />
             <CallChip icon={PhoneMissed}   label="No answer"    value={calls.noAnswer}       tone="slate"   testId="calls-no-answer"  outcome="no_answer"       period={period} />
             <CallChip icon={PhoneOff}      label="Wrong number" value={calls.wrongNumber}    tone="rose"    testId="calls-wrong"      outcome="wrong_number"    period={period} />
-            <CallChip icon={PhoneCall}     label="Untagged"     value={calls.untagged}       tone="muted"   testId="calls-untagged"   outcome="untagged"        period={period} />
           </div>
-          {calls.untagged > 0 && (
-            <p className="text-[11px] text-muted-foreground mt-3">
-              Tag the outcome on a lead's activity timeline to roll calls into the right bucket.
-            </p>
-          )}
         </div>
     </div>
   );

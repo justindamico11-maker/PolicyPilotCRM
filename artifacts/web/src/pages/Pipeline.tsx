@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { Link } from "wouter";
-import { Search, Phone, MessageSquare, ChevronRight, UserCheck, Plus, Send, Sparkles, Clock } from "lucide-react";
+import { Search, Phone, MessageSquare, ChevronRight, UserCheck, Plus, Send, Sparkles, Clock, Skull, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +18,7 @@ import {
   getGetPipelineStatsQueryKey,
   useBulkSms,
   useCreateLead,
+  useDeleteLead,
   customFetch,
 } from "@workspace/api-client-react";
 import type { Lead } from "@workspace/api-client-react";
@@ -66,7 +67,11 @@ export default function Pipeline() {
   const { toast } = useToast();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
+  // "All" + every pipeline stage live alongside a special "Dead" view.
+  // Dead leads are hidden from every other tab and only show up here,
+  // where each row gets a hard-delete button.
   const [activeStage, setActiveStage] = useState<string>("All");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkMsg, setBulkMsg] = useState("");
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -82,6 +87,7 @@ export default function Pipeline() {
   const { data: stats } = useGetPipelineStats();
   const bulkSmsMut = useBulkSms();
   const createLeadMut = useCreateLead();
+  const deleteLeadMut = useDeleteLead();
 
   // Pull the agent's scripts so the bulk SMS dialog can offer label-aware
   // pickers. This is enabled only while the dialog is open to avoid an extra
@@ -95,10 +101,44 @@ export default function Pipeline() {
   const freshScripts = scripts.filter((s) => s.category === "fresh_outreach" || s.category === "general");
   const agedScripts = scripts.filter((s) => s.category === "aged_outreach" || s.category === "general");
 
-  const filtered = useMemo(() =>
-    activeStage === "All" ? leads : leads.filter(l => l.stage === activeStage),
-    [leads, activeStage]
-  );
+  // Dead leads live in their own tab and never bleed into the regular
+  // pipeline filters. Everything else hides them by default.
+  const isDead = (l: Lead) => l.status === "dead";
+  const deadLeads = useMemo(() => leads.filter(isDead), [leads]);
+  const liveLeads = useMemo(() => leads.filter((l) => !isDead(l)), [leads]);
+  const showingDead = activeStage === "Dead";
+  // Stage counts derived locally from liveLeads (dead excluded) so the
+  // stats bar and the per-tab "(N)" badges always match the filtered list.
+  const liveStageCounts = useMemo(() => {
+    const acc: Record<string, number> = {};
+    for (const l of liveLeads) acc[l.stage] = (acc[l.stage] ?? 0) + 1;
+    return acc;
+  }, [liveLeads]);
+  const filtered = useMemo(() => {
+    if (showingDead) return deadLeads;
+    if (activeStage === "All") return liveLeads;
+    return liveLeads.filter((l) => l.stage === activeStage);
+  }, [showingDead, deadLeads, liveLeads, activeStage]);
+
+  const confirmTarget = confirmDeleteId
+    ? leads.find((l) => l.id === confirmDeleteId) ?? null
+    : null;
+
+  const deleteLead = (id: string) => {
+    deleteLeadMut.mutate(
+      { id },
+      {
+        onSuccess: () => {
+          toast({ title: "Lead deleted permanently" });
+          qc.invalidateQueries({ queryKey: getListLeadsQueryKey() });
+          qc.invalidateQueries({ queryKey: getGetPipelineStatsQueryKey() });
+          setConfirmDeleteId(null);
+        },
+        onError: () =>
+          toast({ title: "Failed to delete lead", variant: "destructive" }),
+      },
+    );
+  };
 
   const toggleSelect = (id: string) => {
     setSelected(prev => {
@@ -198,13 +238,15 @@ export default function Pipeline() {
         </div>
       </div>
 
-      {/* Stats bar */}
+      {/* Stats bar — counts derived from liveLeads so dead leads never
+          inflate stage totals. We keep the stats query around for any
+          future server-side rollups it provides. */}
       {stats && (
         <div className="border-b border-border bg-secondary/40 px-6 py-3 flex gap-8 overflow-x-auto">
           {STAGES.map(stage => (
             <div key={stage} className="flex-shrink-0">
               <div className="font-display text-lg text-foreground leading-none">
-                {stats.byStage?.[stage] ?? 0}
+                {liveStageCounts[stage] ?? 0}
               </div>
               <div className="text-[11px] text-muted-foreground whitespace-nowrap mt-1">
                 {stage}
@@ -214,27 +256,41 @@ export default function Pipeline() {
         </div>
       )}
 
-      {/* Stage filter tabs */}
+      {/* Stage filter tabs — "Dead" sits at the end as a separate folder
+          for leads marked dead on their profile page. */}
       <div className="border-b border-border bg-card px-6 flex gap-1 overflow-x-auto">
-        {["All", ...STAGES].map(stage => (
-          <button
-            key={stage}
-            onClick={() => setActiveStage(stage)}
-            className={`relative px-3 py-3 text-sm whitespace-nowrap transition-colors ${
-              activeStage === stage
-                ? "text-primary font-medium"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {stage}
-            {stage !== "All" && stats?.byStage?.[stage] !== undefined && (
-              <span className="ml-1.5 text-xs opacity-60">({stats.byStage[stage]})</span>
-            )}
-            {activeStage === stage && (
-              <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-primary rounded-full" />
-            )}
-          </button>
-        ))}
+        {["All", ...STAGES, "Dead"].map(stage => {
+          const isDeadTab = stage === "Dead";
+          const count = isDeadTab
+            ? deadLeads.length
+            : stage === "All"
+              ? undefined
+              : liveStageCounts[stage];
+          return (
+            <button
+              key={stage}
+              onClick={() => setActiveStage(stage)}
+              className={`relative px-3 py-3 text-sm whitespace-nowrap transition-colors flex items-center gap-1.5 ${
+                activeStage === stage
+                  ? isDeadTab ? "text-rose-700 font-medium" : "text-primary font-medium"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {isDeadTab && <Skull className="w-3.5 h-3.5" />}
+              {stage}
+              {count !== undefined && (
+                <span className="text-xs opacity-60">({count})</span>
+              )}
+              {activeStage === stage && (
+                <span
+                  className={`absolute left-0 right-0 -bottom-px h-[2px] rounded-full ${
+                    isDeadTab ? "bg-rose-500" : "bg-primary"
+                  }`}
+                />
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {/* Lead list */}
@@ -243,16 +299,32 @@ export default function Pipeline() {
           <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">Loading...</div>
         ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-40 gap-2">
-            <p className="text-muted-foreground text-sm">No leads in this stage</p>
+            <p className="text-muted-foreground text-sm">
+              {showingDead ? "No dead leads — nothing to clean up." : "No leads in this stage"}
+            </p>
           </div>
         ) : (
           <div className="divide-y">
+            {showingDead && (
+              <div className="px-6 py-2.5 bg-rose-50/60 border-b border-rose-100 flex items-center gap-2 text-xs text-rose-700">
+                <Skull className="w-3.5 h-3.5" />
+                Dead leads are hidden from every other tab. Deleting from
+                here removes the lead and its history permanently.
+              </div>
+            )}
             {filtered.map((lead: Lead) => (
-              <div key={lead.id} className="flex items-center gap-4 px-6 py-4 hover:bg-muted/30 transition-colors group">
-                <Checkbox
-                  checked={selected.has(lead.id)}
-                  onCheckedChange={() => toggleSelect(lead.id)}
-                />
+              <div
+                key={lead.id}
+                className={`flex items-center gap-4 px-6 py-4 transition-colors group ${
+                  showingDead ? "hover:bg-rose-50/40 opacity-90" : "hover:bg-muted/30"
+                }`}
+              >
+                {!showingDead && (
+                  <Checkbox
+                    checked={selected.has(lead.id)}
+                    onCheckedChange={() => toggleSelect(lead.id)}
+                  />
+                )}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-0.5">
                     <span className="font-medium text-foreground truncate">{lead.name}</span>
@@ -272,25 +344,45 @@ export default function Pipeline() {
                   )}
                 </div>
                 <div className="flex items-center gap-3">
-                  {lead.freshness === "aged" ? (
-                    <span className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-full border border-amber-200 bg-amber-50 text-amber-700 font-medium">
-                      <Clock className="w-3 h-3" />
-                      Aged
+                  {showingDead ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-full border border-rose-200 bg-rose-50 text-rose-700 font-medium">
+                      <Skull className="w-3 h-3" /> Dead
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 font-medium">
-                      <Sparkles className="w-3 h-3" />
-                      Fresh
-                    </span>
+                    <>
+                      {lead.freshness === "aged" ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-full border border-amber-200 bg-amber-50 text-amber-700 font-medium">
+                          <Clock className="w-3 h-3" />
+                          Aged
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 font-medium">
+                          <Sparkles className="w-3 h-3" />
+                          Fresh
+                        </span>
+                      )}
+                      <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${STAGE_COLORS[lead.stage] ?? "bg-gray-100 text-gray-600"}`}>
+                        {lead.stage}
+                      </span>
+                    </>
                   )}
-                  <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${STAGE_COLORS[lead.stage] ?? "bg-gray-100 text-gray-600"}`}>
-                    {lead.stage}
-                  </span>
                   <Link href={`/leads/${lead.id}`}>
-                    <a className="opacity-0 group-hover:opacity-100 transition-opacity">
+                    <a className="opacity-0 group-hover:opacity-100 transition-opacity" title="Open lead">
                       <ChevronRight className="w-5 h-5 text-muted-foreground" />
                     </a>
                   </Link>
+                  {showingDead && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-muted-foreground hover:text-rose-700 hover:bg-rose-100"
+                      onClick={() => setConfirmDeleteId(lead.id)}
+                      title="Delete permanently"
+                      data-testid={`lead-delete-${lead.id}`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  )}
                 </div>
               </div>
             ))}
@@ -438,6 +530,43 @@ export default function Pipeline() {
             <Button variant="outline" onClick={() => setAddOpen(false)}>Cancel</Button>
             <Button onClick={addLead} disabled={createLeadMut.isPending || !newLead.name || !newLead.phone}>
               {createLeadMut.isPending ? "Adding..." : "Add Lead"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Hard-delete confirmation. Only reachable from the Dead tab so
+          the agent has to consciously declare the lead dead before they
+          can wipe it. */}
+      <Dialog
+        open={confirmDeleteId !== null}
+        onOpenChange={(open) => !open && setConfirmDeleteId(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete this lead?</DialogTitle>
+            <DialogDescription>
+              {confirmTarget
+                ? `${confirmTarget.name} will be removed permanently along with every call, message, note, and appointment tied to them. This can't be undone.`
+                : "This lead and its full history will be removed permanently."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setConfirmDeleteId(null)}
+              disabled={deleteLeadMut.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => confirmDeleteId && deleteLead(confirmDeleteId)}
+              disabled={deleteLeadMut.isPending}
+              data-testid="lead-delete-confirm"
+            >
+              <Trash2 className="w-4 h-4 mr-1.5" />
+              {deleteLeadMut.isPending ? "Deleting…" : "Delete permanently"}
             </Button>
           </DialogFooter>
         </DialogContent>
