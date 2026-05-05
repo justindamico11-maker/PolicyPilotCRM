@@ -450,11 +450,16 @@ export default function HomePage() {
               <div className="flex items-center gap-2">
                 <Trophy className="w-4 h-4 text-amber-600" />
                 <h2 className="text-sm font-semibold text-foreground">
-                  Your Cut
+                  Your Commission
                 </h2>
               </div>
-              <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
-                {summary.commissionPercent}% commission
+              <span className="inline-flex items-baseline gap-1 px-2 py-1 rounded-md bg-amber-100 text-amber-800 border border-amber-200">
+                <span className="text-base font-bold tabular-nums leading-none">
+                  {summary.commissionPercent}%
+                </span>
+                <span className="text-[10px] uppercase tracking-wide font-medium opacity-80">
+                  rate
+                </span>
               </span>
             </div>
             <p className="text-xs text-muted-foreground mb-3">
@@ -467,37 +472,19 @@ export default function HomePage() {
               {isLoading ? "—" : fmtMoney(summary.yourCut)}
             </div>
 
-            {/* Inline commission editor. Sits right under the headline
-                so it's directly attached to the percentage shown
-                above. All buttons stopPropagation so clicks here do
-                not open the breakdown dialog. */}
+            {/* Inline commission editor. Compact single-row layout so
+                it doesn't dominate the card — the headline chip carries
+                the prominent percentage now. All buttons stopPropagation
+                so clicks here don't open the breakdown dialog. */}
             <div
-              className="mt-4 rounded-lg border bg-muted/30 p-3"
+              className="mt-3 flex items-center gap-2 text-xs text-muted-foreground"
               onClick={(e) => e.stopPropagation()}
               onKeyDown={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between mb-2">
-                <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  Commission rate
-                </div>
-                {!editingPct && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-7"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setEditingPct(true);
-                    }}
-                    data-testid="commission-edit"
-                  >
-                    <Pencil className="w-3 h-3 mr-1" /> Edit
-                  </Button>
-                )}
-              </div>
               {editingPct ? (
-                <div className="flex items-center gap-2">
-                  <div className="relative flex-1">
+                <>
+                  <span className="uppercase tracking-wide text-[10px]">Rate</span>
+                  <div className="relative w-20">
                     <Input
                       type="number"
                       min={0}
@@ -506,17 +493,17 @@ export default function HomePage() {
                       value={pctDraft}
                       onChange={(e) => setPctDraft(e.target.value)}
                       disabled={savingPct}
-                      className="pr-8 h-8"
+                      className="pr-6 h-7 text-sm"
                       data-testid="commission-input"
                       onClick={(e) => e.stopPropagation()}
                     />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground pointer-events-none">
+                    <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none">
                       %
                     </span>
                   </div>
                   <Button
-                    size="sm"
-                    className="h-8"
+                    size="icon"
+                    className="h-7 w-7"
                     onClick={(e) => {
                       e.stopPropagation();
                       savePct();
@@ -524,12 +511,12 @@ export default function HomePage() {
                     disabled={savingPct}
                     data-testid="commission-save"
                   >
-                    <Check className="w-4 h-4" />
+                    <Check className="w-3.5 h-3.5" />
                   </Button>
                   <Button
-                    size="sm"
+                    size="icon"
                     variant="outline"
-                    className="h-8"
+                    className="h-7 w-7"
                     onClick={(e) => {
                       e.stopPropagation();
                       setEditingPct(false);
@@ -537,19 +524,22 @@ export default function HomePage() {
                     }}
                     disabled={savingPct}
                   >
-                    <X className="w-4 h-4" />
+                    <X className="w-3.5 h-3.5" />
                   </Button>
-                </div>
+                </>
               ) : (
-                <div className="flex items-baseline gap-1">
-                  <span className="text-2xl font-bold text-foreground tabular-nums">
-                    {summary.commissionPercent}
-                  </span>
-                  <span className="text-sm text-muted-foreground">%</span>
-                  <span className="ml-2 text-[11px] text-muted-foreground">
-                    of every net annual premium dollar
-                  </span>
-                </div>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setEditingPct(true);
+                  }}
+                  data-testid="commission-edit"
+                >
+                  <Pencil className="w-3 h-3" />
+                  Edit commission rate
+                </button>
               )}
             </div>
 
