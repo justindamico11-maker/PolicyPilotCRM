@@ -600,6 +600,12 @@ components:
           type: string
           nullable: true
           description: ISO timestamp when the lead was marked cancelled.
+        policyNumber:
+          type: string
+          description: Policy number on the underlying insurance policy. Searchable from the dashboard.
+        ssnLast4:
+          type: string
+          description: Last 4 digits of the lead's SSN. Searchable from the dashboard.
         createdAt:
           type: string
         updatedAt:

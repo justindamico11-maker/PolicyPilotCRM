@@ -64,6 +64,18 @@ export const ListLeadsResponseItem = zod.object({
     .string()
     .nullish()
     .describe("ISO timestamp when the lead was marked cancelled."),
+  policyNumber: zod
+    .string()
+    .optional()
+    .describe(
+      "Policy number on the underlying insurance policy. Searchable from the dashboard.",
+    ),
+  ssnLast4: zod
+    .string()
+    .optional()
+    .describe(
+      "Last 4 digits of the lead's SSN. Searchable from the dashboard.",
+    ),
   createdAt: zod.string(),
   updatedAt: zod.string(),
 });
@@ -193,6 +205,18 @@ export const GetLeadResponse = zod.object({
     .string()
     .nullish()
     .describe("ISO timestamp when the lead was marked cancelled."),
+  policyNumber: zod
+    .string()
+    .optional()
+    .describe(
+      "Policy number on the underlying insurance policy. Searchable from the dashboard.",
+    ),
+  ssnLast4: zod
+    .string()
+    .optional()
+    .describe(
+      "Last 4 digits of the lead's SSN. Searchable from the dashboard.",
+    ),
   createdAt: zod.string(),
   updatedAt: zod.string(),
 });
@@ -259,6 +283,18 @@ export const UpdateLeadResponse = zod.object({
     .string()
     .nullish()
     .describe("ISO timestamp when the lead was marked cancelled."),
+  policyNumber: zod
+    .string()
+    .optional()
+    .describe(
+      "Policy number on the underlying insurance policy. Searchable from the dashboard.",
+    ),
+  ssnLast4: zod
+    .string()
+    .optional()
+    .describe(
+      "Last 4 digits of the lead's SSN. Searchable from the dashboard.",
+    ),
   createdAt: zod.string(),
   updatedAt: zod.string(),
 });
@@ -327,6 +363,18 @@ export const MarkLeadSaleResponse = zod.object({
     .string()
     .nullish()
     .describe("ISO timestamp when the lead was marked cancelled."),
+  policyNumber: zod
+    .string()
+    .optional()
+    .describe(
+      "Policy number on the underlying insurance policy. Searchable from the dashboard.",
+    ),
+  ssnLast4: zod
+    .string()
+    .optional()
+    .describe(
+      "Last 4 digits of the lead's SSN. Searchable from the dashboard.",
+    ),
   createdAt: zod.string(),
   updatedAt: zod.string(),
 });

@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { eq, ilike, or, and, inArray } from "drizzle-orm";
+import { eq, ilike, or, and, inArray, sql } from "drizzle-orm";
 import { db, leads, callScripts, leadActivity, LEAD_STAGES, LEAD_FRESHNESS, LEAD_STATUSES } from "@workspace/db";
 import type { LeadStage, LeadFreshness, LeadStatus } from "@workspace/db";
 import { randomUUID } from "crypto";
@@ -54,11 +54,25 @@ router.get("/leads", async (req, res) => {
     const conditions = [inArray(leads.userId, visibleIds)];
     if (stage) conditions.push(eq(leads.stage, stage as LeadStage));
     if (search) {
+      // Global lead search — used by the Pipeline filter input and the
+      // Dashboard top-right search bar. We match across the most common
+      // "I know one thing about this lead" lookups: name, phone, address,
+      // policy number, and last-4 SSN.
+      //
+      // For phone numbers, strip non-digits from both the query and the
+      // stored value so "(555) 123-4567" is found by typing "5551234567".
+      // ssnLast4 is matched as ILIKE so a partial "12" still hits.
+      const digitsOnly = search.replace(/\D+/g, "");
+      const phoneClause = digitsOnly.length >= 3
+        ? sql`regexp_replace(${leads.phone}, '\\D', '', 'g') ILIKE ${`%${digitsOnly}%`}`
+        : ilike(leads.phone, `%${search}%`);
       conditions.push(
         or(
           ilike(leads.name, `%${search}%`),
-          ilike(leads.phone, `%${search}%`),
+          phoneClause,
           ilike(leads.address, `%${search}%`),
+          ilike(leads.policyNumber, `%${search}%`),
+          ilike(leads.ssnLast4, `%${search}%`),
         )!,
       );
     }

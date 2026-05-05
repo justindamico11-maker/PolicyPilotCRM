@@ -27,6 +27,10 @@ export interface Lead {
   soldAt?: string | null;
   /** ISO timestamp when the lead was marked cancelled. */
   cancelledAt?: string | null;
+  /** Policy number on the underlying insurance policy. Searchable from the dashboard. */
+  policyNumber?: string;
+  /** Last 4 digits of the lead's SSN. Searchable from the dashboard. */
+  ssnLast4?: string;
   createdAt: string;
   updatedAt: string;
 }

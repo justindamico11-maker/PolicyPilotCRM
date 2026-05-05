@@ -1,0 +1,159 @@
+import { useEffect, useRef, useState } from "react";
+import { useLocation } from "wouter";
+import { Search, X, Loader2 } from "lucide-react";
+import { useListLeads, getListLeadsQueryKey } from "@workspace/api-client-react";
+import { cn } from "@/lib/utils";
+
+/**
+ * Global lead lookup — lives in the dashboard header. The agent often
+ * gets a callback knowing only one detail (a phone number, a policy
+ * number, the client's name, or the last 4 of their SSN). This bar
+ * lets them jump straight to the lead from anywhere on the dashboard
+ * without having to open the full pipeline page first.
+ *
+ * UX:
+ * - 250ms debounce so we don't fire a query on every keystroke.
+ * - Results render in a floating dropdown directly below the input.
+ * - Clicking a result navigates to /leads/:id and closes the panel.
+ * - Escape clears, Enter on the first result navigates.
+ * - Input only fires the query when there are 2+ characters so we
+ *   don't hammer the API on a single accidental keystroke.
+ */
+export default function GlobalLeadSearch() {
+  const [, navigate] = useLocation();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Debounce so we don't fire the API on every keystroke.
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(query.trim()), 250);
+    return () => clearTimeout(t);
+  }, [query]);
+
+  // Close the dropdown on outside click — keeps the rest of the
+  // dashboard interactive without a click-trap.
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
+
+  const enabled = debounced.length >= 2;
+  const { data: leads = [], isFetching } = useListLeads(
+    enabled ? { search: debounced } : undefined,
+    {
+      query: {
+        enabled,
+        // Keep results around briefly so reopening the dropdown after a
+        // quick mouse-out feels instant.
+        staleTime: 15_000,
+        queryKey: getListLeadsQueryKey(enabled ? { search: debounced } : undefined),
+      },
+    },
+  );
+
+  const results = leads.slice(0, 8);
+
+  const go = (id: string) => {
+    setQuery("");
+    setDebounced("");
+    setOpen(false);
+    navigate(`/leads/${id}`);
+  };
+
+  return (
+    <div ref={wrapRef} className="relative w-full sm:w-72">
+      <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+      <input
+        ref={inputRef}
+        type="text"
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            setQuery("");
+            setOpen(false);
+            inputRef.current?.blur();
+          } else if (e.key === "Enter" && results[0]) {
+            go(results[0].id);
+          }
+        }}
+        placeholder="Search name, phone, policy #, last 4 SSN…"
+        className={cn(
+          "w-full h-9 pl-9 pr-9 text-sm rounded-md border bg-card",
+          "placeholder:text-muted-foreground/70",
+          "focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent",
+        )}
+        data-testid="global-lead-search"
+        autoComplete="off"
+      />
+      {query && (
+        <button
+          type="button"
+          onClick={() => {
+            setQuery("");
+            setDebounced("");
+            inputRef.current?.focus();
+          }}
+          className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground"
+          aria-label="Clear search"
+        >
+          {isFetching ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <X className="w-3.5 h-3.5" />
+          )}
+        </button>
+      )}
+
+      {open && enabled && (
+        <div
+          className="absolute z-50 mt-1 w-full sm:w-[28rem] right-0 rounded-md border bg-popover shadow-lg overflow-hidden"
+          data-testid="global-lead-search-results"
+        >
+          {results.length === 0 ? (
+            <div className="px-3 py-4 text-xs text-muted-foreground text-center">
+              {isFetching ? "Searching…" : "No leads match that search."}
+            </div>
+          ) : (
+            <ul className="max-h-80 overflow-y-auto divide-y">
+              {results.map((l) => (
+                <li key={l.id}>
+                  <button
+                    type="button"
+                    onClick={() => go(l.id)}
+                    className="w-full text-left px-3 py-2.5 hover:bg-accent transition-colors flex items-center justify-between gap-3"
+                    data-testid={`global-lead-search-result-${l.id}`}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium truncate">{l.name}</p>
+                      <p className="text-[11px] text-muted-foreground truncate">
+                        {[l.phone, l.policyNumber, l.ssnLast4 ? `SSN •${l.ssnLast4}` : null]
+                          .filter(Boolean)
+                          .join(" · ") || l.address || "No contact info"}
+                      </p>
+                    </div>
+                    <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-muted text-muted-foreground flex-shrink-0">
+                      {l.stage}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

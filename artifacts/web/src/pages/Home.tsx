@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { Link } from "wouter";
+import GlobalLeadSearch from "@/components/GlobalLeadSearch";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   TrendingUp,
@@ -201,7 +202,11 @@ export default function HomePage() {
             Track sold policies, cancellations, and your commission.
           </p>
         </div>
+        {/* Top-right cluster: global lead search + period picker. The
+            search lets the agent jump to a lead by name, phone, policy
+            number, or last-4 SSN from anywhere on the dashboard. */}
         <div className="flex items-center gap-2 flex-wrap">
+          <GlobalLeadSearch />
           {/* Period dropdown — only meaningful in live mode. While a
               historical month is picked we render a stepper instead so
               the agent's mental model stays consistent. */}
