@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, createContext, useContext, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import GlobalLeadSearch from "@/components/GlobalLeadSearch";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -245,6 +245,7 @@ export default function HomePage() {
   };
 
   return (
+    <ActivityProvider>
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       {/* Page header */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
@@ -327,6 +328,12 @@ export default function HomePage() {
           )}
         </div>
       </div>
+
+      {/* Outreach Activity — Phone Calls. Surfaced above the sales
+          tiles so the agent sees today's call activity before scrolling
+          into earnings. Shares state with <LeadSpendCard /> below via
+          <ActivityProvider>. */}
+      <OutreachCallsCard />
 
       {/* Sales tiles — compact KPI row + a big "Earnings" card below
           that mirrors the Lead Spend layout (5xl/6xl headline numbers).
@@ -567,6 +574,11 @@ export default function HomePage() {
         </div>
       </div>
 
+      {/* Lead Spend — sits directly below the Net Annual Premium /
+          Your Cut row so income and acquisition cost are next to each
+          other. Period selector lives up top with the calls card. */}
+      <LeadSpendCard />
+
       {/* Team overrides — only renders for team owners with at least
           one teammate sale (or cancellation) inside the active window. */}
       {hasOverrides && (
@@ -652,11 +664,6 @@ export default function HomePage() {
           )}
         </div>
       )}
-
-      {/* Activity analytics — independent of the period selector. The
-          phone-call card is always "today" and the spend card is always
-          "this week" (matches how agents talk about those metrics). */}
-      <ActivitySection />
 
       {/* Recent sold list — used to share this row with a separate
           Commission Rate card; that editor now lives inline inside
@@ -749,6 +756,7 @@ export default function HomePage() {
         </div>
       </div>
     </div>
+    </ActivityProvider>
   );
 }
 
@@ -861,7 +869,22 @@ function MonthPickerPopover({
  * today's outbound-call breakdown, and weekly lead spend with cost
  * per lead. Lives below the sales tiles on the home dashboard.
  */
-function ActivitySection() {
+// ─── Activity context ────────────────────────────────────────────────────────
+// We render the outreach activity section in two physically separate
+// places now (Phone Calls above the Sales tiles, Lead Spend below the
+// Net Annual Premium card). Both cards still share one period selector,
+// one query, and one editor state — so we lift everything into a
+// context provider that wraps the dashboard.
+
+type ActivityCtxValue = ReturnType<typeof useActivityState>;
+const ActivityCtx = createContext<ActivityCtxValue | null>(null);
+function useActivity() {
+  const v = useContext(ActivityCtx);
+  if (!v) throw new Error("ActivityCtx missing — wrap with <ActivityProvider>");
+  return v;
+}
+
+function useActivityState() {
   const { toast } = useToast();
   const qc = useQueryClient();
   // Independent period from the sales section above so the agent can,
@@ -989,30 +1012,57 @@ function ActivitySection() {
     : "this month";
   const subTitle = PERIOD_LABEL[period];
 
+  return {
+    period, setPeriod, sub, subTitle,
+    calls, spend, leadsAdded, costPerLead,
+    manualLeadsCount, selectedWeekSpend, isLoading,
+    editingSpend, setEditingSpend,
+    spendDialogOpen, setSpendDialogOpen,
+    spendDraft, setSpendDraft,
+    leadsDraft, setLeadsDraft,
+    selectedWeek, setSelectedWeek, currentWeekMonday, isCurrentWeek,
+    saveSpend, shiftWeek,
+    setSpend,
+  };
+}
+
+function ActivityProvider({ children }: { children: ReactNode }) {
+  const value = useActivityState();
+  return <ActivityCtx.Provider value={value}>{children}</ActivityCtx.Provider>;
+}
+
+/** Compact period selector. Rendered above the Phone Calls card. */
+function ActivityPeriodSelect() {
+  const { period, setPeriod } = useActivity();
   return (
-    <div className="space-y-4">
+    <Select value={period} onValueChange={(v) => setPeriod(v as Period)}>
+      <SelectTrigger className="w-40 h-8" data-testid="activity-period-select">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="day">Today</SelectItem>
+        <SelectItem value="week">This Week</SelectItem>
+        <SelectItem value="month">This Month</SelectItem>
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** Phone-call breakdown card (formerly the top half of ActivitySection). */
+function OutreachCallsCard() {
+  const { period, subTitle, calls, isLoading } = useActivity();
+  return (
+    <div className="space-y-3">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-base font-semibold text-foreground">Outreach Activity</h2>
           <p className="text-xs text-muted-foreground">
-            Phone call breakdown and lead spend.
+            Phone call breakdown for the selected window.
           </p>
         </div>
-        <Select value={period} onValueChange={(v) => setPeriod(v as Period)}>
-          <SelectTrigger className="w-40" data-testid="activity-period-select">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="day">Today</SelectItem>
-            <SelectItem value="week">This Week</SelectItem>
-            <SelectItem value="month">This Month</SelectItem>
-          </SelectContent>
-        </Select>
+        <ActivityPeriodSelect />
       </div>
-
-      <div className="space-y-4">
-        {/* Calls breakdown — compact horizontal strip of icons */}
-        <div className="bg-card border rounded-xl p-4" data-testid="tile-calls-today">
+      <div className="bg-card border rounded-xl p-4" data-testid="tile-calls-today">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <PhoneCall className="w-4 h-4 text-blue-600" />
@@ -1036,12 +1086,26 @@ function ActivitySection() {
             </p>
           )}
         </div>
+    </div>
+  );
+}
 
-        {/* Lead spend — full-width, large format. The card itself is
-            clickable when not editing so it matches the other
-            dashboard tiles; the Edit button stops propagation so the
-            dialog doesn't fight the editor. */}
-        <div
+/** Lead-spend card + drilldown dialog (formerly the bottom of ActivitySection). */
+function LeadSpendCard() {
+  const {
+    period, sub, subTitle,
+    spend, leadsAdded, costPerLead,
+    manualLeadsCount, selectedWeekSpend, isLoading,
+    editingSpend, setEditingSpend,
+    spendDialogOpen, setSpendDialogOpen,
+    spendDraft, setSpendDraft,
+    leadsDraft, setLeadsDraft,
+    selectedWeek, setSelectedWeek, currentWeekMonday, isCurrentWeek,
+    saveSpend, shiftWeek, setSpend,
+  } = useActivity();
+  return (
+    <>
+      <div
           className={cn(
             "bg-card border rounded-xl p-6 transition-colors",
             !editingSpend && "hover:border-primary/40 hover:shadow-sm cursor-pointer",
@@ -1213,7 +1277,6 @@ function ActivitySection() {
             </div>
           </div>
         </div>
-      </div>
 
       {/* Drilldown for Lead Spend. Shows the period total, the
           underlying weekly amount the agent has on file, and a CTA
@@ -1279,7 +1342,7 @@ function ActivitySection() {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }
 
