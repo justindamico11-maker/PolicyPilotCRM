@@ -28,6 +28,9 @@ import {
   DollarSign,
   Trophy,
   ChevronLeft as ChevronLeftIcon,
+  Search,
+  Users,
+  Percent,
 } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { markTutorialSeen, type UserProfile } from "@/lib/api-users";
@@ -47,6 +50,8 @@ type ChapterKey =
   | "aiReplies"
   | "outcomeLabels"
   | "salesDashboard"
+  | "teamOverrides"
+  | "globalSearch"
   | "notifications"
   | "done";
 
@@ -69,6 +74,8 @@ const CHAPTERS: Chapter[] = [
   { key: "aiReplies", title: "AI handles the replies", subtitle: "When a lead writes back, the AI drafts a response and can even book the appointment for you.", Scene: AiRepliesScene },
   { key: "outcomeLabels", title: "Mark Sold or Cancelled", subtitle: "Tap Sold or Cancelled on any lead and enter the annual premium — it flows straight to your dashboard.", Scene: OutcomeLabelsScene },
   { key: "salesDashboard", title: "See your cut at a glance", subtitle: "The Home dashboard shows sold premium, cancellations, net, and your commission. Pop open the calendar to look back at any past month.", Scene: SalesDashboardScene },
+  { key: "teamOverrides", title: "Earn override income on your team", subtitle: "Set an override % on your team. Every time a teammate marks a lead Sold, you automatically earn a cut — and it shows up right on your dashboard.", Scene: TeamOverridesScene },
+  { key: "globalSearch", title: "Find any lead in two keystrokes", subtitle: "The search bar at the top of your dashboard finds leads by name, phone, policy number, or last 4 of SSN.", Scene: GlobalSearchScene },
   { key: "notifications", title: "Never miss a reply", subtitle: "The bell up top lights up when a teammate tags you or a lead writes back.", Scene: NotificationsScene },
   { key: "done", title: "You're ready to go", subtitle: "Replay this tutorial any time from the Tutorial tab in the sidebar.", Scene: DoneScene },
 ];
@@ -1346,6 +1353,247 @@ function SalesDashboardScene() {
               );
             })}
           </div>
+        </motion.div>
+      </div>
+    </SceneFrame>
+  );
+}
+
+function TeamOverridesScene() {
+  // Three teammate sales animate in one by one, each adding to a
+  // running "Override Earned" total at the top — visually selling the
+  // pitch that you earn every time a member of your team closes.
+  const sales = [
+    { name: "Sam Rivera", premium: "$3,200", override: "+$320", delay: 0.7 },
+    { name: "Priya Shah", premium: "$2,800", override: "+$280", delay: 1.3 },
+    { name: "Marcus Bennett", premium: "$4,500", override: "+$450", delay: 1.9 },
+  ];
+  return (
+    <SceneFrame>
+      <div className="w-full max-w-xl relative">
+        {/* Owner's "Team Overrides" tile — the running total the agent
+            is building toward. */}
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4 }}
+          className="rounded-xl border border-violet-200 bg-violet-50/70 p-4 mb-3 shadow-sm"
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-md bg-violet-200/80 flex items-center justify-center">
+                <Users className="w-4 h-4 text-violet-700" />
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-violet-900/70 font-semibold">
+                  Override Earned
+                </div>
+                <div className="text-[10px] text-violet-900/60">From your team's sales</div>
+              </div>
+            </div>
+            <motion.div
+              key="total"
+              className="text-2xl font-bold text-violet-700 tabular-nums"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.3 }}
+            >
+              <motion.span
+                animate={{
+                  // Steps up as each sale lands.
+                  opacity: [0, 1, 1, 1, 1, 1, 1],
+                }}
+              >
+                <CountUpSteps
+                  steps={["$0", "$0", "$320", "$320", "$600", "$600", "$1,050"]}
+                  delays={[0, 0.6, 0.7, 1.2, 1.3, 1.8, 1.9]}
+                />
+              </motion.span>
+            </motion.div>
+          </div>
+
+          {/* Override % editor pill — taught visually so they know
+              where this money comes from. */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.25, duration: 0.4 }}
+            className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-violet-300 bg-white px-2 py-1 text-[10px] font-semibold text-violet-800"
+          >
+            <Percent className="w-3 h-3" />
+            10% override on every member sale
+          </motion.div>
+        </motion.div>
+
+        {/* Per-teammate sale rows — each one slides in and the override
+            amount on the right pulses to draw the eye. */}
+        <div className="rounded-xl border border-border bg-card p-3 space-y-1.5">
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
+            Teammate Sales (this week)
+          </div>
+          {sales.map((s) => (
+            <motion.div
+              key={s.name}
+              initial={{ opacity: 0, x: -8 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: s.delay, duration: 0.35 }}
+              className="flex items-center justify-between py-1"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-6 h-6 rounded-full bg-muted flex items-center justify-center text-[10px] font-semibold text-foreground/70 flex-shrink-0">
+                  {s.name[0]}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[11px] font-medium text-foreground truncate">
+                    {s.name}
+                  </div>
+                  <div className="text-[9px] text-muted-foreground">
+                    Sold · {s.premium} annual premium
+                  </div>
+                </div>
+              </div>
+              <motion.span
+                initial={{ scale: 0.9, opacity: 0 }}
+                animate={{
+                  scale: [0.9, 1.15, 1],
+                  opacity: 1,
+                }}
+                transition={{ delay: s.delay + 0.05, duration: 0.5 }}
+                className="text-[12px] font-semibold tabular-nums text-violet-700"
+              >
+                {s.override}
+              </motion.span>
+            </motion.div>
+          ))}
+        </div>
+      </div>
+    </SceneFrame>
+  );
+}
+
+/**
+ * Tiny helper for the override-earned counter — flips between text
+ * snapshots at the given delays so the number visibly steps up as
+ * each teammate sale lands. Pure presentational, used only by
+ * TeamOverridesScene above.
+ */
+function CountUpSteps({ steps, delays }: { steps: string[]; delays: number[] }) {
+  const [idx, setIdx] = useState(0);
+  useEffect(() => {
+    const timers = delays.map((d, i) =>
+      window.setTimeout(() => setIdx(i), d * 1000),
+    );
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, [delays]);
+  return <>{steps[idx]}</>;
+}
+
+function GlobalSearchScene() {
+  // The dashboard header search demo — a phone number gets typed into
+  // a focused input one character at a time, then a results dropdown
+  // animates open below it with a few matching leads. Sells the "find
+  // anyone in two keystrokes" promise.
+  const typed = "555-0142";
+  const [shown, setShown] = useState("");
+  useEffect(() => {
+    setShown("");
+    const timers: number[] = [];
+    for (let i = 1; i <= typed.length; i++) {
+      timers.push(window.setTimeout(() => setShown(typed.slice(0, i)), 400 + i * 90));
+    }
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, []);
+
+  const results = [
+    { name: "Maria Lopez", meta: "(415) 555-0142 · POL-9921", stage: "Sold" },
+    { name: "Carlos Reyes", meta: "(212) 555-0142 · SSN •4421", stage: "Contacted" },
+    { name: "Jasmine Park", meta: "(305) 555-0142 · POL-3340", stage: "Appt Set" },
+  ];
+
+  return (
+    <SceneFrame>
+      <div className="w-full max-w-lg relative">
+        {/* Mock dashboard header — title on the left, search on the
+            right where it actually lives in the real app. */}
+        <div className="flex items-center justify-between mb-2">
+          <div className="text-xs font-semibold text-foreground">Dashboard</div>
+          <motion.div
+            initial={{ opacity: 0, y: -6 }}
+            animate={{
+              opacity: 1,
+              y: 0,
+              boxShadow: [
+                "0 0 0 0 rgba(31,69,122,0)",
+                "0 0 0 3px rgba(31,69,122,0.18)",
+                "0 0 0 3px rgba(31,69,122,0.18)",
+              ],
+            }}
+            transition={{ duration: 0.4, boxShadow: { delay: 0.3, duration: 0.6 } }}
+            className="relative w-64 rounded-md border border-border bg-card"
+          >
+            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <div className="pl-7 pr-2 py-1.5 text-[11px] text-foreground tabular-nums min-h-[26px] flex items-center">
+              {shown}
+              <motion.span
+                animate={{ opacity: [1, 0, 1] }}
+                transition={{ duration: 0.9, repeat: Infinity }}
+                className="inline-block w-[1px] h-3 bg-foreground/70 ml-[1px]"
+              />
+            </div>
+          </motion.div>
+        </div>
+
+        {/* Result dropdown — slides down once the user has typed enough
+            to look like a real query. */}
+        <motion.div
+          initial={{ opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 1.6, duration: 0.4 }}
+          className="absolute right-0 top-9 w-72 rounded-md border border-border bg-popover shadow-xl overflow-hidden z-10"
+        >
+          {results.map((r, i) => (
+            <motion.div
+              key={r.name}
+              initial={{ opacity: 0, x: -6 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 1.7 + i * 0.12, duration: 0.3 }}
+              className={cn(
+                "px-2.5 py-2 flex items-center justify-between gap-2 border-b border-border last:border-b-0",
+                i === 0 && "bg-accent/60",
+              )}
+            >
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium text-foreground truncate">
+                  {r.name}
+                </div>
+                <div className="text-[9px] text-muted-foreground truncate">{r.meta}</div>
+              </div>
+              <span className="text-[8px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-muted text-muted-foreground flex-shrink-0">
+                {r.stage}
+              </span>
+            </motion.div>
+          ))}
+        </motion.div>
+
+        {/* Footnote of searchable fields — drives home the four ways
+            you can find a lead. */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 2.6, duration: 0.4 }}
+          className="absolute left-0 right-0 -bottom-2 flex justify-center gap-1.5 flex-wrap"
+        >
+          {["Name", "Phone", "Policy #", "Last 4 SSN"].map((label, i) => (
+            <motion.span
+              key={label}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 2.7 + i * 0.08, duration: 0.3 }}
+              className="text-[9px] font-medium px-1.5 py-0.5 rounded-full bg-primary/10 text-primary"
+            >
+              {label}
+            </motion.span>
+          ))}
         </motion.div>
       </div>
     </SceneFrame>
