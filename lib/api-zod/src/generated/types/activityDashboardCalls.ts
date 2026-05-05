@@ -6,13 +6,13 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type ActivityDashboardTodayCalls = {
+export type ActivityDashboardCalls = {
   total: number;
   contacted: number;
   voicemail: number;
   noAnswer: number;
   appointmentSet: number;
   wrongNumber: number;
-  /** Calls placed today that have no outcome yet. */
+  /** Calls in the period that have no outcome yet. */
   untagged: number;
 };

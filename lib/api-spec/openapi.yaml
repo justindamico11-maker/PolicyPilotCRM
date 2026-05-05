@@ -219,7 +219,13 @@ paths:
     get:
       operationId: getActivityDashboard
       tags: [dashboard]
-      summary: Lead-contact totals, today's call breakdown, weekly lead spend, cost per lead
+      summary: Lead-contact totals, call breakdown, lead spend, cost per lead — bucketed by day/week/month
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [day, week, month]
       responses:
         "200":
           description: Activity summary
@@ -1022,15 +1028,21 @@ components:
 
     ActivityDashboard:
       type: object
-      description: Aggregated lead-activity numbers for the home dashboard.
+      description: Aggregated lead-activity numbers for the home dashboard, bucketed by the requested period.
       properties:
-        totalLeadsContacted:
-          type: integer
-          description: Lifetime count of distinct leads the team has called or texted.
-        todayStart:
+        period:
           type: string
-          description: ISO timestamp at the start of today (server local timezone).
-        todayCalls:
+          enum: [day, week, month]
+        periodStart:
+          type: string
+          description: ISO timestamp at the start of the bucket (inclusive).
+        periodEnd:
+          type: string
+          description: ISO timestamp at the end of the bucket (exclusive).
+        leadsContacted:
+          type: integer
+          description: Distinct leads called or texted within the period.
+        calls:
           type: object
           properties:
             total: { type: integer }
@@ -1039,24 +1051,20 @@ components:
             noAnswer: { type: integer }
             appointmentSet: { type: integer }
             wrongNumber: { type: integer }
-            untagged: { type: integer, description: "Calls placed today that have no outcome yet." }
+            untagged: { type: integer, description: "Calls in the period that have no outcome yet." }
           required: [total, contacted, voicemail, noAnswer, appointmentSet, wrongNumber, untagged]
-        weekStart:
-          type: string
-        weekEnd:
-          type: string
-        weekLeadsAdded:
+        leadsAdded:
           type: integer
-          description: Leads created in the current ISO week (Monday–Sunday).
-        weekSpend:
+          description: Leads created within the period.
+        spend:
           type: number
-          description: Caller's recorded lead spend for the current week (dollars).
-        weekCostPerLead:
+          description: Caller's lead spend (sum of weekly records whose week overlaps the period), in dollars.
+        costPerLead:
           type: number
-          description: weekSpend / weekLeadsAdded, or 0 when no leads were added.
+          description: spend / leadsAdded, or 0 when no leads were added in the period.
       required:
-        [totalLeadsContacted, todayStart, todayCalls, weekStart, weekEnd,
-         weekLeadsAdded, weekSpend, weekCostPerLead]
+        [period, periodStart, periodEnd, leadsContacted, calls,
+         leadsAdded, spend, costPerLead]
 
     LeadSpend:
       type: object

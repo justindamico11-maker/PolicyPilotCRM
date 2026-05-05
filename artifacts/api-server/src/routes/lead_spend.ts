@@ -33,36 +33,65 @@ function parseWeekStart(value: unknown): Date | null {
 }
 
 /**
- * GET /api/dashboard/activity
+ * Returns the [start, end) window for the requested period:
+ *   - day:   today 00:00 → tomorrow 00:00
+ *   - week:  Monday 00:00 → next Monday 00:00 (ISO week)
+ *   - month: 1st 00:00 → next month's 1st 00:00
+ * All in the server's local timezone, matching the rest of the dashboard.
+ */
+function periodWindow(
+  period: "day" | "week" | "month",
+  now: Date,
+): { start: Date; end: Date } {
+  if (period === "day") {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+    return { start, end };
+  }
+  if (period === "week") {
+    const start = weekStartOf(now);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 7);
+    return { start, end };
+  }
+  const start = new Date(now.getFullYear(), now.getMonth(), 1);
+  const end = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  return { start, end };
+}
+
+/**
+ * GET /api/dashboard/activity?period=day|week|month  (default: week)
  *
- * Aggregated activity numbers used by the home dashboard:
- *   - totalLeadsContacted: lifetime count of *distinct* leads the
- *     team has called or texted (deduped per lead so multiple touches
- *     to the same lead don't inflate the number — that matches how
- *     agents talk about "leads contacted").
- *   - todayCalls: phone-call breakdown for today (total + each outcome
- *     bucket). Drives the "Phone Calls Today" card.
- *   - weekStart / weekLeadsAdded / weekSpend / weekCostPerLead: lead
- *     spend block. weekSpend is whatever the agent recorded; cost-per-
- *     lead = spend / leads added (or 0 when no leads to avoid div/0).
+ * Aggregated activity numbers used by the home dashboard, all bucketed
+ * by the requested window:
+ *   - leadsContacted: distinct leads touched by call_out OR sms_out
+ *     within the window (deduped per lead so multiple touches don't
+ *     inflate the count).
+ *   - calls: outbound-call breakdown by outcome within the window.
+ *   - leadsAdded: leads created within the window.
+ *   - spend: sum of weekly lead-spend records whose week *overlaps*
+ *     the window. For period=day this picks up the current week's
+ *     row; for period=month it picks up every week intersecting the
+ *     month. Cost-per-lead = spend / leadsAdded (or 0 when no leads
+ *     to avoid div/0).
  */
 router.get("/dashboard/activity", async (req, res) => {
   try {
     const userId = req.userId!;
     const visibleIds = await getVisibleUserIds(userId);
 
-    const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const tomorrowStart = new Date(todayStart);
-    tomorrowStart.setDate(tomorrowStart.getDate() + 1);
-    const weekStart = weekStartOf(now);
-    const weekEnd = new Date(weekStart);
-    weekEnd.setDate(weekEnd.getDate() + 7);
+    const periodParam = req.query["period"];
+    const period: "day" | "week" | "month" =
+      periodParam === "day" || periodParam === "week" || periodParam === "month"
+        ? periodParam
+        : "week";
 
-    // Lifetime distinct contacted leads. We restrict to outbound rows
-    // (call_out / sms_out) since "contacted" implies the agent made
-    // the touch — inbound replies don't count toward the agent's
-    // outreach effort.
+    const now = new Date();
+    const { start, end } = periodWindow(period, now);
+
+    // Distinct leads contacted in the window. Outbound only (inbound
+    // replies are the lead reaching out to us, not the agent's effort).
     const contactedRows = await db
       .selectDistinct({ leadId: leadActivity.leadId })
       .from(leadActivity)
@@ -72,14 +101,16 @@ router.get("/dashboard/activity", async (req, res) => {
           isNotNull(leads.userId),
           inArray(leads.userId, visibleIds),
           inArray(leadActivity.type, ["call_out", "sms_out"]),
+          gte(leadActivity.createdAt, start),
+          lt(leadActivity.createdAt, end),
         ),
       );
-    const totalLeadsContacted = contactedRows.length;
+    const leadsContacted = contactedRows.length;
 
-    // Today's outbound-call breakdown by outcome. We pull rows in one
-    // scan and bucket in JS — the volume per agent per day is small
-    // enough that a GROUP BY isn't worth the round trip.
-    const todayCallRows = await db
+    // Outbound-call breakdown for the window. Pull rows in one scan
+    // and bucket in JS — per-agent volume is small enough that a
+    // GROUP BY isn't worth the round trip.
+    const callRows = await db
       .select({ outcome: leadActivity.outcome })
       .from(leadActivity)
       .innerJoin(leads, eq(leads.id, leadActivity.leadId))
@@ -88,12 +119,12 @@ router.get("/dashboard/activity", async (req, res) => {
           isNotNull(leads.userId),
           inArray(leads.userId, visibleIds),
           eq(leadActivity.type, "call_out"),
-          gte(leadActivity.createdAt, todayStart),
-          lt(leadActivity.createdAt, tomorrowStart),
+          gte(leadActivity.createdAt, start),
+          lt(leadActivity.createdAt, end),
         ),
       );
-    const todayCalls = {
-      total: todayCallRows.length,
+    const calls = {
+      total: callRows.length,
       contacted: 0,
       voicemail: 0,
       noAnswer: 0,
@@ -101,51 +132,59 @@ router.get("/dashboard/activity", async (req, res) => {
       wrongNumber: 0,
       untagged: 0,
     };
-    for (const r of todayCallRows) {
+    for (const r of callRows) {
       switch (r.outcome) {
-        case "contacted": todayCalls.contacted += 1; break;
-        case "voicemail": todayCalls.voicemail += 1; break;
-        case "no_answer": todayCalls.noAnswer += 1; break;
-        case "appointment_set": todayCalls.appointmentSet += 1; break;
-        case "wrong_number": todayCalls.wrongNumber += 1; break;
-        default: todayCalls.untagged += 1;
+        case "contacted": calls.contacted += 1; break;
+        case "voicemail": calls.voicemail += 1; break;
+        case "no_answer": calls.noAnswer += 1; break;
+        case "appointment_set": calls.appointmentSet += 1; break;
+        case "wrong_number": calls.wrongNumber += 1; break;
+        default: calls.untagged += 1;
       }
     }
 
-    // Leads added this week (created in the user's visible set).
-    const [weekLeads] = await db
+    // Leads added (created) in the window.
+    const [leadsAddedRow] = await db
       .select({ count: sql<number>`count(*)::int` })
       .from(leads)
       .where(
         and(
           isNotNull(leads.userId),
           inArray(leads.userId, visibleIds),
-          gte(leads.createdAt, weekStart),
-          lt(leads.createdAt, weekEnd),
+          gte(leads.createdAt, start),
+          lt(leads.createdAt, end),
         ),
       );
-    const weekLeadsAdded = Number(weekLeads?.count ?? 0);
+    const leadsAdded = Number(leadsAddedRow?.count ?? 0);
 
-    // Spend this week — only the caller's own. Lead spend is a
-    // personal cost so we don't aggregate across the team.
-    const [spendRow] = await db
+    // Spend — sum of weekly rows whose week [weekStart, weekStart+7)
+    // overlaps the window. Lead spend is a personal cost so we don't
+    // aggregate across the team. We compute "weekStart + 7 days" in
+    // SQL via interval arithmetic so the index on week_start can still
+    // be used for the `< end` clause.
+    const spendRows = await db
       .select({ amountCents: leadSpend.amountCents })
       .from(leadSpend)
-      .where(and(eq(leadSpend.userId, userId), eq(leadSpend.weekStart, weekStart)));
-    const weekSpendCents = spendRow?.amountCents ?? 0;
-    const weekSpend = weekSpendCents / 100;
-    const weekCostPerLead =
-      weekLeadsAdded > 0 ? weekSpendCents / 100 / weekLeadsAdded : 0;
+      .where(
+        and(
+          eq(leadSpend.userId, userId),
+          lt(leadSpend.weekStart, end),
+          sql`${leadSpend.weekStart} + interval '7 days' > ${start}`,
+        ),
+      );
+    const spendCents = spendRows.reduce((acc, r) => acc + (r.amountCents ?? 0), 0);
+    const spend = spendCents / 100;
+    const costPerLead = leadsAdded > 0 ? spend / leadsAdded : 0;
 
     res.json({
-      totalLeadsContacted,
-      todayStart: todayStart.toISOString(),
-      todayCalls,
-      weekStart: weekStart.toISOString(),
-      weekEnd: weekEnd.toISOString(),
-      weekLeadsAdded,
-      weekSpend,
-      weekCostPerLead,
+      period,
+      periodStart: start.toISOString(),
+      periodEnd: end.toISOString(),
+      leadsContacted,
+      calls,
+      leadsAdded,
+      spend,
+      costPerLead,
     });
   } catch (err) {
     req.log.error({ err }, "Failed to load activity dashboard");

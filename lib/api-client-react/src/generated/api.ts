@@ -27,6 +27,7 @@ import type {
   CreateLeadRequest,
   DeleteResponse,
   ErrorResponse,
+  GetActivityDashboardParams,
   GetLeadSpendParams,
   GetSalesDashboardParams,
   HealthStatus,
@@ -824,43 +825,65 @@ export const useMarkLeadSale = <
 };
 
 /**
- * @summary Lead-contact totals, today's call breakdown, weekly lead spend, cost per lead
+ * @summary Lead-contact totals, call breakdown, lead spend, cost per lead — bucketed by day/week/month
  */
-export const getGetActivityDashboardUrl = () => {
-  return `/api/dashboard/activity`;
+export const getGetActivityDashboardUrl = (
+  params?: GetActivityDashboardParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/dashboard/activity?${stringifiedParams}`
+    : `/api/dashboard/activity`;
 };
 
 export const getActivityDashboard = async (
+  params?: GetActivityDashboardParams,
   options?: RequestInit,
 ): Promise<ActivityDashboard> => {
-  return customFetch<ActivityDashboard>(getGetActivityDashboardUrl(), {
+  return customFetch<ActivityDashboard>(getGetActivityDashboardUrl(params), {
     ...options,
     method: "GET",
   });
 };
 
-export const getGetActivityDashboardQueryKey = () => {
-  return [`/api/dashboard/activity`] as const;
+export const getGetActivityDashboardQueryKey = (
+  params?: GetActivityDashboardParams,
+) => {
+  return [`/api/dashboard/activity`, ...(params ? [params] : [])] as const;
 };
 
 export const getGetActivityDashboardQueryOptions = <
   TData = Awaited<ReturnType<typeof getActivityDashboard>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getActivityDashboard>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: GetActivityDashboardParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getActivityDashboard>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getGetActivityDashboardQueryKey();
+  const queryKey =
+    queryOptions?.queryKey ?? getGetActivityDashboardQueryKey(params);
 
   const queryFn: QueryFunction<
     Awaited<ReturnType<typeof getActivityDashboard>>
-  > = ({ signal }) => getActivityDashboard({ signal, ...requestOptions });
+  > = ({ signal }) =>
+    getActivityDashboard(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof getActivityDashboard>>,
@@ -875,21 +898,24 @@ export type GetActivityDashboardQueryResult = NonNullable<
 export type GetActivityDashboardQueryError = ErrorType<unknown>;
 
 /**
- * @summary Lead-contact totals, today's call breakdown, weekly lead spend, cost per lead
+ * @summary Lead-contact totals, call breakdown, lead spend, cost per lead — bucketed by day/week/month
  */
 
 export function useGetActivityDashboard<
   TData = Awaited<ReturnType<typeof getActivityDashboard>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getActivityDashboard>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getGetActivityDashboardQueryOptions(options);
+>(
+  params?: GetActivityDashboardParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getActivityDashboard>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetActivityDashboardQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

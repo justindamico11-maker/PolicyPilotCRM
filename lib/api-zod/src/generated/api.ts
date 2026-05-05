@@ -332,19 +332,25 @@ export const MarkLeadSaleResponse = zod.object({
 });
 
 /**
- * @summary Lead-contact totals, today's call breakdown, weekly lead spend, cost per lead
+ * @summary Lead-contact totals, call breakdown, lead spend, cost per lead — bucketed by day/week/month
  */
+export const GetActivityDashboardQueryParams = zod.object({
+  period: zod.enum(["day", "week", "month"]).optional(),
+});
+
 export const GetActivityDashboardResponse = zod
   .object({
-    totalLeadsContacted: zod
-      .number()
-      .describe(
-        "Lifetime count of distinct leads the team has called or texted.",
-      ),
-    todayStart: zod
+    period: zod.enum(["day", "week", "month"]),
+    periodStart: zod
       .string()
-      .describe("ISO timestamp at the start of today (server local timezone)."),
-    todayCalls: zod.object({
+      .describe("ISO timestamp at the start of the bucket (inclusive)."),
+    periodEnd: zod
+      .string()
+      .describe("ISO timestamp at the end of the bucket (exclusive)."),
+    leadsContacted: zod
+      .number()
+      .describe("Distinct leads called or texted within the period."),
+    calls: zod.object({
       total: zod.number(),
       contacted: zod.number(),
       voicemail: zod.number(),
@@ -353,21 +359,23 @@ export const GetActivityDashboardResponse = zod
       wrongNumber: zod.number(),
       untagged: zod
         .number()
-        .describe("Calls placed today that have no outcome yet."),
+        .describe("Calls in the period that have no outcome yet."),
     }),
-    weekStart: zod.string(),
-    weekEnd: zod.string(),
-    weekLeadsAdded: zod
+    leadsAdded: zod.number().describe("Leads created within the period."),
+    spend: zod
       .number()
-      .describe("Leads created in the current ISO week (Monday–Sunday)."),
-    weekSpend: zod
+      .describe(
+        "Caller's lead spend (sum of weekly records whose week overlaps the period), in dollars.",
+      ),
+    costPerLead: zod
       .number()
-      .describe("Caller's recorded lead spend for the current week (dollars)."),
-    weekCostPerLead: zod
-      .number()
-      .describe("weekSpend \/ weekLeadsAdded, or 0 when no leads were added."),
+      .describe(
+        "spend \/ leadsAdded, or 0 when no leads were added in the period.",
+      ),
   })
-  .describe("Aggregated lead-activity numbers for the home dashboard.");
+  .describe(
+    "Aggregated lead-activity numbers for the home dashboard, bucketed by the requested period.",
+  );
 
 /**
  * @summary Get the caller's recorded lead spend for a given week

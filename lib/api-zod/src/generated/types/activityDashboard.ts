@@ -5,23 +5,25 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { ActivityDashboardTodayCalls } from "./activityDashboardTodayCalls";
+import type { ActivityDashboardCalls } from "./activityDashboardCalls";
+import type { ActivityDashboardPeriod } from "./activityDashboardPeriod";
 
 /**
- * Aggregated lead-activity numbers for the home dashboard.
+ * Aggregated lead-activity numbers for the home dashboard, bucketed by the requested period.
  */
 export interface ActivityDashboard {
-  /** Lifetime count of distinct leads the team has called or texted. */
-  totalLeadsContacted: number;
-  /** ISO timestamp at the start of today (server local timezone). */
-  todayStart: string;
-  todayCalls: ActivityDashboardTodayCalls;
-  weekStart: string;
-  weekEnd: string;
-  /** Leads created in the current ISO week (Monday–Sunday). */
-  weekLeadsAdded: number;
-  /** Caller's recorded lead spend for the current week (dollars). */
-  weekSpend: number;
-  /** weekSpend / weekLeadsAdded, or 0 when no leads were added. */
-  weekCostPerLead: number;
+  period: ActivityDashboardPeriod;
+  /** ISO timestamp at the start of the bucket (inclusive). */
+  periodStart: string;
+  /** ISO timestamp at the end of the bucket (exclusive). */
+  periodEnd: string;
+  /** Distinct leads called or texted within the period. */
+  leadsContacted: number;
+  calls: ActivityDashboardCalls;
+  /** Leads created within the period. */
+  leadsAdded: number;
+  /** Caller's lead spend (sum of weekly records whose week overlaps the period), in dollars. */
+  spend: number;
+  /** spend / leadsAdded, or 0 when no leads were added in the period. */
+  costPerLead: number;
 }

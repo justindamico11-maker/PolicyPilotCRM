@@ -591,9 +591,13 @@ function MonthPickerPopover({
 function ActivitySection() {
   const { toast } = useToast();
   const qc = useQueryClient();
-  const { data, isLoading } = useGetActivityDashboard({
+  // Independent period from the sales section above so the agent can,
+  // e.g., look at this month's sales but today's outreach activity.
+  const [period, setPeriod] = useState<Period>("week");
+  const queryInput = useMemo(() => ({ period }), [period]);
+  const { data, isLoading } = useGetActivityDashboard(queryInput, {
     query: {
-      queryKey: getGetActivityDashboardQueryKey(),
+      queryKey: getGetActivityDashboardQueryKey(queryInput),
       refetchInterval: 60_000,
     },
   });
@@ -606,20 +610,20 @@ function ActivitySection() {
     },
   });
 
-  const totalContacted = data?.totalLeadsContacted ?? 0;
-  const today = data?.todayCalls ?? {
+  const leadsContacted = data?.leadsContacted ?? 0;
+  const calls = data?.calls ?? {
     total: 0, contacted: 0, voicemail: 0, noAnswer: 0,
     appointmentSet: 0, wrongNumber: 0, untagged: 0,
   };
-  const weekSpend = data?.weekSpend ?? 0;
-  const weekLeadsAdded = data?.weekLeadsAdded ?? 0;
-  const weekCostPerLead = data?.weekCostPerLead ?? 0;
+  const spend = data?.spend ?? 0;
+  const leadsAdded = data?.leadsAdded ?? 0;
+  const costPerLead = data?.costPerLead ?? 0;
 
   const [editingSpend, setEditingSpend] = useState(false);
   const [spendDraft, setSpendDraft] = useState("0");
   useEffect(() => {
-    if (!editingSpend) setSpendDraft(String(weekSpend.toFixed(2)));
-  }, [weekSpend, editingSpend]);
+    if (!editingSpend) setSpendDraft(String(spend.toFixed(2)));
+  }, [spend, editingSpend]);
 
   const saveSpend = async () => {
     const n = Number(spendDraft);
@@ -628,6 +632,8 @@ function ActivitySection() {
       return;
     }
     try {
+      // Spend is stored weekly, so the editor always writes against the
+      // current week regardless of which period the dashboard is showing.
       await setSpend.mutateAsync({ data: { amountDollars: n } });
       setEditingSpend(false);
       toast({ title: `Lead spend set to ${fmtMoney(n)}` });
@@ -636,116 +642,154 @@ function ActivitySection() {
     }
   };
 
+  // Sub-text for each tile reflects the active period so the agent
+  // always knows what window the numbers cover.
+  const sub =
+    period === "day" ? "today"
+    : period === "week" ? "this week"
+    : "this month";
+  const subTitle = PERIOD_LABEL[period];
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-      {/* Total contacted */}
-      <div className="bg-card border rounded-xl p-5" data-testid="tile-total-contacted">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-            Total Leads Contacted
-          </span>
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-violet-50 text-violet-700">
-            <Users className="w-4 h-4" />
-          </div>
-        </div>
-        <div className="mt-3 text-3xl font-bold text-foreground tabular-nums">
-          {isLoading ? "—" : totalContacted.toLocaleString()}
-        </div>
-        <div className="text-xs text-muted-foreground mt-0.5">
-          Distinct leads called or texted (all-time)
-        </div>
-      </div>
-
-      {/* Today's calls */}
-      <div className="bg-card border rounded-xl p-5" data-testid="tile-calls-today">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <PhoneCall className="w-4 h-4 text-blue-600" />
-            <h2 className="text-sm font-semibold text-foreground">Phone Calls Today</h2>
-          </div>
-          <span className="text-2xl font-bold text-foreground tabular-nums" data-testid="calls-today-total">
-            {isLoading ? "—" : today.total}
-          </span>
-        </div>
-        <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
-          <CallStat icon={PhoneCall}      label="Contacted"     value={today.contacted}      tone="emerald" testId="calls-contacted" />
-          <CallStat icon={CalendarCheck}  label="Appt set"      value={today.appointmentSet} tone="amber"   testId="calls-appt" />
-          <CallStat icon={Voicemail}      label="Voicemail"     value={today.voicemail}      tone="indigo"  testId="calls-voicemail" />
-          <CallStat icon={PhoneMissed}    label="No answer"     value={today.noAnswer}       tone="slate"   testId="calls-no-answer" />
-          <CallStat icon={PhoneOff}       label="Wrong number"  value={today.wrongNumber}    tone="rose"    testId="calls-wrong" />
-          <CallStat icon={PhoneCall}      label="Untagged"      value={today.untagged}       tone="muted"   testId="calls-untagged" />
-        </div>
-        {today.untagged > 0 && (
-          <p className="text-[11px] text-muted-foreground mt-3">
-            Tag the outcome on a lead's activity timeline to roll calls into the right bucket.
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-base font-semibold text-foreground">Outreach Activity</h2>
+          <p className="text-xs text-muted-foreground">
+            Leads contacted, phone calls, and lead spend.
           </p>
-        )}
+        </div>
+        <Select value={period} onValueChange={(v) => setPeriod(v as Period)}>
+          <SelectTrigger className="w-40" data-testid="activity-period-select">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="day">Today</SelectItem>
+            <SelectItem value="week">This Week</SelectItem>
+            <SelectItem value="month">This Month</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
-      {/* Lead spend this week */}
-      <div className="bg-card border rounded-xl p-5" data-testid="tile-lead-spend">
-        <div className="flex items-center justify-between mb-1">
-          <div className="flex items-center gap-2">
-            <Banknote className="w-4 h-4 text-emerald-600" />
-            <h2 className="text-sm font-semibold text-foreground">Lead Spend This Week</h2>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Leads contacted */}
+        <div className="bg-card border rounded-xl p-5" data-testid="tile-total-contacted">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+              Leads Contacted
+            </span>
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-violet-50 text-violet-700">
+              <Users className="w-4 h-4" />
+            </div>
           </div>
-          {!editingSpend && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7"
-              onClick={() => setEditingSpend(true)}
-              data-testid="lead-spend-edit"
-            >
-              <Pencil className="w-3 h-3 mr-1" /> Edit
-            </Button>
+          <div className="mt-3 text-3xl font-bold text-foreground tabular-nums">
+            {isLoading ? "—" : leadsContacted.toLocaleString()}
+          </div>
+          <div className="text-xs text-muted-foreground mt-0.5">
+            Distinct leads called or texted {sub}
+          </div>
+        </div>
+
+        {/* Calls breakdown */}
+        <div className="bg-card border rounded-xl p-5" data-testid="tile-calls-today">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <PhoneCall className="w-4 h-4 text-blue-600" />
+              <h2 className="text-sm font-semibold text-foreground">Phone Calls — {subTitle}</h2>
+            </div>
+            <span className="text-2xl font-bold text-foreground tabular-nums" data-testid="calls-today-total">
+              {isLoading ? "—" : calls.total}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+            <CallStat icon={PhoneCall}      label="Contacted"     value={calls.contacted}      tone="emerald" testId="calls-contacted" />
+            <CallStat icon={CalendarCheck}  label="Appt set"      value={calls.appointmentSet} tone="amber"   testId="calls-appt" />
+            <CallStat icon={Voicemail}      label="Voicemail"     value={calls.voicemail}      tone="indigo"  testId="calls-voicemail" />
+            <CallStat icon={PhoneMissed}    label="No answer"     value={calls.noAnswer}       tone="slate"   testId="calls-no-answer" />
+            <CallStat icon={PhoneOff}       label="Wrong number"  value={calls.wrongNumber}    tone="rose"    testId="calls-wrong" />
+            <CallStat icon={PhoneCall}      label="Untagged"      value={calls.untagged}       tone="muted"   testId="calls-untagged" />
+          </div>
+          {calls.untagged > 0 && (
+            <p className="text-[11px] text-muted-foreground mt-3">
+              Tag the outcome on a lead's activity timeline to roll calls into the right bucket.
+            </p>
           )}
         </div>
-        <p className="text-xs text-muted-foreground mb-3">
-          What you spent acquiring leads this week (Mon–Sun).
-        </p>
-        {editingSpend ? (
-          <div className="flex items-center gap-2 mb-3">
-            <div className="relative flex-1">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground pointer-events-none">$</span>
-              <Input
-                type="number"
-                min={0}
-                step={1}
-                value={spendDraft}
-                onChange={(e) => setSpendDraft(e.target.value)}
-                disabled={setSpend.isPending}
-                className="pl-6"
-                data-testid="lead-spend-input"
-              />
+
+        {/* Lead spend */}
+        <div className="bg-card border rounded-xl p-5" data-testid="tile-lead-spend">
+          <div className="flex items-center justify-between mb-1">
+            <div className="flex items-center gap-2">
+              <Banknote className="w-4 h-4 text-emerald-600" />
+              <h2 className="text-sm font-semibold text-foreground">Lead Spend — {subTitle}</h2>
             </div>
-            <Button size="sm" onClick={saveSpend} disabled={setSpend.isPending} data-testid="lead-spend-save">
-              <Check className="w-4 h-4" />
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setEditingSpend(false);
-                setSpendDraft(String(weekSpend.toFixed(2)));
-              }}
-              disabled={setSpend.isPending}
-            >
-              <X className="w-4 h-4" />
-            </Button>
+            {!editingSpend && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7"
+                onClick={() => setEditingSpend(true)}
+                data-testid="lead-spend-edit"
+              >
+                <Pencil className="w-3 h-3 mr-1" /> Edit
+              </Button>
+            )}
           </div>
-        ) : (
-          <div className="text-3xl font-bold text-foreground tabular-nums mb-3" data-testid="lead-spend-amount">
-            {isLoading ? "—" : fmtMoney(weekSpend)}
+          <p className="text-xs text-muted-foreground mb-3">
+            {period === "week"
+              ? "What you spent acquiring leads this week (Mon–Sun)."
+              : period === "day"
+              ? "Spend for the week containing today (recorded weekly)."
+              : "Sum of weekly spend records overlapping this month."}
+          </p>
+          {editingSpend ? (
+            <div className="flex items-center gap-2 mb-3">
+              <div className="relative flex-1">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground pointer-events-none">$</span>
+                <Input
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={spendDraft}
+                  onChange={(e) => setSpendDraft(e.target.value)}
+                  disabled={setSpend.isPending}
+                  className="pl-6"
+                  data-testid="lead-spend-input"
+                />
+              </div>
+              <Button size="sm" onClick={saveSpend} disabled={setSpend.isPending} data-testid="lead-spend-save">
+                <Check className="w-4 h-4" />
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setEditingSpend(false);
+                  setSpendDraft(String(spend.toFixed(2)));
+                }}
+                disabled={setSpend.isPending}
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+          ) : (
+            <div className="text-3xl font-bold text-foreground tabular-nums mb-3" data-testid="lead-spend-amount">
+              {isLoading ? "—" : fmtMoney(spend)}
+            </div>
+          )}
+          {editingSpend && period !== "week" && (
+            <p className="text-[11px] text-muted-foreground mb-3">
+              Saving updates this week's recorded spend.
+            </p>
+          )}
+          <div className="pt-3 border-t space-y-1.5 text-xs text-muted-foreground">
+            <Row label={`Leads added ${sub}`} value={leadsAdded.toString()} />
+            <Row
+              label="Cost per lead"
+              value={leadsAdded > 0 ? fmtMoney(costPerLead) : "—"}
+              bold
+            />
           </div>
-        )}
-        <div className="pt-3 border-t space-y-1.5 text-xs text-muted-foreground">
-          <Row label="Leads added this week" value={weekLeadsAdded.toString()} />
-          <Row
-            label="Cost per lead"
-            value={weekLeadsAdded > 0 ? fmtMoney(weekCostPerLead) : "—"}
-            bold
-          />
         </div>
       </div>
     </div>

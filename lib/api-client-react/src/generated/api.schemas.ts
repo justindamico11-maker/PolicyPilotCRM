@@ -432,34 +432,44 @@ export interface SalesDashboard {
   recentSold: SalesDashboardEntry[];
 }
 
-export type ActivityDashboardTodayCalls = {
+export type ActivityDashboardPeriod =
+  (typeof ActivityDashboardPeriod)[keyof typeof ActivityDashboardPeriod];
+
+export const ActivityDashboardPeriod = {
+  day: "day",
+  week: "week",
+  month: "month",
+} as const;
+
+export type ActivityDashboardCalls = {
   total: number;
   contacted: number;
   voicemail: number;
   noAnswer: number;
   appointmentSet: number;
   wrongNumber: number;
-  /** Calls placed today that have no outcome yet. */
+  /** Calls in the period that have no outcome yet. */
   untagged: number;
 };
 
 /**
- * Aggregated lead-activity numbers for the home dashboard.
+ * Aggregated lead-activity numbers for the home dashboard, bucketed by the requested period.
  */
 export interface ActivityDashboard {
-  /** Lifetime count of distinct leads the team has called or texted. */
-  totalLeadsContacted: number;
-  /** ISO timestamp at the start of today (server local timezone). */
-  todayStart: string;
-  todayCalls: ActivityDashboardTodayCalls;
-  weekStart: string;
-  weekEnd: string;
-  /** Leads created in the current ISO week (Monday–Sunday). */
-  weekLeadsAdded: number;
-  /** Caller's recorded lead spend for the current week (dollars). */
-  weekSpend: number;
-  /** weekSpend / weekLeadsAdded, or 0 when no leads were added. */
-  weekCostPerLead: number;
+  period: ActivityDashboardPeriod;
+  /** ISO timestamp at the start of the bucket (inclusive). */
+  periodStart: string;
+  /** ISO timestamp at the end of the bucket (exclusive). */
+  periodEnd: string;
+  /** Distinct leads called or texted within the period. */
+  leadsContacted: number;
+  calls: ActivityDashboardCalls;
+  /** Leads created within the period. */
+  leadsAdded: number;
+  /** Caller's lead spend (sum of weekly records whose week overlaps the period), in dollars. */
+  spend: number;
+  /** spend / leadsAdded, or 0 when no leads were added in the period. */
+  costPerLead: number;
 }
 
 export interface LeadSpend {
@@ -513,6 +523,19 @@ export const ListLeadsStage = {
   Presented: "Presented",
   Closed_Won: "Closed Won",
   Not_Interested: "Not Interested",
+} as const;
+
+export type GetActivityDashboardParams = {
+  period?: GetActivityDashboardPeriod;
+};
+
+export type GetActivityDashboardPeriod =
+  (typeof GetActivityDashboardPeriod)[keyof typeof GetActivityDashboardPeriod];
+
+export const GetActivityDashboardPeriod = {
+  day: "day",
+  week: "week",
+  month: "month",
 } as const;
 
 export type GetLeadSpendParams = {

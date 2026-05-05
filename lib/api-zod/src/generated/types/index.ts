@@ -7,7 +7,8 @@
  */
 
 export * from "./activityDashboard";
-export * from "./activityDashboardTodayCalls";
+export * from "./activityDashboardCalls";
+export * from "./activityDashboardPeriod";
 export * from "./appointmentReminder";
 export * from "./bulkSmsRequest";
 export * from "./bulkSmsResult";
@@ -21,6 +22,8 @@ export * from "./createLeadRequestStage";
 export * from "./createLeadRequestStatus";
 export * from "./deleteResponse";
 export * from "./errorResponse";
+export * from "./getActivityDashboardParams";
+export * from "./getActivityDashboardPeriod";
 export * from "./getLeadSpendParams";
 export * from "./getSalesDashboardParams";
 export * from "./getSalesDashboardPeriod";

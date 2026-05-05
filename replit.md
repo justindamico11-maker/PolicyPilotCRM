@@ -280,8 +280,9 @@ old kanban moved to `/pipeline`; sidebar gained a Home item at the top.
 ## Activity Analytics (Home page, `routes/dashboard.ts`, `routes/lead_spend.ts`, `routes/activity.ts`)
 
 A second analytics row sits below the Sales tiles on the home dashboard
-and is independent of the period selector — it always shows lifetime,
-today, and this-week numbers (matches how agents talk about activity).
+with its own day/week/month period selector (independent of the sales
+period selector — agents often want this month's sales but today's
+outreach activity).
 
 - **Schema**:
   - `lead_activity.outcome` (text, nullable) — only set on `call_out`
@@ -292,24 +293,30 @@ today, and this-week numbers (matches how agents talk about activity).
     the upsert is one statement. `weekStart` is normalized to Monday
     00:00 of the agent's local ISO week.
 - **Endpoints**:
-  - `GET /api/dashboard/activity` → `{ totalLeadsContacted, todayCalls
+  - `GET /api/dashboard/activity?period=day|week|month` (default week)
+    → `{ period, periodStart, periodEnd, leadsContacted, calls
     { total, contacted, voicemail, noAnswer, appointmentSet,
-    wrongNumber, untagged }, weekStart, weekEnd, weekLeadsAdded,
-    weekSpend, weekCostPerLead }`. `totalLeadsContacted` counts
-    *distinct* lead IDs touched by `call_out` OR `sms_out` (so multiple
-    touches to the same lead don't inflate it). Cost-per-lead =
-    weekSpend / weekLeadsAdded (or 0 when no leads).
+    wrongNumber, untagged }, leadsAdded, spend, costPerLead }`. All
+    fields are bucketed to the requested window. `leadsContacted`
+    counts *distinct* lead IDs touched by `call_out` OR `sms_out` in
+    the window. `spend` is the sum of weekly `lead_spend` rows whose
+    week overlaps the window (so day=current week's row, month=every
+    week intersecting the month). Cost-per-lead = spend / leadsAdded
+    (or 0 when no leads).
   - `GET /api/lead-spend?weekStart=…` and `PUT /api/lead-spend` for the
     weekly editor. PUT accepts `{ weekStart?, amountDollars }`,
-    converts to cents, upserts on the unique index.
+    converts to cents, upserts on the unique index. The home editor
+    always writes against the current week regardless of which period
+    the dashboard is showing.
   - `PATCH /api/leads/:id/activity/:activityId/outcome` body
     `{ outcome }` (or `null` to clear). Validates the row is `call_out`
     and visible to the caller before mutating.
 - **UI**:
-  - `Home.tsx`'s `<ActivitySection />` renders three cards: Total Leads
-    Contacted (lifetime distinct), Phone Calls Today (breakdown by
-    outcome), and Lead Spend This Week (editable dollar input + cost
-    per lead). Auto-refreshes every 60s.
+  - `Home.tsx`'s `<ActivitySection />` renders three cards (Leads
+    Contacted, Phone Calls breakdown by outcome, Lead Spend with
+    editable dollar input + cost per lead). A day/week/month dropdown
+    in the section header re-queries with `?period=…`. Auto-refreshes
+    every 60s.
   - `LeadDetail.tsx` activity timeline shows a `<CallOutcomePicker />`
     chip row under each `call_out` row. Tapping the active pill
     toggles it off. On change, invalidates both `["lead-activity",
