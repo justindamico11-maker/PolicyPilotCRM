@@ -39,6 +39,7 @@ type ChapterKey =
   | "welcome"
   | "pipeline"
   | "addLead"
+  | "leadProfile"
   | "notes"
   | "calls"
   | "texts"
@@ -60,6 +61,7 @@ const CHAPTERS: Chapter[] = [
   { key: "welcome", title: "Welcome to PolicyPilot", subtitle: "Your CRM built for mortgage-protection life-insurance agents.", Scene: WelcomeScene },
   { key: "pipeline", title: "Your pipeline at a glance", subtitle: "Every lead moves through clear stages — from new lead to policy sold.", Scene: PipelineScene },
   { key: "addLead", title: "Capture leads fast", subtitle: "Add leads one-by-one or import a whole CSV from your campaigns.", Scene: AddLeadScene },
+  { key: "leadProfile", title: "Know your lead inside-out", subtitle: "Age shows up next to their phone, and typing a monthly premium auto-fills the annual so you can compare in seconds.", Scene: LeadProfileScene },
   { key: "notes", title: "Notes and @mentions", subtitle: "Document every call. Tag a teammate to loop them in instantly.", Scene: NotesScene },
   { key: "calls", title: "Calls with scripts ready", subtitle: "One click to dial. Your call script stays right next to you.", Scene: CallsScene },
   { key: "texts", title: "Two-way texting built in", subtitle: "Send SMS to leads and see their replies in the timeline.", Scene: TextsScene },
@@ -513,6 +515,210 @@ function AddLeadScene() {
         </motion.div>
       </div>
     </SceneFrame>
+  );
+}
+
+function LeadProfileScene() {
+  // Animated lead profile that demos the two newest enhancements:
+  //   1. The "· Age 42" badge that auto-appears next to the phone
+  //      number once a date of birth is on file.
+  //   2. The Current Insurance section, where typing a Monthly Payment
+  //      auto-fills the Annual Premium (= monthly × 12) so the agent
+  //      can compare against the policy they want to write.
+  // Timing is choreographed inside a single CHAPTER_MS window:
+  //   0.0–0.6  card fades in (header + phone)
+  //   0.6–1.4  Age badge fades in next to the phone with a soft pulse
+  //   1.4–2.2  Current Insurance section reveals
+  //   2.2–3.2  Yes / Carrier / Policy Type populate one after another
+  //   3.2–4.2  Monthly Payment "$150" types in
+  //   4.2–5.0  Annual Premium "$1,800" auto-fills with a highlight
+  return (
+    <SceneFrame>
+      <div className="w-full max-w-md">
+        <motion.div
+          initial={{ opacity: 0, y: 16, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.5 }}
+          className="rounded-xl bg-card border border-border p-4 shadow-xl space-y-3"
+        >
+          {/* Lead header — name + phone + age badge */}
+          <div>
+            <div className="text-sm font-semibold text-foreground">
+              Marcus Bennett
+            </div>
+            <div className="text-xs text-muted-foreground flex items-center">
+              <span>+1 (555) 220-9148</span>
+              <motion.span
+                initial={{ opacity: 0, x: -4 }}
+                animate={{
+                  opacity: 1,
+                  x: 0,
+                  backgroundColor: [
+                    "rgba(16,185,129,0)",
+                    "rgba(16,185,129,0.18)",
+                    "rgba(16,185,129,0)",
+                  ],
+                }}
+                transition={{
+                  delay: 0.7,
+                  duration: 0.4,
+                  backgroundColor: { delay: 0.7, duration: 1.2 },
+                }}
+                className="ml-2 px-1 rounded text-[11px] font-medium text-foreground"
+              >
+                · Age 42
+              </motion.span>
+            </div>
+          </div>
+
+          {/* Current Insurance section */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 1.4, duration: 0.4 }}
+            className="rounded-lg border border-border bg-white"
+          >
+            <div className="flex items-center gap-2 px-3 py-2 border-b border-border">
+              <ShieldCheck className="w-3.5 h-3.5 text-primary" />
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-foreground">
+                Current Insurance
+              </span>
+              <span className="ml-auto text-[10px] text-muted-foreground">
+                4/4
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2 p-3">
+              {[
+                { label: "Has Current Insurance", value: "Yes", delay: 2.2 },
+                { label: "Insurance Company", value: "State Farm", delay: 2.5 },
+                { label: "Policy Type", value: "Term Life", delay: 2.85 },
+              ].map((f) => (
+                <motion.div
+                  key={f.label}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: f.delay, duration: 0.3 }}
+                  className="space-y-1"
+                >
+                  <div className="text-[9px] uppercase tracking-wider text-muted-foreground">
+                    {f.label}
+                  </div>
+                  <div className="rounded-md border border-border bg-muted/30 px-2 py-1 text-[11px] font-medium text-foreground">
+                    {f.value}
+                  </div>
+                </motion.div>
+              ))}
+
+              {/* Monthly Payment — types in */}
+              <motion.div
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 3.15, duration: 0.3 }}
+                className="space-y-1"
+              >
+                <div className="text-[9px] uppercase tracking-wider text-muted-foreground">
+                  Monthly Payment
+                </div>
+                <div className="rounded-md border border-primary/40 bg-primary/5 px-2 py-1 text-[11px] font-medium text-foreground min-h-[24px]">
+                  <TypingText text="$150" delay={3.35} stepMs={140} />
+                </div>
+              </motion.div>
+
+              {/* Annual Premium — auto-fills with a highlight pulse */}
+              <motion.div
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 3.15, duration: 0.3 }}
+                className="space-y-1 col-span-2"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="text-[9px] uppercase tracking-wider text-muted-foreground">
+                    Annual Premium
+                  </div>
+                  <motion.span
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: [0, 1, 1, 0] }}
+                    transition={{
+                      delay: 4.2,
+                      duration: 1.4,
+                      times: [0, 0.15, 0.7, 1],
+                    }}
+                    className="text-[9px] font-semibold text-emerald-700"
+                  >
+                    auto-filled
+                  </motion.span>
+                </div>
+                <motion.div
+                  initial={{
+                    backgroundColor: "rgba(0,0,0,0)",
+                    borderColor: "hsl(var(--border))",
+                  }}
+                  animate={{
+                    backgroundColor: [
+                      "rgba(16,185,129,0)",
+                      "rgba(16,185,129,0.18)",
+                      "rgba(16,185,129,0)",
+                    ],
+                  }}
+                  transition={{ delay: 4.2, duration: 1.2 }}
+                  className="rounded-md border border-border bg-muted/30 px-2 py-1 text-[11px] font-medium text-foreground min-h-[24px]"
+                >
+                  <motion.span
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ delay: 4.2, duration: 0.2 }}
+                  >
+                    $1,800
+                  </motion.span>
+                </motion.div>
+              </motion.div>
+            </div>
+          </motion.div>
+        </motion.div>
+      </div>
+    </SceneFrame>
+  );
+}
+
+/** Tiny "typewriter" used by LeadProfileScene to make the Monthly
+ *  Payment field feel like it's being typed — small detail, but it
+ *  sells the auto-fill behavior because the agent visibly sees the
+ *  trigger before the annual lights up. */
+function TypingText({
+  text,
+  delay = 0,
+  stepMs = 120,
+}: {
+  text: string;
+  delay?: number;
+  stepMs?: number;
+}) {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    setShown(0);
+    const start = setTimeout(() => {
+      let i = 0;
+      const id = setInterval(() => {
+        i += 1;
+        setShown(i);
+        if (i >= text.length) clearInterval(id);
+      }, stepMs);
+      // Stash the interval id on the timeout so we can clear both.
+      (start as unknown as { _id?: ReturnType<typeof setInterval> })._id = id;
+    }, delay * 1000);
+    return () => {
+      clearTimeout(start);
+      const id = (start as unknown as { _id?: ReturnType<typeof setInterval> })._id;
+      if (id) clearInterval(id);
+    };
+  }, [text, delay, stepMs]);
+  return (
+    <>
+      {text.slice(0, shown)}
+      {shown < text.length && (
+        <span className="inline-block w-[1px] h-3 align-middle bg-foreground/60 ml-0.5 animate-pulse" />
+      )}
+    </>
   );
 }
 
