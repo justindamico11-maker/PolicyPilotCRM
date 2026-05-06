@@ -230,7 +230,11 @@ router.post("/scripts/parse-doc", upload.single("file"), async (req, res) => {
   try {
     const file = req.file;
     const url = typeof req.body?.url === "string" ? req.body.url.trim() : "";
-    if (!file && !url) { res.status(400).json({ error: "Provide a file or a URL." }); return; }
+    const pastedText = typeof req.body?.text === "string" ? req.body.text : "";
+    if (!file && !url && !pastedText.trim()) {
+      res.status(400).json({ error: "Provide a file, a URL, or pasted text." });
+      return;
+    }
 
     // 1) Extract raw text — either from the uploaded file or by fetching
     //    a publicly-shared Google Doc URL.
@@ -254,7 +258,7 @@ router.post("/scripts/parse-doc", upload.single("file"), async (req, res) => {
         res.status(400).json({ error: "Unsupported file type. Export your Google Doc as .docx, .pdf, or .txt." });
         return;
       }
-    } else {
+    } else if (url) {
       const fetched = await fetchGoogleDocText(url);
       if (!fetched) {
         res.status(400).json({
@@ -265,6 +269,9 @@ router.post("/scripts/parse-doc", upload.single("file"), async (req, res) => {
       }
       text = fetched.text;
       originalName = fetched.filename;
+    } else {
+      text = pastedText;
+      originalName = "Pasted scripts";
     }
     text = text.trim();
     if (!text) { res.status(400).json({ error: "The document appears to be empty." }); return; }

@@ -338,8 +338,9 @@ function BulkImportDialog({
 }) {
   const { toast } = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [mode, setMode] = useState<"file" | "link">("file");
+  const [mode, setMode] = useState<"file" | "link" | "paste">("file");
   const [link, setLink] = useState("");
+  const [pasted, setPasted] = useState("");
   const [parsing, setParsing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [parsed, setParsed] = useState<ParsedScript[] | null>(null);
@@ -375,6 +376,14 @@ function BulkImportDialog({
     if (!trimmed) return;
     const fd = new FormData();
     fd.append("url", trimmed);
+    await runParse(fd);
+  }
+
+  async function handlePasted() {
+    const trimmed = pasted.trim();
+    if (!trimmed) return;
+    const fd = new FormData();
+    fd.append("text", pasted);
     await runParse(fd);
   }
 
@@ -464,9 +473,45 @@ function BulkImportDialog({
               >
                 Paste Google Doc link
               </button>
+              <button
+                type="button"
+                onClick={() => setMode("paste")}
+                className={cn(
+                  "px-3 py-1.5 rounded-md transition-colors",
+                  mode === "paste"
+                    ? "bg-background text-foreground shadow-sm font-medium"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                Paste text
+              </button>
             </div>
 
-            {mode === "file" ? (
+            {mode === "paste" ? (
+              <div className="space-y-3">
+                <Label className="text-xs text-muted-foreground">
+                  Paste your full script document below — no length limit.
+                </Label>
+                <Textarea
+                  value={pasted}
+                  onChange={(e) => setPasted(e.target.value)}
+                  placeholder="Paste the entire contents of your script doc here…"
+                  className="min-h-[260px] font-mono text-xs"
+                  disabled={parsing}
+                />
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] text-muted-foreground">
+                    {pasted.length.toLocaleString()} characters
+                  </span>
+                  <Button
+                    onClick={handlePasted}
+                    disabled={parsing || !pasted.trim()}
+                  >
+                    {parsing ? "Splitting…" : "Split into scripts"}
+                  </Button>
+                </div>
+              </div>
+            ) : mode === "file" ? (
               <div className="text-center space-y-3">
                 <div
                   onClick={() => !parsing && fileRef.current?.click()}
@@ -598,7 +643,7 @@ function BulkImportDialog({
                 <Textarea
                   value={s.content}
                   onChange={(e) => updateScript(i, { content: e.target.value })}
-                  rows={5}
+                  rows={Math.min(20, Math.max(6, s.content.split("\n").length + 1))}
                   className="text-xs font-mono"
                 />
               </div>
