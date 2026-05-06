@@ -15,6 +15,8 @@ import {
   Mail,
   GripVertical,
   Clock,
+  ArrowUpDown,
+  Check,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { format, isSameDay, isToday } from "date-fns";
@@ -129,6 +131,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       .filter((n): n is NavItem => !!n),
     [order],
   );
+  // Reorder is opt-in: the user clicks "Rearrange" at the bottom to
+  // enter edit mode (grips appear, items become draggable). This
+  // prevents accidental drags during normal navigation.
+  const [editMode, setEditMode] = useState(false);
   const [dragHref, setDragHref] = useState<string | null>(null);
   const [dragOverHref, setDragOverHref] = useState<string | null>(null);
   const onDragStart = (href: string) => (e: React.DragEvent) => {
@@ -224,14 +230,25 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               {dayAppts.slice(0, 5).map((a) => {
                 const cat = categorize(a);
                 const s = CATEGORY_STYLES[cat];
+                const done = !!a.completedAt;
                 return (
                   <Link
                     key={a.id}
                     href="/appointments"
-                    className="flex items-center gap-2 text-[11px] text-sidebar-foreground/75 hover:text-sidebar-foreground group"
+                    className={cn(
+                      "flex items-center gap-2 text-[11px] hover:text-sidebar-foreground group",
+                      done
+                        ? "text-sidebar-foreground/40 line-through"
+                        : "text-sidebar-foreground/75",
+                    )}
                   >
-                    {/* Color swatch matches the calendar legend. */}
-                    <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", s.swatch)} title={s.label} />
+                    {/* Color swatch matches the calendar legend; tasks
+                        marked done show as a check instead of a dot. */}
+                    {done ? (
+                      <Check className="w-2.5 h-2.5 shrink-0 text-emerald-500 -ml-0.5" />
+                    ) : (
+                      <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", s.swatch)} title={s.label} />
+                    )}
                     <span className="font-semibold tabular-nums w-11 shrink-0">
                       {format(new Date(a.date), "h:mma").replace(":00", "").toLowerCase()}
                     </span>
@@ -268,7 +285,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               </Link>
             );
           })()}
-          {/* Reorderable items — drag the grip handle to rearrange. */}
+          {/* Reorderable items — grips and dragging only enabled in
+              edit mode (toggle is the "Rearrange" button below). */}
           {orderedNav.map(({ href, label, icon: Icon }) => {
             const active = location.startsWith(href);
             const showDraftBadge = href === "/drafts" && draftCount > 0;
@@ -277,12 +295,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             return (
               <div
                 key={href}
-                onDragOver={onDragOverItem(href)}
-                onDrop={onDropItem(href)}
+                onDragOver={editMode ? onDragOverItem(href) : undefined}
+                onDrop={editMode ? onDropItem(href) : undefined}
                 onDragLeave={() => setDragOverHref((cur) => (cur === href ? null : cur))}
                 className={cn(
                   "rounded-md transition-all",
-                  isOver && "ring-1 ring-sidebar-primary/60",
+                  isOver && editMode && "ring-1 ring-sidebar-primary/60",
                   isDragging && "opacity-40",
                 )}
                 data-testid={`nav-item-${href.replace(/\//g, "") || "home"}`}
@@ -291,24 +309,25 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                   href={href}
                   className={cn(
                     "group flex items-center gap-1 pr-3 py-2 rounded-md text-sm transition-colors",
+                    !editMode && "pl-3",
                     active
                       ? "bg-sidebar-primary/15 text-sidebar-foreground font-medium"
                       : "text-sidebar-foreground/65 hover:text-sidebar-foreground hover:bg-sidebar-accent/60"
                   )}
                 >
-                  {/* Grip is the only drag handle so clicks on the row
-                      itself still navigate without surprise dragging. */}
-                  <span
-                    draggable
-                    onDragStart={onDragStart(href)}
-                    onDragEnd={onDragEnd}
-                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
-                    className="px-1 cursor-grab active:cursor-grabbing text-sidebar-foreground/30 hover:text-sidebar-foreground/70"
-                    title="Drag to reorder"
-                    aria-label={`Drag ${label}`}
-                  >
-                    <GripVertical className="w-3.5 h-3.5" />
-                  </span>
+                  {editMode && (
+                    <span
+                      draggable
+                      onDragStart={onDragStart(href)}
+                      onDragEnd={onDragEnd}
+                      onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                      className="px-1 cursor-grab active:cursor-grabbing text-sidebar-foreground/40 hover:text-sidebar-foreground/80"
+                      title="Drag to reorder"
+                      aria-label={`Drag ${label}`}
+                    >
+                      <GripVertical className="w-3.5 h-3.5" />
+                    </span>
+                  )}
                   <Icon className={cn(
                     "w-4 h-4 flex-shrink-0 transition-colors",
                     active ? "text-sidebar-primary" : "text-sidebar-foreground/50 group-hover:text-sidebar-foreground/80"
@@ -325,8 +344,25 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        {/* Tutorial — pinned bottom, always visible */}
-        <div className="px-2 pb-2">
+        {/* Rearrange toggle + Tutorial — pinned bottom. */}
+        <div className="px-2 pb-2 space-y-0.5">
+          <button
+            type="button"
+            onClick={() => setEditMode((v) => !v)}
+            className={cn(
+              "w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors",
+              editMode
+                ? "bg-sidebar-primary/15 text-sidebar-foreground font-medium"
+                : "text-sidebar-foreground/65 hover:text-sidebar-foreground hover:bg-sidebar-accent/60",
+            )}
+            data-testid="btn-rearrange"
+          >
+            <ArrowUpDown className={cn(
+              "w-4 h-4 flex-shrink-0",
+              editMode ? "text-sidebar-primary" : "text-sidebar-foreground/50",
+            )} />
+            {editMode ? "Done rearranging" : "Rearrange"}
+          </button>
           <button
             type="button"
             onClick={() => setTutorialOpen(true)}
