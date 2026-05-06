@@ -59,11 +59,12 @@ export default function ScriptsPage() {
   const [editing, setEditing] = useState<Script | null>(null);
   const [creating, setCreating] = useState<false | { defaultCategory: string }>(false);
   const [importing, setImporting] = useState(false);
-  // When true, drag handles appear on every script row and every
-  // category-group header so the user can rearrange both the rows
-  // within a category and the categories themselves. Off by default
-  // so accidental drags don't disrupt the page.
-  const [rearranging, setRearranging] = useState(false);
+  // Two independent rearrange modes — split so the user can choose to
+  // reorder scripts within a category WITHOUT also enabling tab-level
+  // drags (or vice versa). Both default to off so drag handles never
+  // appear during normal use.
+  const [rearrangingScripts, setRearrangingScripts] = useState(false);
+  const [rearrangingCategories, setRearrangingCategories] = useState(false);
 
   const refresh = () => qc.invalidateQueries({ queryKey: SCRIPTS_KEY });
   const refreshCategoryOrder = () =>
@@ -158,18 +159,33 @@ export default function ScriptsPage() {
             <Plus className="w-4 h-4 mr-2" /> New Category
           </Button>
           <Button
-            variant={rearranging ? "default" : "outline"}
-            onClick={() => setRearranging((r) => !r)}
+            variant={rearrangingScripts ? "default" : "outline"}
+            onClick={() => setRearrangingScripts((r) => !r)}
             title={
-              rearranging
-                ? "Click to lock — drag handles will hide"
-                : "Click to unlock drag handles for reordering"
+              rearrangingScripts
+                ? "Click to lock — script drag handles will hide"
+                : "Click to unlock drag handles for reordering scripts within a category"
             }
           >
-            {rearranging ? (
-              <><XIcon className="w-4 h-4 mr-2" /> Done Rearranging</>
+            {rearrangingScripts ? (
+              <><XIcon className="w-4 h-4 mr-2" /> Done</>
             ) : (
-              <><Move className="w-4 h-4 mr-2" /> Rearrange</>
+              <><Move className="w-4 h-4 mr-2" /> Rearrange Scripts</>
+            )}
+          </Button>
+          <Button
+            variant={rearrangingCategories ? "default" : "outline"}
+            onClick={() => setRearrangingCategories((r) => !r)}
+            title={
+              rearrangingCategories
+                ? "Click to lock — category drag handles will hide"
+                : "Click to unlock drag handles for reordering category tabs"
+            }
+          >
+            {rearrangingCategories ? (
+              <><XIcon className="w-4 h-4 mr-2" /> Done</>
+            ) : (
+              <><Move className="w-4 h-4 mr-2" /> Rearrange Categories</>
             )}
           </Button>
           <Button onClick={() => setCreating({ defaultCategory: "fresh_outreach" })}>
@@ -177,12 +193,16 @@ export default function ScriptsPage() {
           </Button>
         </div>
       </div>
-      {rearranging && (
+      {(rearrangingScripts || rearrangingCategories) && (
         <div className="mb-3 px-3 py-2 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200">
-          Rearrange mode is on. Drag the grip on a script to reorder it
-          within its group, or drag the grip on a category tab header to
-          move the whole tab. Click <strong>Done Rearranging</strong> when
-          you're finished.
+          {rearrangingScripts && rearrangingCategories ? (
+            <>Rearrange mode is on for both. Drag the grip on a script to reorder it within its group, or the grip on a category header to move the whole tab.</>
+          ) : rearrangingScripts ? (
+            <>Script rearrange mode is on. Drag the grip on a script to reorder it within its group.</>
+          ) : (
+            <>Category rearrange mode is on. Drag the grip on a category header to move the whole tab.</>
+          )}{" "}
+          Click <strong>Done</strong> when you're finished.
         </div>
       )}
 
@@ -239,7 +259,7 @@ export default function ScriptsPage() {
                 key={s.id}
                 script={s}
                 knownCustomCategories={knownCustomCategories}
-                draggable={rearranging && reorderable}
+                draggable={rearrangingScripts && reorderable}
                 isDragging={drag?.id === s.id}
                 onDragStartRow={() => setDrag({ id: s.id, groupKey })}
                 onDragEndRow={() => setDrag(null)}
@@ -319,7 +339,6 @@ export default function ScriptsPage() {
               subtitle: string;
               items: Script[];
               defaultOpen?: boolean;
-              primaryPicker?: ReactNode;
               addCategory: string;
             }> = [
               {
@@ -329,13 +348,6 @@ export default function ScriptsPage() {
                 items: buckets.fresh!,
                 defaultOpen: true,
                 addCategory: "fresh_outreach",
-                primaryPicker: (
-                  <PrimaryPicker
-                    items={buckets.fresh!}
-                    label="Main fresh script"
-                    onChanged={refresh}
-                  />
-                ),
               },
               {
                 key: "aged",
@@ -343,13 +355,6 @@ export default function ScriptsPage() {
                 subtitle: "Re-engagement for older leads.",
                 items: buckets.aged!,
                 addCategory: "aged_outreach",
-                primaryPicker: (
-                  <PrimaryPicker
-                    items={buckets.aged!}
-                    label="Main aged script"
-                    onChanged={refresh}
-                  />
-                ),
               },
               {
                 key: "objections",
@@ -375,13 +380,6 @@ export default function ScriptsPage() {
                   subtitle: "Custom category — your own script group.",
                   items,
                   addCategory: cat,
-                  primaryPicker: (
-                    <PrimaryPicker
-                      items={items}
-                      label="Main script"
-                      onChanged={refresh}
-                    />
-                  ),
                 })),
             ];
             // Apply the user's saved category order. Each group's
@@ -424,11 +422,10 @@ export default function ScriptsPage() {
                     subtitle={g.subtitle}
                     count={g.items.length}
                     defaultOpen={g.defaultOpen}
-                    primaryPicker={g.primaryPicker}
                     onAdd={() =>
                       setCreating({ defaultCategory: g.addCategory })
                     }
-                    draggable={rearranging}
+                    draggable={rearrangingCategories}
                     isDragging={groupDrag === g.addCategory}
                     onDragStartGroup={() => setGroupDrag(g.addCategory)}
                     onDragEndGroup={() => setGroupDrag(null)}
@@ -516,7 +513,6 @@ function CategoryGroup({
   subtitle,
   count,
   defaultOpen,
-  primaryPicker,
   onAdd,
   draggable = false,
   isDragging = false,
@@ -529,9 +525,6 @@ function CategoryGroup({
   subtitle: string;
   count: number;
   defaultOpen?: boolean;
-  /** Optional dropdown rendered in the header that lets the agent pick the
-   *  "main" script for this category — used for Fresh Call & Aged Mortgage. */
-  primaryPicker?: ReactNode;
   /** Optional "+" button rendered in the header that opens the editor
    *  pre-tagged with this category. */
   onAdd?: () => void;
@@ -608,11 +601,6 @@ function CategoryGroup({
             )}
           </div>
         </button>
-        {primaryPicker && (
-          <div className="py-2 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-            {primaryPicker}
-          </div>
-        )}
         {onAdd && (
           <div className="pr-3 py-2 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
             <Button
@@ -633,70 +621,6 @@ function CategoryGroup({
           {children}
         </div>
       )}
-    </div>
-  );
-}
-
-/**
- * Header-mounted dropdown that lets the agent pick which script in a given
- * category is the "primary" / default — the one auto-selected when starting
- * an AI-coached call. Persists to /api/scripts/:id/primary which atomically
- * unsets the flag on every other script in the same category.
- */
-function PrimaryPicker({
-  items,
-  label,
-  onChanged,
-}: {
-  items: Script[];
-  label: string;
-  onChanged: () => void;
-}) {
-  const { toast } = useToast();
-  const current = items.find((s) => s.isPrimary);
-  const setPrimary = useMutation({
-    mutationFn: (id: string) =>
-      customFetch(`/api/scripts/${id}/primary`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ primary: true }),
-      }),
-    onSuccess: () => {
-      toast({ title: "Primary script updated" });
-      onChanged();
-    },
-    onError: (e: unknown) => {
-      const msg = e instanceof Error ? e.message : "Failed to set primary";
-      toast({ title: msg, variant: "destructive" });
-    },
-  });
-  return (
-    <div className="flex items-center gap-2">
-      <Label className="text-[10px] text-muted-foreground hidden sm:inline">
-        {label}
-      </Label>
-      <Select
-        value={current?.id ?? ""}
-        onValueChange={(v) => setPrimary.mutate(v)}
-        disabled={setPrimary.isPending || items.length === 0}
-      >
-        <SelectTrigger className="h-8 text-xs min-w-[180px] max-w-[260px]">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <Star className={cn(
-              "w-3 h-3 flex-shrink-0",
-              current ? "text-amber-500 fill-amber-400" : "text-muted-foreground",
-            )} />
-            <SelectValue placeholder="Choose primary…" />
-          </div>
-        </SelectTrigger>
-        <SelectContent>
-          {items.map((s) => (
-            <SelectItem key={s.id} value={s.id}>
-              <span className="truncate">{s.name}</span>
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
     </div>
   );
 }
