@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, useLocation } from "wouter";
+import { useParams, useLocation, Link } from "wouter";
 import { ArrowLeft, Phone, MessageSquare, Calendar, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles, Clock, Pencil, Check, CheckCircle2, XCircle, Loader2, Tag, FileText, Maximize2, ChevronRight, Activity as ActivityIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -882,17 +882,15 @@ export default function LeadDetail({
                 Text
               </a>
               {(lead as { email?: string | null }).email ? (
-                <a
-                  href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
+                <Link
+                  href={`/email?to=${encodeURIComponent(
                     (lead as { email?: string }).email ?? "",
-                  )}&su=${encodeURIComponent(lead.name)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  )}&subject=${encodeURIComponent(lead.name)}`}
                   className="ml-2 hover:text-primary hover:underline underline-offset-2"
                   data-testid="lead-email-link"
                 >
                   {(lead as { email?: string }).email}
-                </a>
+                </Link>
               ) : null}
               {(() => {
                 // Compute and surface the lead's age right next to the

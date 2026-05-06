@@ -78,6 +78,22 @@ export default function Email() {
   const { toast } = useToast();
   const qc = useQueryClient();
 
+  // Deep-link compose: /email?to=foo@bar.com&subject=Hi%20Foo opens the
+  // compose dialog with those fields prefilled (used by the email link
+  // on the lead profile so we stay inside the CRM instead of bouncing
+  // out to mail.google.com).
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const to = url.searchParams.get("to");
+    const subject = url.searchParams.get("subject");
+    if (!to && !subject) return;
+    setDraft({ to: to ?? "", subject: subject ?? "", body: "" });
+    setComposeOpen(true);
+    url.searchParams.delete("to");
+    url.searchParams.delete("subject");
+    setLocation(url.pathname + (url.search ? url.search : ""), { replace: true });
+  }, [setLocation]);
+
   // After the OAuth round-trip Google bounces us back to /email?gmail=…
   // — surface that as a toast and clean the query string.
   useEffect(() => {
