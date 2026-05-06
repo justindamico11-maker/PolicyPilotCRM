@@ -6,7 +6,6 @@ import { randomUUID } from "crypto";
 import multer from "multer";
 import mammoth from "mammoth";
 import { getUserTeamIds } from "../lib/team";
-import { seedDefaultScripts } from "../lib/seedScripts";
 import { openaiClient } from "../lib/aiSms";
 
 const router = Router();
@@ -31,12 +30,6 @@ async function loadVisibleScript(userId: string, scriptId: string) {
 router.get("/scripts", async (req, res) => {
   try {
     const userId = req.userId!;
-    // Lazily seed the two default outreach scripts the first time an agent
-    // visits the scripts page (or the bulk SMS picker queries them).
-    await seedDefaultScripts(userId).catch((e) =>
-      req.log.warn({ err: e }, "Default script seeding failed"),
-    );
-
     const teamIds = await getUserTeamIds(userId);
     const conditions = [
       and(eq(callScripts.ownerUserId, userId), isNull(callScripts.teamId))!,
