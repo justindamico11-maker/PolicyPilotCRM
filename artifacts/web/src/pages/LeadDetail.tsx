@@ -979,10 +979,22 @@ export default function LeadDetail({
               </Button>
             </>
           ) : (
-            <Button variant="outline" size="sm" onClick={startEdit} data-testid="button-edit-lead">
-              <Pencil className="w-4 h-4 mr-1" />
-              Edit
-            </Button>
+            <div className="flex flex-col items-stretch gap-1">
+              <Button variant="outline" size="sm" onClick={startEdit} data-testid="button-edit-lead">
+                <Pencil className="w-4 h-4 mr-1" />
+                Edit
+              </Button>
+              <button
+                type="button"
+                onClick={doAiCall}
+                disabled={!!draft}
+                className="inline-flex items-center justify-center gap-1 text-[10px] font-medium text-violet-600 dark:text-violet-300 hover:underline underline-offset-2 disabled:opacity-50"
+                data-testid="button-ai-live-script"
+              >
+                <Sparkles className="w-3 h-3" />
+                AI Live Script
+              </button>
+            </div>
           )}
         </div>
       </div>
@@ -1010,34 +1022,6 @@ export default function LeadDetail({
           Schedule
         </Button>
       </div>
-
-      {/* AI Live Conversation Coach — dedicated entry point */}
-      <button
-        onClick={doAiCall}
-        disabled={!!draft}
-        className="w-full mb-6 group relative overflow-hidden rounded-xl border border-violet-300/70 dark:border-violet-500/30 bg-gradient-to-r from-violet-50 via-indigo-50 to-sky-50 dark:from-violet-950/50 dark:via-indigo-950/50 dark:to-sky-950/50 hover:from-violet-100 hover:via-indigo-100 hover:to-sky-100 dark:hover:from-violet-900/60 dark:hover:via-indigo-900/60 dark:hover:to-sky-900/60 transition-all px-4 py-3 text-left shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
-      >
-        {/* Subtle animated sheen for that "AI" feel */}
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-60 dark:opacity-40 bg-[radial-gradient(circle_at_top_left,rgba(167,139,250,0.25),transparent_60%),radial-gradient(circle_at_bottom_right,rgba(56,189,248,0.20),transparent_60%)]"
-        />
-        <div className="relative flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-violet-500 via-indigo-500 to-sky-500 flex items-center justify-center flex-shrink-0 shadow-md ring-1 ring-white/30 dark:ring-white/10">
-            <Sparkles className="w-5 h-5 text-white" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-sm font-bold text-foreground">Live Conversation Script Response</span>
-              <span className="text-[10px] uppercase tracking-wider font-semibold text-white bg-gradient-to-r from-violet-500 to-indigo-500 px-1.5 py-0.5 rounded shadow-sm">AI</span>
-            </div>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Opens a live transcript with AI-recommended responses tailored to your script and {lead.name.split(" ")[0]}'s profile.
-            </p>
-          </div>
-          <Phone className="w-4 h-4 text-violet-600 dark:text-violet-300 group-hover:translate-x-0.5 transition-transform" />
-        </div>
-      </button>
 
       {/* Call Scripts — quick-access reading panel tailored to this lead.
           The lead's freshness label (Fresh / Aged) selects which group
