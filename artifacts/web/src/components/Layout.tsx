@@ -13,14 +13,12 @@ import {
   MessageCircle,
   Mail,
   GripVertical,
-  Clock,
   ArrowUpDown,
-  Check,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { format, isSameDay, isToday, startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
+import { startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
 import { cn } from "@/lib/utils";
-import { CATEGORY_STYLES, categorize, useSelectedDay, useActivityPeriod } from "@/lib/calendar-shared";
+import { useActivityPeriod } from "@/lib/calendar-shared";
 import { customFetch, useGetPipelineStats, useListAppointments, getListAppointmentsQueryKey } from "@workspace/api-client-react";
 import { useUser, useClerk } from "@clerk/react";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -78,7 +76,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       staleTime: 30_000,
     },
   });
-  const selectedDay = useSelectedDay();
   // The Total leads tile's "tasks" count tracks the same window the
   // user picked in the dashboard's Outreach Activity dropdown
   // (Today / This Week / This Month). The label updates to match.
@@ -102,10 +99,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       taskWindowLabel: "today",
     };
   }, [period]);
-  const { apptCount, taskCount, dayAppts } = useMemo(() => {
+  const { apptCount, taskCount } = useMemo(() => {
     let apptCount = 0;
     let taskCount = 0;
-    const dayAppts: typeof allAppts = [];
     const winStart = taskWindow.start.getTime();
     const winEnd = taskWindow.end.getTime();
     for (const a of allAppts) {
@@ -117,19 +113,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         // the window selected in the Outreach Activity dropdown.
         taskCount++;
       }
-      // The sidebar "Selected day" tile mirrors whichever day is
-      // currently focused on the calendar page (defaults to today).
-      // It shows every event for that day — appointments and tasks —
-      // so the agent always sees their full plan at a glance.
-      if (isSameDay(new Date(a.date), selectedDay)) {
-        dayAppts.push(a);
-      }
     }
-    dayAppts.sort(
-      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
-    );
-    return { apptCount, taskCount, dayAppts };
-  }, [allAppts, selectedDay, taskWindow]);
+    return { apptCount, taskCount };
+  }, [allAppts, taskWindow]);
 
   // ─── Reorderable nav ──────────────────────────────────────────
   // Persist the user's preferred order. We store hrefs (stable IDs)
@@ -248,60 +234,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               </div>
             </div>
           </Link>
-        )}
-
-        {/* Selected-day tile — mirrors the calendar's day cursor and
-            color-codes each event the same way the calendar does
-            (Sold/No show/Business/Personal/Task/etc.). Hidden on
-            empty days to keep the sidebar tidy. */}
-        {dayAppts.length > 0 && (
-          <div className="mx-3 mt-2 p-3 rounded-lg bg-sidebar-accent/40 border border-sidebar-border" data-testid="sidebar-selected-day">
-            <div className="flex items-baseline justify-between mb-2">
-              <span className="text-[11px] uppercase tracking-wider text-sidebar-foreground/55 inline-flex items-center gap-1">
-                <Clock className="w-3 h-3" />
-                {isToday(selectedDay) ? "Today" : format(selectedDay, "EEE, MMM d")}
-              </span>
-              <span className="text-[11px] text-sidebar-foreground/40 tabular-nums">
-                {dayAppts.length}
-              </span>
-            </div>
-            <div className="space-y-1">
-              {dayAppts.slice(0, 5).map((a) => {
-                const cat = categorize(a);
-                const s = CATEGORY_STYLES[cat];
-                const done = !!a.completedAt;
-                return (
-                  <Link
-                    key={a.id}
-                    href="/appointments"
-                    className={cn(
-                      "flex items-center gap-2 text-[11px] hover:text-sidebar-foreground group",
-                      done
-                        ? "text-sidebar-foreground/40 line-through"
-                        : "text-sidebar-foreground/75",
-                    )}
-                  >
-                    {/* Color swatch matches the calendar legend; tasks
-                        marked done show as a check instead of a dot. */}
-                    {done ? (
-                      <Check className="w-2.5 h-2.5 shrink-0 text-emerald-500 -ml-0.5" />
-                    ) : (
-                      <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", s.swatch)} title={s.label} />
-                    )}
-                    <span className="font-semibold tabular-nums w-11 shrink-0">
-                      {format(new Date(a.date), "h:mma").replace(":00", "").toLowerCase()}
-                    </span>
-                    <span className="truncate">{a.leadName || "Lead"}</span>
-                  </Link>
-                );
-              })}
-              {dayAppts.length > 5 && (
-                <Link href="/appointments" className="block text-[10px] text-sidebar-foreground/45 hover:text-sidebar-foreground/70 pl-[26px]">
-                  + {dayAppts.length - 5} more
-                </Link>
-              )}
-            </div>
-          </div>
         )}
 
         <nav className="flex-1 px-2 pt-4 space-y-0.5">
