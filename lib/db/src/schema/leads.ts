@@ -64,6 +64,7 @@ export const leads = pgTable("leads", {
   called: boolean("called").default(false).notNull(),
 
   // ── Customer details ─────────────────────────────────────────────
+  middleName: text("middle_name").default("").notNull(),
   dateOfBirth: text("date_of_birth").default("").notNull(),
   email: text("email").default("").notNull(),
   secondaryPhone: text("secondary_phone").default("").notNull(),
@@ -73,6 +74,9 @@ export const leads = pgTable("leads", {
   employer: text("employer").default("").notNull(),
   annualIncome: text("annual_income").default("").notNull(),
   ssnLast4: text("ssn_last4").default("").notNull(),
+  // Full SSN — stored as plain text, masked in the UI to show only last 4
+  // until the agent actively clicks to reveal/edit it.
+  ssn: text("ssn").default("").notNull(),
 
   // ── Beneficiary ──────────────────────────────────────────────────
   beneficiaryName: text("beneficiary_name").default("").notNull(),

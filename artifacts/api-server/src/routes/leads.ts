@@ -341,8 +341,9 @@ router.put("/leads/:id", async (req, res) => {
 
     // Customer / Beneficiary / Policy / Health fields (all optional text)
     const TEXT_FIELDS = [
+      "middleName",
       "dateOfBirth", "email", "secondaryPhone", "gender", "maritalStatus",
-      "occupation", "employer", "annualIncome", "ssnLast4",
+      "occupation", "employer", "annualIncome", "ssnLast4", "ssn",
       "beneficiaryName", "beneficiaryRelationship", "beneficiaryDob",
       "hasCurrentInsurance", "currentInsuranceCarrier", "currentInsuranceType",
       "currentInsuranceMonthlyPayment", "currentInsuranceAnnualPremium",

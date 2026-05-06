@@ -48,6 +48,7 @@ const POLICY_TYPES = [
 
 const FIELDS = {
   customer: [
+    "middleName",
     "dateOfBirth",
     "email",
     "secondaryPhone",
@@ -56,7 +57,7 @@ const FIELDS = {
     "occupation",
     "employer",
     "annualIncome",
-    "ssnLast4",
+    "ssn",
   ],
   beneficiary: ["beneficiaryName", "beneficiaryRelationship", "beneficiaryDob"],
   driversLicense: [
@@ -184,6 +185,75 @@ function Section({
         />
       </button>
       {open && <div className="px-4 pb-4 border-t pt-4">{children}</div>}
+    </div>
+  );
+}
+
+/**
+ * Masked SSN input. Shows `***-**-XXXX` (last 4 visible) when idle.
+ * Clicking the pencil icon switches to an editable text input with the
+ * full value. Auto-formats as the agent types (XXX-XX-XXXX). Changes
+ * are pushed into the parent `edits` map so the section's SaveButton
+ * picks them up automatically.
+ */
+function SsnField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+
+  /** Extract the last 4 digits of the SSN for the masked display. */
+  const last4 = value.replace(/\D/g, "").slice(-4).padStart(4, "X");
+  const masked = value ? `***-**-${last4}` : "";
+
+  /** Auto-format digits as XXX-XX-XXXX while typing. */
+  const handleChange = (raw: string) => {
+    const digits = raw.replace(/\D/g, "").slice(0, 9);
+    let formatted = digits;
+    if (digits.length > 5) {
+      formatted = `${digits.slice(0, 3)}-${digits.slice(3, 5)}-${digits.slice(5)}`;
+    } else if (digits.length > 3) {
+      formatted = `${digits.slice(0, 3)}-${digits.slice(3)}`;
+    }
+    onChange(formatted);
+  };
+
+  if (editing) {
+    return (
+      <div className="flex items-center gap-2">
+        <Input
+          autoFocus
+          value={value}
+          onChange={(e) => handleChange(e.target.value)}
+          placeholder="XXX-XX-XXXX"
+          className="font-mono tracking-widest"
+          onBlur={() => setEditing(false)}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") setEditing(false); }}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-2 h-9 px-3 rounded-md border bg-background text-sm">
+      {masked ? (
+        <span className="font-mono tracking-widest flex-1 text-foreground select-none">
+          {masked}
+        </span>
+      ) : (
+        <span className="flex-1 text-muted-foreground">Not set</span>
+      )}
+      <button
+        type="button"
+        onClick={() => setEditing(true)}
+        className="shrink-0 text-muted-foreground hover:text-foreground transition-colors"
+        title="Edit SSN"
+      >
+        <Pencil className="w-3.5 h-3.5" />
+      </button>
     </div>
   );
 }
@@ -579,6 +649,7 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
         totalCount={FIELDS.customer.length}
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Field label="Middle Name"><TextInput name="middleName" /></Field>
           <Field
             label="Date of Birth"
             hint={(() => {
@@ -605,7 +676,9 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
           <Field label="Occupation"><TextInput name="occupation" /></Field>
           <Field label="Employer"><TextInput name="employer" /></Field>
           <Field label="Annual Income"><TextInput name="annualIncome" placeholder="$0" /></Field>
-          <Field label="SSN (last 4)"><TextInput name="ssnLast4" placeholder="XXXX" /></Field>
+          <Field label="Social Security Number">
+            <SsnField value={get("ssn")} onChange={(v) => set("ssn", v)} />
+          </Field>
         </div>
         <SaveButton keys={FIELDS.customer} />
       </Section>
