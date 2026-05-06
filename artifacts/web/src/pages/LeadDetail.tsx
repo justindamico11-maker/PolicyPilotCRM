@@ -284,9 +284,26 @@ const STAGES = ["New Lead", "Contacted", "Appt Set", "Presented", "Closed Won", 
 // for API/DB compatibility, but we show "Sold" everywhere in the UI.
 const stageLabel = (s: string) => (s === "Closed Won" ? "Sold" : s);
 
-export default function LeadDetail() {
-  const { id } = useParams<{ id: string }>();
+export default function LeadDetail({
+  leadIdProp,
+  embedded = false,
+  onClose,
+}: {
+  /** When rendered inside the global search overlay, the parent passes
+   *  the id directly so we don't depend on the URL params. */
+  leadIdProp?: string;
+  /** Hides the "Back to Pipeline" link and routes "after delete" through
+   *  onClose() so the overlay closes instead of navigating. */
+  embedded?: boolean;
+  onClose?: () => void;
+} = {}) {
+  const params = useParams<{ id: string }>();
+  const id = leadIdProp ?? params.id;
   const [, navigate] = useLocation();
+  const dismiss = () => {
+    if (embedded) onClose?.();
+    else navigate("/");
+  };
   const { toast } = useToast();
   const qc = useQueryClient();
 
@@ -722,7 +739,7 @@ export default function LeadDetail() {
       {
         onSuccess: () => {
           invalidate();
-          navigate("/");
+          dismiss();
         },
       }
     );
@@ -731,11 +748,15 @@ export default function LeadDetail() {
 
   return (
     <div className="max-w-2xl mx-auto px-6 py-6">
-      {/* Back */}
-      <button onClick={() => navigate("/")} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-5 transition-colors">
-        <ArrowLeft className="w-4 h-4" />
-        Back to Pipeline
-      </button>
+      {/* Back — hidden when this view is rendered inside the global
+          search overlay, since the dialog already provides its own
+          dismiss control and there's no underlying route to return to. */}
+      {!embedded && (
+        <button onClick={() => navigate("/")} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-5 transition-colors">
+          <ArrowLeft className="w-4 h-4" />
+          Back to Pipeline
+        </button>
+      )}
 
       {/* Header */}
       <div className="flex items-start justify-between gap-3 mb-6">

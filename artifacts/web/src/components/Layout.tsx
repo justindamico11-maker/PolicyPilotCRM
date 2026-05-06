@@ -24,6 +24,10 @@ import ThemeToggle from "@/components/ThemeToggle";
 import Logo from "@/components/Logo";
 import NotificationBell from "@/components/NotificationBell";
 import TutorialPlayer, { shouldAutoOpenTutorial } from "@/components/TutorialPlayer";
+import GlobalLeadSearch from "@/components/GlobalLeadSearch";
+import LeadDetail from "@/pages/LeadDetail";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { LeadOverlayProvider, useLeadOverlay } from "@/lib/lead-overlay";
 import { fetchMyProfile, type UserProfile } from "@/lib/api-users";
 
 // Dashboard is always pinned at the top and can't be reordered.
@@ -41,6 +45,31 @@ const REORDERABLE = [
 ] as const;
 type NavItem = (typeof REORDERABLE)[number];
 const NAV_ORDER_KEY = "policypilot.nav.order.v1";
+
+/**
+ * Global lead-profile overlay. Lives in Layout so any page (or the
+ * search bar above) can pop a lead profile over the current view
+ * without losing the agent's context. Clicking the backdrop or the
+ * dialog's close button dismisses it and the underlying page is
+ * still right there. */
+function LeadOverlayDialog() {
+  const { leadId, closeLead } = useLeadOverlay();
+  return (
+    <Dialog open={!!leadId} onOpenChange={(o) => { if (!o) closeLead(); }}>
+      <DialogContent
+        className="max-w-5xl w-[95vw] max-h-[92vh] overflow-y-auto p-0 gap-0"
+        data-testid="lead-overlay-dialog"
+      >
+        {/* Visually hidden title for a11y — LeadDetail renders its own
+            visible header. */}
+        <DialogTitle className="sr-only">Lead profile</DialogTitle>
+        {leadId && (
+          <LeadDetail leadIdProp={leadId} embedded onClose={closeLead} />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
@@ -360,7 +389,16 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       </aside>
 
       <main className="flex-1 overflow-y-auto">
-        {children}
+        <LeadOverlayProvider>
+          {/* Sticky top bar — global lead search lives here so the
+              agent can jump to any lead from every tab without
+              navigating away from their current page. */}
+          <div className="sticky top-0 z-30 flex items-center justify-end gap-2 px-6 py-2 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+            <GlobalLeadSearch />
+          </div>
+          {children}
+          <LeadOverlayDialog />
+        </LeadOverlayProvider>
       </main>
 
       <TutorialPlayer open={tutorialOpen} onClose={() => setTutorialOpen(false)} />

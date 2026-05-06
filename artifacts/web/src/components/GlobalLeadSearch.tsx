@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { useLocation } from "wouter";
 import { Search, X, Loader2 } from "lucide-react";
 import { useListLeads, getListLeadsQueryKey } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
+import { useLeadOverlay } from "@/lib/lead-overlay";
 
 /**
  * Global lead lookup — lives in the dashboard header. The agent often
@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
  *   don't hammer the API on a single accidental keystroke.
  */
 export default function GlobalLeadSearch() {
-  const [, navigate] = useLocation();
+  const { openLead } = useLeadOverlay();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -65,7 +65,11 @@ export default function GlobalLeadSearch() {
     setQuery("");
     setDebounced("");
     setOpen(false);
-    navigate(`/leads/${id}`);
+    inputRef.current?.blur();
+    // Open the lead profile as an overlay on top of the current
+    // page rather than navigating away. The agent can dismiss it
+    // and continue exactly where they were.
+    openLead(id);
   };
 
   return (
