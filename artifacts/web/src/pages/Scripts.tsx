@@ -49,7 +49,7 @@ export default function ScriptsPage() {
   });
 
   const [editing, setEditing] = useState<Script | null>(null);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState<false | { defaultCategory: string }>(false);
   const [importing, setImporting] = useState(false);
 
   const refresh = () => qc.invalidateQueries({ queryKey: SCRIPTS_KEY });
@@ -74,7 +74,7 @@ export default function ScriptsPage() {
           <Button variant="outline" onClick={() => setImporting(true)}>
             <Sparkles className="w-4 h-4 mr-2" /> Upload Doc (AI Split)
           </Button>
-          <Button onClick={() => setCreating(true)}>
+          <Button onClick={() => setCreating({ defaultCategory: "fresh_outreach" })}>
             <Plus className="w-4 h-4 mr-2" /> New Script
           </Button>
         </div>
@@ -86,7 +86,7 @@ export default function ScriptsPage() {
         <div className="text-center py-16 bg-card border rounded-xl">
           <FileText className="w-10 h-10 mx-auto text-muted-foreground/50 mb-3" />
           <p className="text-muted-foreground mb-4">No scripts yet.</p>
-          <Button onClick={() => setCreating(true)}>
+          <Button onClick={() => setCreating({ defaultCategory: "fresh_outreach" })}>
             <Plus className="w-4 h-4 mr-2" /> Create your first script
           </Button>
         </div>
@@ -119,14 +119,23 @@ export default function ScriptsPage() {
               aged: [],
               objections: [],
               auto_reply: [],
-              other: [],
+            };
+            // For uncategorized ("general") scripts, infer the bucket from
+            // the script name so imports show up in the right group instead
+            // of a catch-all "Other" pile. Falls back to Fresh because
+            // that's the most common type for outreach.
+            const guessBucket = (s: Script): keyof typeof buckets => {
+              const n = s.name.toLowerCase();
+              if (/auto[\s-]?reply|sms\b|text\s+reply/.test(n)) return "auto_reply";
+              if (/\b(aged|equity|old\s*lead)/.test(n)) return "aged";
+              return "fresh";
             };
             for (const s of scripts) {
               if (/^\s*objection\b/i.test(s.name)) buckets.objections!.push(s);
               else if (s.category === "fresh_outreach") buckets.fresh!.push(s);
               else if (s.category === "aged_outreach") buckets.aged!.push(s);
               else if (s.category === "auto_reply_system") buckets.auto_reply!.push(s);
-              else buckets.other!.push(s);
+              else buckets[guessBucket(s)]!.push(s);
             }
             const groups: Array<{
               key: string;
@@ -135,6 +144,7 @@ export default function ScriptsPage() {
               items: Script[];
               defaultOpen?: boolean;
               primaryPicker?: ReactNode;
+              addCategory: string;
             }> = [
               {
                 key: "fresh",
@@ -142,6 +152,7 @@ export default function ScriptsPage() {
                 subtitle: "For brand-new leads who haven't been contacted yet.",
                 items: buckets.fresh!,
                 defaultOpen: true,
+                addCategory: "fresh_outreach",
                 primaryPicker: (
                   <PrimaryPicker
                     items={buckets.fresh!}
@@ -155,6 +166,7 @@ export default function ScriptsPage() {
                 title: "Aged Lead Scripts",
                 subtitle: "Re-engagement for older leads.",
                 items: buckets.aged!,
+                addCategory: "aged_outreach",
                 primaryPicker: (
                   <PrimaryPicker
                     items={buckets.aged!}
@@ -168,36 +180,39 @@ export default function ScriptsPage() {
                 title: "Objection Rebuttals",
                 subtitle: "Click to reveal every objection script. Each one still opens for editing.",
                 items: buckets.objections!,
+                addCategory: "general",
               },
               {
                 key: "auto_reply",
                 title: "Auto-Reply System Prompts",
                 subtitle: "Used by the AI to auto-reply to inbound texts.",
                 items: buckets.auto_reply!,
-              },
-              {
-                key: "other",
-                title: "Other Scripts",
-                subtitle: "Uncategorized — change a script's category from inside it.",
-                items: buckets.other!,
+                addCategory: "auto_reply_system",
               },
             ];
             return (
               <>
-                {groups
-                  .filter((g) => g.items.length > 0)
-                  .map((g) => (
-                    <CategoryGroup
-                      key={g.key}
-                      title={g.title}
-                      subtitle={g.subtitle}
-                      count={g.items.length}
-                      defaultOpen={g.defaultOpen}
-                      primaryPicker={g.primaryPicker}
-                    >
-                      {g.items.map(renderRow)}
-                    </CategoryGroup>
-                  ))}
+                {groups.map((g) => (
+                  <CategoryGroup
+                    key={g.key}
+                    title={g.title}
+                    subtitle={g.subtitle}
+                    count={g.items.length}
+                    defaultOpen={g.defaultOpen}
+                    primaryPicker={g.primaryPicker}
+                    onAdd={() =>
+                      setCreating({ defaultCategory: g.addCategory })
+                    }
+                  >
+                    {g.items.length === 0 ? (
+                      <div className="text-xs text-muted-foreground italic px-3 py-3 text-center">
+                        No scripts in this category yet — click + to add one.
+                      </div>
+                    ) : (
+                      g.items.map(renderRow)
+                    )}
+                  </CategoryGroup>
+                ))}
               </>
             );
           })()}
@@ -207,6 +222,7 @@ export default function ScriptsPage() {
       {(creating || editing) && (
         <ScriptEditor
           script={editing}
+          defaultCategory={creating ? creating.defaultCategory : undefined}
           onClose={() => { setCreating(false); setEditing(null); }}
           onSaved={() => { refresh(); setCreating(false); setEditing(null); }}
         />
@@ -239,6 +255,7 @@ function CategoryGroup({
   count,
   defaultOpen,
   primaryPicker,
+  onAdd,
   children,
 }: {
   title: string;
@@ -248,9 +265,14 @@ function CategoryGroup({
   /** Optional dropdown rendered in the header that lets the agent pick the
    *  "main" script for this category — used for Fresh Call & Aged Mortgage. */
   primaryPicker?: ReactNode;
+  /** Optional "+" button rendered in the header that opens the editor
+   *  pre-tagged with this category. */
+  onAdd?: () => void;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(!!defaultOpen);
+  // Auto-open the group when it has no scripts so the inline empty-state
+  // hint and "+" button are immediately visible.
+  const [open, setOpen] = useState(!!defaultOpen || count === 0);
   return (
     <div className="bg-card border rounded-xl overflow-hidden">
       <div className="w-full flex items-center gap-2 hover:bg-muted/40 transition-colors">
@@ -281,8 +303,22 @@ function CategoryGroup({
           </div>
         </button>
         {primaryPicker && (
-          <div className="pr-3 py-2 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+          <div className="py-2 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
             {primaryPicker}
+          </div>
+        )}
+        {onAdd && (
+          <div className="pr-3 py-2 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={onAdd}
+              className="h-8 text-xs"
+              title={`Add a new script to ${title}`}
+            >
+              <Plus className="w-3.5 h-3.5 mr-1" />
+              Add
+            </Button>
           </div>
         )}
       </div>
@@ -924,10 +960,15 @@ function BulkImportDialog({
 
 function ScriptEditor({
   script,
+  defaultCategory,
   onClose,
   onSaved,
 }: {
   script: Script | null;
+  /** When creating (script === null), the category to pre-select so a new
+   *  script lands in the group the user clicked "+ Add" on. Ignored when
+   *  editing an existing script. */
+  defaultCategory?: string;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -936,11 +977,14 @@ function ScriptEditor({
   const [name, setName] = useState(script?.name ?? "");
   const [content, setContent] = useState(script?.content ?? "");
   const [scope, setScope] = useState<"personal" | "team">(script?.scope ?? "personal");
+  const [category, setCategory] = useState<string>(
+    script?.category ?? defaultCategory ?? "general",
+  );
   const [uploading, setUploading] = useState(false);
 
   const saveMut = useMutation({
     mutationFn: () => {
-      const body = JSON.stringify({ name, content, scope });
+      const body = JSON.stringify({ name, content, scope, category });
       const headers = { "Content-Type": "application/json" };
       return script
         ? customFetch(`/api/scripts/${script.id}`, { method: "PUT", headers, body })
@@ -993,17 +1037,33 @@ function ScriptEditor({
               placeholder="e.g. Mortgage Protection Cold Call"
             />
           </div>
-          <div>
-            <Label className="text-xs text-muted-foreground">Visibility</Label>
-            <Select value={scope} onValueChange={(v) => setScope(v as "personal" | "team")}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="personal">Personal — only me</SelectItem>
-                <SelectItem value="team">Team — shared with my team</SelectItem>
-              </SelectContent>
-            </Select>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label className="text-xs text-muted-foreground">Category</Label>
+              <Select value={category} onValueChange={setCategory}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="fresh_outreach">Fresh Call</SelectItem>
+                  <SelectItem value="aged_outreach">Aged Lead</SelectItem>
+                  <SelectItem value="auto_reply_system">Auto-Reply System</SelectItem>
+                  <SelectItem value="general">General / Objection</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground">Visibility</Label>
+              <Select value={scope} onValueChange={(v) => setScope(v as "personal" | "team")}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="personal">Personal — only me</SelectItem>
+                  <SelectItem value="team">Team — shared with my team</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
           <div>
             <div className="flex items-center justify-between mb-1">
