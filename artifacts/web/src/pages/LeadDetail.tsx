@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, useLocation, Link } from "wouter";
+import { useParams, useLocation } from "wouter";
 import { ArrowLeft, Phone, MessageSquare, Calendar, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles, Clock, Pencil, Check, CheckCircle2, XCircle, Loader2, Tag, FileText, Maximize2, ChevronRight, Activity as ActivityIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { useToast } from "@/hooks/use-toast";
 import InsurancePolicyEditor from "@/components/InsurancePolicyEditor";
 import CallScriptPicker from "@/components/CallScriptPicker";
+import EmailComposeDialog from "@/components/EmailComposeDialog";
 import LiveCallCoach from "@/components/LiveCallCoach";
 import CallSessionsList from "@/components/CallSessionsList";
 import MentionTextarea from "@/components/MentionTextarea";
@@ -390,6 +391,7 @@ export default function LeadDetail({
   // dialog defaults to "monthly" and we multiply by 12 on submit.
   const [premiumType, setPremiumType] = useState<"monthly" | "annual">("monthly");
   const [callPickerOpen, setCallPickerOpen] = useState(false);
+  const [emailComposeOpen, setEmailComposeOpen] = useState(false);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [viewingSessionId, setViewingSessionId] = useState<string | null>(null);
   // After a call ends we pop a prompt asking the agent to tag the
@@ -882,15 +884,14 @@ export default function LeadDetail({
                 Text
               </a>
               {(lead as { email?: string | null }).email ? (
-                <Link
-                  href={`/email?to=${encodeURIComponent(
-                    (lead as { email?: string }).email ?? "",
-                  )}&subject=${encodeURIComponent(lead.name)}`}
+                <button
+                  type="button"
+                  onClick={() => setEmailComposeOpen(true)}
                   className="ml-2 hover:text-primary hover:underline underline-offset-2"
                   data-testid="lead-email-link"
                 >
                   {(lead as { email?: string }).email}
-                </Link>
+                </button>
               ) : null}
               {(() => {
                 // Compute and surface the lead's age right next to the
@@ -1796,6 +1797,13 @@ export default function LeadDetail({
 
       {/* Past coached calls */}
       <CallSessionsList leadId={id!} onView={setViewingSessionId} />
+
+      <EmailComposeDialog
+        open={emailComposeOpen}
+        onOpenChange={setEmailComposeOpen}
+        to={(lead as { email?: string | null }).email ?? ""}
+        subject={lead.name}
+      />
 
       {callPickerOpen && (
         <CallScriptPicker
