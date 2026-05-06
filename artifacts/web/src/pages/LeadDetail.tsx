@@ -870,14 +870,15 @@ export default function LeadDetail({
             <p className="text-muted-foreground inline-flex items-center gap-1 flex-wrap">
               <a
                 href={`tel:${lead.phone.replace(/[^\d+]/g, "")}`}
-                className="hover:text-primary hover:underline underline-offset-2"
+                className="inline-flex items-center gap-1.5 text-base font-semibold text-primary hover:underline underline-offset-2"
                 data-testid="lead-phone-link"
               >
+                <Phone className="w-4 h-4" />
                 {lead.phone}
               </a>
               <a
                 href={`sms:${lead.phone.replace(/[^\d+]/g, "")}`}
-                className="ml-1 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline underline-offset-2"
+                className="ml-1 inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary hover:bg-primary/20 transition-colors"
                 data-testid="lead-phone-sms-link"
               >
                 <MessageSquare className="w-3 h-3" />
