@@ -324,7 +324,11 @@ export default function AppointmentsPage() {
 
   // Calendar view modes mirror Google Calendar's: Day (hourly grid),
   // Week (7-column overview), Month (full grid), List (grouped feed).
-  const [view, setView] = useState<"day" | "week" | "month" | "list" | "all">("month");
+  const [view, setView] = useState<"day" | "week" | "month" | "list">("month");
+  // "Appointments" pill in the header opens a modal listing every client
+  // appointment regardless of date — handy when the agent knows who but
+  // not when. Tasks are excluded from this list.
+  const [allOpen, setAllOpen] = useState(false);
   const [cursor, setCursor] = useState<Date>(() => startOfMonth(new Date()));
   // Selected day is shared with the sidebar via a tiny external store
   // so the "Selected day" tile in Layout stays in sync with the
@@ -656,12 +660,20 @@ export default function AppointmentsPage() {
         >
           <Plus className="w-4 h-4 mr-1" /> Add to calendar
         </Button>
-        {/* View toggle — Day / Week / Month / List + "All". The "All" tab
-            shows every client appointment in one flat list regardless of
-            date, so the agent can find any appointment without paging
-            through the calendar. */}
+        {/* "Appointments" — yellow sibling of "Add to calendar". Opens a
+            modal with every client appointment so the agent can find one
+            no matter which date it sits on. */}
+        <Button
+          size="sm"
+          onClick={() => setAllOpen(true)}
+          className="bg-yellow-400 text-yellow-950 hover:bg-yellow-300 focus-visible:ring-yellow-500"
+          data-testid="btn-all-appointments"
+        >
+          <CalendarIcon className="w-4 h-4 mr-1" /> Appointments
+        </Button>
+        {/* View toggle — Day / Week / Month / List, like Google Calendar. */}
         <div className="inline-flex rounded-lg border bg-card p-0.5">
-          {(["day","week","month","list","all"] as const).map((v) => (
+          {(["day","week","month","list"] as const).map((v) => (
             <button
               key={v}
               type="button"
@@ -1099,7 +1111,7 @@ export default function AppointmentsPage() {
             )}
           </div>
         </div>
-      ) : view === "list" ? (
+      ) : (
         // List view — a horizontal strip of day chips at the top lets
         // the agent jump to a single day; "All" falls back to the
         // full grouped view (Upcoming / Past sections).
@@ -1272,56 +1284,62 @@ export default function AppointmentsPage() {
             );
           })()}
         </div>
-      ) : (
-        // ─── All view — every client appointment in one flat list,
-        // upcoming first (soonest at top) then past (most recent first),
-        // ignoring the current calendar cursor. Tasks are excluded so
-        // this stays focused on real appointments.
-        (() => {
-          const apptsOnly = appts.filter((a) => !isTask(a));
-          const upcomingAll = apptsOnly
-            .filter((a) => new Date(a.date) >= now)
-            .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-          const pastAll = apptsOnly
-            .filter((a) => new Date(a.date) < now)
-            .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-          if (apptsOnly.length === 0) {
+      )}
+
+      {/* All-appointments dialog — opened by the yellow "Appointments"
+          button in the header. Two grouped sections (Upcoming / Past)
+          reuse ApptRow so every row keeps its existing affordances. */}
+      <Dialog open={allOpen} onOpenChange={setAllOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>All appointments</DialogTitle>
+          </DialogHeader>
+          {(() => {
+            const apptsOnly = appts.filter((a) => !isTask(a));
+            const upcomingAll = apptsOnly
+              .filter((a) => new Date(a.date) >= now)
+              .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+            const pastAll = apptsOnly
+              .filter((a) => new Date(a.date) < now)
+              .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+            if (apptsOnly.length === 0) {
+              return (
+                <div className="text-center py-10 text-sm text-muted-foreground" data-testid="all-empty">
+                  No appointments scheduled yet.
+                </div>
+              );
+            }
             return (
-              <div className="text-center py-12 text-sm text-muted-foreground" data-testid="all-empty">
-                No appointments scheduled yet.
+              <div className="max-h-[70vh] overflow-y-auto pr-1 space-y-6" data-testid="all-appointments-list">
+                {upcomingAll.length > 0 && (
+                  <section>
+                    <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
+                      Upcoming · {upcomingAll.length}
+                    </h2>
+                    <div className="space-y-2">
+                      {upcomingAll.map((a) => (
+                        <ApptRow key={a.id} a={a} />
+                      ))}
+                    </div>
+                  </section>
+                )}
+                {pastAll.length > 0 && (
+                  <section>
+                    <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
+                      Past · {pastAll.length}
+                    </h2>
+                    <div className="space-y-2">
+                      {pastAll.map((a) => (
+                        <ApptRow key={a.id} a={a} isPast />
+                      ))}
+                    </div>
+                  </section>
+                )}
               </div>
             );
-          }
-          return (
-            <div className="space-y-6" data-testid="all-appointments-view">
-              {upcomingAll.length > 0 && (
-                <section>
-                  <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
-                    Upcoming · {upcomingAll.length}
-                  </h2>
-                  <div className="space-y-2">
-                    {upcomingAll.map((a) => (
-                      <ApptRow key={a.id} a={a} />
-                    ))}
-                  </div>
-                </section>
-              )}
-              {pastAll.length > 0 && (
-                <section>
-                  <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
-                    Past · {pastAll.length}
-                  </h2>
-                  <div className="space-y-2">
-                    {pastAll.map((a) => (
-                      <ApptRow key={a.id} a={a} isPast />
-                    ))}
-                  </div>
-                </section>
-              )}
-            </div>
-          );
-        })()
-      )}
+          })()}
+        </DialogContent>
+      </Dialog>
 
       {/* Create dialog — single entry point for both lead-linked
           appointments and standalone tasks. Toggle at the top swaps
