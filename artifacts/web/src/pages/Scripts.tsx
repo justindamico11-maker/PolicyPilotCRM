@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { customFetch } from "@workspace/api-client-react";
 import { Plus, Trash2, Upload, Users, User as UserIcon, FileText, Sparkles, Trash, ChevronDown, ChevronRight, Phone, Save, Copy, Check } from "lucide-react";
@@ -98,16 +98,30 @@ export default function ScriptsPage() {
               when you start a coached call.
             </span>
           </div>
-          {scripts.map((s) => (
-            <ScriptRow
-              key={s.id}
-              script={s}
-              onDelete={() => {
-                if (confirm(`Delete "${s.name}"?`)) del.mutate(s.id);
-              }}
-              onSaved={refresh}
-            />
-          ))}
+          {(() => {
+            const objections = scripts.filter((s) => /^\s*objection\b/i.test(s.name));
+            const others = scripts.filter((s) => !/^\s*objection\b/i.test(s.name));
+            const renderRow = (s: Script) => (
+              <ScriptRow
+                key={s.id}
+                script={s}
+                onDelete={() => {
+                  if (confirm(`Delete "${s.name}"?`)) del.mutate(s.id);
+                }}
+                onSaved={refresh}
+              />
+            );
+            return (
+              <>
+                {others.map(renderRow)}
+                {objections.length > 0 && (
+                  <ObjectionGroup>
+                    {objections.map(renderRow)}
+                  </ObjectionGroup>
+                )}
+              </>
+            );
+          })()}
         </div>
       )}
 
@@ -128,6 +142,55 @@ export default function ScriptsPage() {
             toast({ title: `Imported ${n} script${n === 1 ? "" : "s"}` });
           }}
         />
+      )}
+    </div>
+  );
+}
+
+/**
+ * Collapsible group that bundles every "OBJECTION: …" script under one header,
+ * since agents typically have many of them and they otherwise dominate the
+ * page. Clicking the header reveals the full list of objection rows; each row
+ * still expands individually for inline editing.
+ */
+function ObjectionGroup({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  // Count = number of children passed in (each one is a ScriptRow).
+  const count = Array.isArray(children) ? children.length : 1;
+  return (
+    <div className="bg-card border rounded-xl overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="w-full flex items-center gap-3 px-4 py-3 hover:bg-muted/40 text-left transition-colors"
+      >
+        {open ? (
+          <ChevronDown className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+        ) : (
+          <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h3 className="font-semibold text-foreground">Objection Rebuttals</h3>
+            <Badge variant="secondary" className="text-[10px]">{count}</Badge>
+            <Badge
+              variant="outline"
+              className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+            >
+              <Phone className="w-2.5 h-2.5 mr-1" /> Live-call ready
+            </Badge>
+          </div>
+          {!open && (
+            <p className="text-xs text-muted-foreground mt-1">
+              Click to reveal every objection script. Each one still opens for editing.
+            </p>
+          )}
+        </div>
+      </button>
+      {open && (
+        <div className="border-t bg-muted/10 p-2 space-y-2">
+          {children}
+        </div>
       )}
     </div>
   );
