@@ -233,8 +233,8 @@ router.delete("/leads/:id/activity/:activityId", async (req, res) => {
       res.status(404).json({ error: "Activity not found" });
       return;
     }
-    if (row.type !== "status_change") {
-      res.status(400).json({ error: "Only status_change rows can be deleted" });
+    if (row.type !== "status_change" && row.type !== "policy_status_change" && row.type !== "stage_change") {
+      res.status(400).json({ error: "Only status, stage, and policy-status rows can be deleted" });
       return;
     }
 
@@ -243,6 +243,74 @@ router.delete("/leads/:id/activity/:activityId", async (req, res) => {
   } catch (err) {
     req.log.error({ err }, "Failed to delete status activity");
     res.status(500).json({ error: "Failed to delete status activity" });
+  }
+});
+
+/**
+ * PATCH /api/leads/:id/activity/:activityId/policy-status
+ *
+ * Edit a logged policy_status_change row. Body:
+ *   { policyStatus: "issued_paid" | "approved" | "underwriting" | "denied" | "cancelled" | null }
+ * `null` writes an empty content string ("Policy status cleared").
+ *
+ * Like the status edit endpoint, this only rewrites the historical
+ * audit row — it does NOT touch the lead's current policyStatus field.
+ */
+const POLICY_STATUS_VALUES = ["issued_paid", "approved", "underwriting", "denied", "cancelled"] as const;
+type PolicyStatusValue = (typeof POLICY_STATUS_VALUES)[number];
+
+router.patch("/leads/:id/activity/:activityId/policy-status", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    const leadId = req.params.id;
+    const activityId = Number(req.params.activityId);
+    if (!Number.isFinite(activityId)) {
+      res.status(400).json({ error: "Invalid activity id" });
+      return;
+    }
+    const raw = (req.body as { policyStatus?: unknown })?.policyStatus ?? null;
+    let nextContent = "";
+    if (raw !== null && raw !== undefined && raw !== "") {
+      if (!POLICY_STATUS_VALUES.includes(raw as PolicyStatusValue)) {
+        res.status(400).json({
+          error: `Invalid policy status. Must be one of: ${POLICY_STATUS_VALUES.join(", ")}`,
+        });
+        return;
+      }
+      nextContent = raw as PolicyStatusValue;
+    }
+
+    const visibleIds = await getVisibleUserIds(userId);
+    const [row] = await db
+      .select({ id: leadActivity.id, type: leadActivity.type })
+      .from(leadActivity)
+      .innerJoin(leads, eq(leads.id, leadActivity.leadId))
+      .where(
+        and(
+          eq(leadActivity.id, activityId),
+          eq(leadActivity.leadId, leadId),
+          inArray(leads.userId, visibleIds),
+        ),
+      );
+    if (!row) {
+      res.status(404).json({ error: "Activity not found" });
+      return;
+    }
+    if (row.type !== "policy_status_change") {
+      res.status(400).json({ error: "Only policy_status_change rows can be edited here" });
+      return;
+    }
+
+    const [updated] = await db
+      .update(leadActivity)
+      .set({ content: nextContent })
+      .where(eq(leadActivity.id, activityId))
+      .returning();
+
+    res.json({ ...updated, createdAt: updated.createdAt.toISOString() });
+  } catch (err) {
+    req.log.error({ err }, "Failed to edit policy status activity");
+    res.status(500).json({ error: "Failed to edit policy status activity" });
   }
 });
 

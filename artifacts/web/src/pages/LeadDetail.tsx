@@ -114,6 +114,57 @@ const STATUS_META: Record<LeadStatus, {
   },
 };
 
+/** Inline edit/delete controls for a policy_status_change activity row.
+ *  Mirrors StatusActivityActions but for the carrier-side policy label.
+ *  Lets the agent re-tag, clear, or delete a stray entry from the audit
+ *  log without touching the lead's current policyStatus. */
+function PolicyStatusActivityActions({
+  activityId,
+  current,
+  onEdit,
+  onDelete,
+}: {
+  activityId: number;
+  current: PolicyStatus | null;
+  onEdit: (status: PolicyStatus | null) => void;
+  onDelete: () => void;
+}) {
+  const value = current ?? "cleared";
+  return (
+    <div className="flex items-center gap-1 self-center shrink-0" data-testid={`policy-status-activity-actions-${activityId}`}>
+      <Select
+        value={value}
+        onValueChange={(v) => onEdit(v === "cleared" ? null : (v as PolicyStatus))}
+      >
+        <SelectTrigger className="h-7 w-[140px] text-xs px-2" aria-label="Change policy status entry">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="issued_paid">Issued Paid</SelectItem>
+          <SelectItem value="approved">Approved</SelectItem>
+          <SelectItem value="underwriting">Underwriting</SelectItem>
+          <SelectItem value="denied">Denied</SelectItem>
+          <SelectItem value="cancelled">Cancelled</SelectItem>
+          <SelectItem value="cleared">Cleared</SelectItem>
+        </SelectContent>
+      </Select>
+      <button
+        type="button"
+        onClick={() => {
+          if (window.confirm("Delete this policy status entry from the activity log?")) {
+            onDelete();
+          }
+        }}
+        className="text-muted-foreground hover:text-destructive p-1 rounded transition-colors"
+        aria-label="Delete policy status entry"
+        data-testid={`button-delete-policy-status-activity-${activityId}`}
+      >
+        <Trash2 className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+}
+
 /** Inline edit/delete controls for a status_change activity row. Lets the
  *  agent fix a mis-tagged "Marked as In Progress" by switching it to a
  *  different status (or clearing it) and remove stray entries from the
@@ -329,6 +380,20 @@ export default function LeadDetail() {
       customFetch(`/api/leads/${id}/activity/${activityId}`, { method: "DELETE" }),
     onSuccess: () => qc.invalidateQueries({ queryKey: activityKey }),
     onError: () => toast({ title: "Failed to delete entry", variant: "destructive" }),
+  });
+  // Edit/delete for policy_status_change activity rows — mirrors the
+  // status edit/delete flow above. Editing rewrites the row's content;
+  // deleting removes it from the audit log. Neither touches the lead's
+  // live policyStatus field.
+  const editPolicyStatusActivity = useMutation({
+    mutationFn: ({ activityId, policyStatus }: { activityId: number; policyStatus: PolicyStatus | null }) =>
+      customFetch(`/api/leads/${id}/activity/${activityId}/policy-status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ policyStatus }),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: activityKey }),
+    onError: () => toast({ title: "Failed to update policy status entry", variant: "destructive" }),
   });
 
   const editNote = useMutation({
@@ -1182,6 +1247,7 @@ export default function LeadDetail() {
                 const raw = (entry.content ?? "").toLowerCase();
                 const meta = (raw in POLICY_META) ? POLICY_META[raw as PolicyStatus] : null;
                 const labelText = meta ? `Policy marked ${meta.label}` : "Policy status cleared";
+                const currentForEdit = (raw in POLICY_META) ? (raw as PolicyStatus) : null;
                 return (
                   <div key={`act-${entry.id}`} className={`flex items-start gap-3 rounded-lg p-3 ${meta?.feedBg ?? "bg-muted/40"}`}>
                     <div className={`mt-0.5 shrink-0 ${meta?.feedDot ?? "text-muted-foreground"}`}>
@@ -1198,6 +1264,14 @@ export default function LeadDetail() {
                         {new Date(entry.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                       </p>
                     </div>
+                    <PolicyStatusActivityActions
+                      activityId={entry.id}
+                      current={currentForEdit}
+                      onEdit={(policyStatus) =>
+                        editPolicyStatusActivity.mutate({ activityId: entry.id, policyStatus })
+                      }
+                      onDelete={() => deleteStatusActivity.mutate(entry.id)}
+                    />
                   </div>
                 );
               }
