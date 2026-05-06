@@ -130,7 +130,11 @@ export default function HomePage() {
   //                and the API auto-extends to "now".
   //   - "month"  → user scrolled back via the calendar; we send an
   //                explicit [start, end) window for that calendar month.
-  const [period, setPeriod] = useState<Period>("day");
+  // Period is sourced from the shared activity store so this single
+  // top-of-page dropdown drives BOTH the sales tiles and the Outreach
+  // Activity / sidebar task count below — one knob, one window.
+  const period = useActivityPeriod();
+  const setPeriod = (p: Period) => setActivityPeriod(p);
   const [pickedMonth, setPickedMonth] = useState<{ year: number; month: number } | null>(null);
 
   // Build the actual API query input based on the active mode.
@@ -1058,14 +1062,12 @@ function OutreachCallsCard() {
   const { period, subTitle, calls, isLoading } = useActivity();
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-base font-semibold text-foreground">Outreach Activity</h2>
-          <p className="text-xs text-muted-foreground">
-            Phone call breakdown for the selected window.
-          </p>
-        </div>
-        <ActivityPeriodSelect />
+      <div>
+        <h2 className="text-base font-semibold text-foreground">Outreach Activity</h2>
+        <p className="text-xs text-muted-foreground">
+          Phone call breakdown for the selected window — change the
+          period using the date dropdown at the top of the page.
+        </p>
       </div>
       <div className="bg-card border rounded-xl p-4" data-testid="tile-calls-today">
           <div className="flex items-center justify-between mb-3">
