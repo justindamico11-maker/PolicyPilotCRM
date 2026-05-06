@@ -114,6 +114,57 @@ const STATUS_META: Record<LeadStatus, {
   },
 };
 
+/** Inline edit/delete controls for a stage_change activity row. Mirrors
+ *  StatusActivityActions but for the pipeline stage. Only edits the
+ *  historical row — does not change the lead's current stage. */
+function StageActivityActions({
+  activityId,
+  current,
+  onEdit,
+  onDelete,
+}: {
+  activityId: number;
+  current: string | null;
+  onEdit: (stage: string | null) => void;
+  onDelete: () => void;
+}) {
+  const value = current ?? "cleared";
+  return (
+    <div className="flex items-center gap-1 self-center shrink-0" data-testid={`stage-activity-actions-${activityId}`}>
+      <Select
+        value={value}
+        onValueChange={(v) => onEdit(v === "cleared" ? null : v)}
+      >
+        <SelectTrigger className="h-7 w-[140px] text-xs px-2" aria-label="Change stage entry">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="New Lead">New Lead</SelectItem>
+          <SelectItem value="Contacted">Contacted</SelectItem>
+          <SelectItem value="Appt Set">Appt Set</SelectItem>
+          <SelectItem value="Presented">Presented</SelectItem>
+          <SelectItem value="Closed Won">Sold</SelectItem>
+          <SelectItem value="Not Interested">Not Interested</SelectItem>
+          <SelectItem value="cleared">Cleared</SelectItem>
+        </SelectContent>
+      </Select>
+      <button
+        type="button"
+        onClick={() => {
+          if (window.confirm("Delete this stage entry from the activity log?")) {
+            onDelete();
+          }
+        }}
+        className="text-muted-foreground hover:text-destructive p-1 rounded transition-colors"
+        aria-label="Delete stage entry"
+        data-testid={`button-delete-stage-activity-${activityId}`}
+      >
+        <Trash2 className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+}
+
 /** Inline edit/delete controls for a policy_status_change activity row.
  *  Mirrors StatusActivityActions but for the carrier-side policy label.
  *  Lets the agent re-tag, clear, or delete a stray entry from the audit
@@ -385,6 +436,16 @@ export default function LeadDetail() {
   // status edit/delete flow above. Editing rewrites the row's content;
   // deleting removes it from the audit log. Neither touches the lead's
   // live policyStatus field.
+  const editStageActivity = useMutation({
+    mutationFn: ({ activityId, stage }: { activityId: number; stage: string | null }) =>
+      customFetch(`/api/leads/${id}/activity/${activityId}/stage`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stage }),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: activityKey }),
+    onError: () => toast({ title: "Failed to update stage entry", variant: "destructive" }),
+  });
   const editPolicyStatusActivity = useMutation({
     mutationFn: ({ activityId, policyStatus }: { activityId: number; policyStatus: PolicyStatus | null }) =>
       customFetch(`/api/leads/${id}/activity/${activityId}/policy-status`, {
@@ -1222,6 +1283,10 @@ export default function LeadDetail() {
               // styling — stages aren't color-coded the way outcomes are.
               if (entry.type === "stage_change") {
                 const newStage = entry.content ?? "";
+                const isKnownStage = (STAGES as readonly string[]).includes(newStage);
+                const labelText = newStage
+                  ? `Moved to ${stageLabel(newStage)}`
+                  : "Stage cleared";
                 return (
                   <div key={`act-${entry.id}`} className="flex items-start gap-3 rounded-lg p-3 bg-muted/40">
                     <div className="mt-0.5 shrink-0 text-muted-foreground">
@@ -1229,7 +1294,7 @@ export default function LeadDetail() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-foreground">
-                        Moved to {stageLabel(newStage)}
+                        {labelText}
                         {entry.userName && (
                           <span className="text-muted-foreground font-normal"> by {entry.userName}</span>
                         )}
@@ -1238,6 +1303,12 @@ export default function LeadDetail() {
                         {new Date(entry.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                       </p>
                     </div>
+                    <StageActivityActions
+                      activityId={entry.id}
+                      current={isKnownStage ? newStage : null}
+                      onEdit={(stage) => editStageActivity.mutate({ activityId: entry.id, stage })}
+                      onDelete={() => deleteStatusActivity.mutate(entry.id)}
+                    />
                   </div>
                 );
               }

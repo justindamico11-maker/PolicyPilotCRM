@@ -314,4 +314,79 @@ router.patch("/leads/:id/activity/:activityId/policy-status", async (req, res) =
   }
 });
 
+/**
+ * PATCH /api/leads/:id/activity/:activityId/stage
+ *
+ * Edit a logged stage_change row. Body:
+ *   { stage: "New Lead" | "Contacted" | "Appt Set" | "Presented" | "Closed Won" | "Not Interested" | null }
+ * `null` writes an empty content string ("Stage cleared").
+ *
+ * Like the other activity edit endpoints, this only rewrites the
+ * historical audit row — it does NOT touch the lead's current stage.
+ */
+const STAGE_VALUES = [
+  "New Lead",
+  "Contacted",
+  "Appt Set",
+  "Presented",
+  "Closed Won",
+  "Not Interested",
+] as const;
+type StageValue = (typeof STAGE_VALUES)[number];
+
+router.patch("/leads/:id/activity/:activityId/stage", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    const leadId = req.params.id;
+    const activityId = Number(req.params.activityId);
+    if (!Number.isFinite(activityId)) {
+      res.status(400).json({ error: "Invalid activity id" });
+      return;
+    }
+    const raw = (req.body as { stage?: unknown })?.stage ?? null;
+    let nextContent = "";
+    if (raw !== null && raw !== undefined && raw !== "") {
+      if (!STAGE_VALUES.includes(raw as StageValue)) {
+        res.status(400).json({
+          error: `Invalid stage. Must be one of: ${STAGE_VALUES.join(", ")}`,
+        });
+        return;
+      }
+      nextContent = raw as StageValue;
+    }
+
+    const visibleIds = await getVisibleUserIds(userId);
+    const [row] = await db
+      .select({ id: leadActivity.id, type: leadActivity.type })
+      .from(leadActivity)
+      .innerJoin(leads, eq(leads.id, leadActivity.leadId))
+      .where(
+        and(
+          eq(leadActivity.id, activityId),
+          eq(leadActivity.leadId, leadId),
+          inArray(leads.userId, visibleIds),
+        ),
+      );
+    if (!row) {
+      res.status(404).json({ error: "Activity not found" });
+      return;
+    }
+    if (row.type !== "stage_change") {
+      res.status(400).json({ error: "Only stage_change rows can be edited here" });
+      return;
+    }
+
+    const [updated] = await db
+      .update(leadActivity)
+      .set({ content: nextContent })
+      .where(eq(leadActivity.id, activityId))
+      .returning();
+
+    res.json({ ...updated, createdAt: updated.createdAt.toISOString() });
+  } catch (err) {
+    req.log.error({ err }, "Failed to edit stage activity");
+    res.status(500).json({ error: "Failed to edit stage activity" });
+  }
+});
+
 export default router;
