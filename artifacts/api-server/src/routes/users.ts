@@ -61,6 +61,7 @@ router.patch("/users/me/ai-settings", async (req, res) => {
     const update: {
       aiAutoReplyEnabled?: boolean;
       aiAutoBookEnabled?: boolean;
+      skipRecordingDisclosure?: boolean;
       defaultMessageChannel?: "twilio" | "sendblue";
       updatedAt: Date;
     } = { updatedAt: new Date() };
@@ -69,6 +70,9 @@ router.patch("/users/me/ai-settings", async (req, res) => {
     }
     if (typeof req.body?.aiAutoBookEnabled === "boolean") {
       update.aiAutoBookEnabled = req.body.aiAutoBookEnabled;
+    }
+    if (typeof req.body?.skipRecordingDisclosure === "boolean") {
+      update.skipRecordingDisclosure = req.body.skipRecordingDisclosure;
     }
     if (typeof req.body?.defaultMessageChannel === "string") {
       update.defaultMessageChannel =

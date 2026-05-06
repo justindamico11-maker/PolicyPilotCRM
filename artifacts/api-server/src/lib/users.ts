@@ -93,6 +93,8 @@ export type PublicProfile = {
   tutorialSeenAt: string | null;
   aiAutoReplyEnabled: boolean;
   aiAutoBookEnabled: boolean;
+  /** When true, suppress the spoken recording disclosure on coached calls. */
+  skipRecordingDisclosure: boolean;
   /** "twilio" (default, green SMS) | "sendblue" (blue iMessage with Twilio fallback). */
   defaultMessageChannel: "twilio" | "sendblue";
   /** Agent's commission share of net annual premium (0-100). */
@@ -110,6 +112,7 @@ export function toPublicProfile(u: User): PublicProfile {
     tutorialSeenAt: u.tutorialSeenAt ? u.tutorialSeenAt.toISOString() : null,
     aiAutoReplyEnabled: u.aiAutoReplyEnabled,
     aiAutoBookEnabled: u.aiAutoBookEnabled,
+    skipRecordingDisclosure: u.skipRecordingDisclosure,
     defaultMessageChannel: u.defaultMessageChannel === "sendblue" ? "sendblue" : "twilio",
     commissionPercent: u.commissionPercent,
   };

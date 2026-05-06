@@ -32,6 +32,13 @@ export const users = pgTable(
      *  When OFF (default), the proposed appointment is queued for approval. */
     aiAutoBookEnabled: boolean("ai_auto_book_enabled").default(false).notNull(),
     /**
+     * When ON, the spoken "this call may be recorded" disclosure is suppressed
+     * at the start of coached/streamed calls. The agent is responsible for
+     * having obtained consent another way (especially in two-party-consent
+     * states like CA, FL, IL, MD, MA, MT, NV, NH, PA, WA).
+     */
+    skipRecordingDisclosure: boolean("skip_recording_disclosure").default(false).notNull(),
+    /**
      * Which messaging channel the user prefers for outbound SMS:
      *  - "twilio"   = regular SMS via Twilio (green bubble on iPhone). Default.
      *  - "sendblue" = iMessage via SendBlue (blue bubble on iPhone), with

@@ -10,6 +10,8 @@ export type UserProfile = {
   tutorialSeenAt: string | null;
   aiAutoReplyEnabled: boolean;
   aiAutoBookEnabled: boolean;
+  /** When true, suppress the spoken "this call may be recorded" disclosure on coached calls. */
+  skipRecordingDisclosure: boolean;
   /** Default outbound channel: "twilio" (green SMS) or "sendblue" (blue iMessage). */
   defaultMessageChannel: "twilio" | "sendblue";
   /** Agent's commission share of net annual premium (0-100). */
@@ -28,6 +30,7 @@ export function updateCommission(commissionPercent: number): Promise<UserProfile
 export function updateAiSettings(input: {
   aiAutoReplyEnabled?: boolean;
   aiAutoBookEnabled?: boolean;
+  skipRecordingDisclosure?: boolean;
   defaultMessageChannel?: "twilio" | "sendblue";
 }): Promise<UserProfile> {
   return customFetch("/api/users/me/ai-settings", {

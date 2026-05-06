@@ -10,6 +10,7 @@ import {
   users,
   aiDraftReplies,
   appointments,
+  callSessions,
 } from "@workspace/db";
 import { logger } from "../lib/logger";
 import { createNotifications, preview } from "../lib/notifications";
@@ -106,7 +107,7 @@ router.post("/twilio/voice", async (req, res) => {
 });
 
 // Bridged call connect — agent answered, now connect to lead
-router.post("/twilio/connect", (req, res) => {
+router.post("/twilio/connect", async (req, res) => {
   if (!validateTwilioRequest(req)) {
     logger.warn({ path: req.path }, "Rejected Twilio webhook: invalid signature");
     res.status(403).send("Forbidden");
@@ -127,7 +128,9 @@ router.post("/twilio/connect", (req, res) => {
   }
 
   // If a coaching session is attached, stream both audio tracks to our Media WebSocket
-  // and play a recording-consent disclosure first (required in two-party-consent states).
+  // and (by default) play a recording-consent disclosure first — required in two-party-
+  // consent states. The agent can suppress the disclosure via a per-user setting if
+  // they've already obtained consent another way.
   let streamBlock = "";
   let consentSay = "<Say>Connecting you to your lead now.</Say>";
   if (sessionId) {
@@ -138,7 +141,27 @@ router.post("/twilio/connect", (req, res) => {
       <Parameter name="sessionId" value="${sessionId}" />
     </Stream>
   </Start>`;
-    consentSay = `<Say>This call is being transcribed and may be recorded for quality and training purposes. Connecting you now.</Say>`;
+    let skipDisclosure = false;
+    try {
+      const [session] = await db
+        .select({ userId: callSessions.userId })
+        .from(callSessions)
+        .where(eq(callSessions.id, sessionId))
+        .limit(1);
+      if (session?.userId) {
+        const [agent] = await db
+          .select({ skip: users.skipRecordingDisclosure })
+          .from(users)
+          .where(eq(users.clerkUserId, session.userId))
+          .limit(1);
+        skipDisclosure = !!agent?.skip;
+      }
+    } catch (err) {
+      logger.warn({ err, sessionId }, "Failed to read recording-disclosure preference; defaulting to ON");
+    }
+    consentSay = skipDisclosure
+      ? "<Say>Connecting you now.</Say>"
+      : `<Say>This call is being transcribed and may be recorded for quality and training purposes. Connecting you now.</Say>`;
   }
 
   logger.info({ leadPhone, sessionId }, "Agent answered — connecting to lead");
