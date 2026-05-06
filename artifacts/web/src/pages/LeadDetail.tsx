@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
 import { useParams, useLocation } from "wouter";
-import { ArrowLeft, Phone, MessageSquare, Calendar, UserCheck, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles, Clock, Pencil, Check, CheckCircle2, XCircle, Loader2, Tag } from "lucide-react";
+import { ArrowLeft, Phone, MessageSquare, Calendar, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles, Clock, Pencil, Check, CheckCircle2, XCircle, Loader2, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import InsurancePolicyEditor from "@/components/InsurancePolicyEditor";
 import CallScriptPicker from "@/components/CallScriptPicker";
@@ -401,13 +400,6 @@ export default function LeadDetail() {
         },
         onError: () => toast({ title: "Failed to save", variant: "destructive" }),
       }
-    );
-  };
-
-  const toggleContact = (val: boolean) => {
-    updateMut.mutate(
-      { id: id!, data: { isContact: val } },
-      { onSuccess: invalidate }
     );
   };
 
@@ -1114,18 +1106,6 @@ export default function LeadDetail() {
         <p className="mt-2 text-[11px] text-muted-foreground/80">
           Tap the active label again to clear it. Sold &amp; Cancelled prompt for an annual premium so totals roll up on your dashboard.
         </p>
-      </div>
-
-      {/* Save as contact */}
-      <div className="bg-card border rounded-xl p-4 mb-4 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <UserCheck className="w-4 h-4 text-green-600" />
-          <div>
-            <p className="text-sm font-medium">Save as Contact</p>
-            <p className="text-xs text-muted-foreground">Mark as a confirmed policy holder</p>
-          </div>
-        </div>
-        <Switch checked={lead.isContact ?? false} onCheckedChange={toggleContact} />
       </div>
 
       {/* Lead info */}
