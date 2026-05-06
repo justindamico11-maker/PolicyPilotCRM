@@ -874,7 +874,6 @@ export default function LeadDetail({
               >
                 {lead.phone}
               </a>
-              <CopyButton value={lead.phone} label="Phone" testId="copy-lead-phone" />
               <a
                 href={`sms:${lead.phone.replace(/[^\d+]/g, "")}`}
                 className="ml-1 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline underline-offset-2"
@@ -884,14 +883,13 @@ export default function LeadDetail({
                 Text
               </a>
               {(lead as { email?: string | null }).email ? (
-                <>
-                  <span className="ml-2">{(lead as { email?: string }).email}</span>
-                  <CopyButton
-                    value={(lead as { email?: string }).email ?? ""}
-                    label="Email"
-                    testId="copy-lead-email"
-                  />
-                </>
+                <a
+                  href={`mailto:${(lead as { email?: string }).email}`}
+                  className="ml-2 hover:text-primary hover:underline underline-offset-2"
+                  data-testid="lead-email-link"
+                >
+                  {(lead as { email?: string }).email}
+                </a>
               ) : null}
               {(() => {
                 // Compute and surface the lead's age right next to the
