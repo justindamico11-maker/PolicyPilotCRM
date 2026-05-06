@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { eq, and, or, isNull, asc, inArray, sql } from "drizzle-orm";
-import { db, callScripts, SCRIPT_CATEGORIES } from "@workspace/db";
+import { db, callScripts, scriptCategoryOrder, SCRIPT_CATEGORIES } from "@workspace/db";
 import type { ScriptCategory } from "@workspace/db";
 import { randomUUID } from "crypto";
 import multer from "multer";
@@ -224,6 +224,64 @@ router.post("/scripts/:id/primary", async (req, res) => {
  * pushed below the supplied list, since we assign 0..n-1 to the listed
  * ids in a transaction).
  */
+/**
+ * Per-user ordering of the top-level "main script" tabs (Fresh Call,
+ * Aged Lead, custom categories…). The frontend merges this list with
+ * the categories it discovers from the script list — anything not in
+ * the saved order falls back to the built-in default order.
+ */
+router.get("/scripts/category-order", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    const rows = await db
+      .select()
+      .from(scriptCategoryOrder)
+      .where(eq(scriptCategoryOrder.userId, userId))
+      .orderBy(asc(scriptCategoryOrder.sortOrder));
+    res.json(rows.map((r) => r.category));
+  } catch (err) {
+    req.log.error({ err }, "Failed to load category order");
+    res.status(500).json({ error: "Failed to load category order" });
+  }
+});
+
+router.post("/scripts/category-order", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    const cats = Array.isArray(req.body?.categories)
+      ? (req.body.categories as unknown[])
+      : [];
+    if (!cats.every((c) => typeof c === "string")) {
+      res.status(400).json({ error: "categories must be a string[]" });
+      return;
+    }
+    const stringCats = (cats as string[])
+      .map((c) => c.trim())
+      .filter((c) => c.length > 0)
+      .slice(0, 200);
+    // Replace the user's full category-order list in one transaction so
+    // intermediate states aren't visible to a concurrent GET.
+    await db.transaction(async (tx) => {
+      await tx
+        .delete(scriptCategoryOrder)
+        .where(eq(scriptCategoryOrder.userId, userId));
+      if (stringCats.length > 0) {
+        await tx.insert(scriptCategoryOrder).values(
+          stringCats.map((category, i) => ({
+            userId,
+            category,
+            sortOrder: i,
+          })),
+        );
+      }
+    });
+    res.json({ success: true });
+  } catch (err) {
+    req.log.error({ err }, "Failed to save category order");
+    res.status(500).json({ error: "Failed to save category order" });
+  }
+});
+
 router.post("/scripts/reorder", async (req, res) => {
   try {
     const userId = req.userId!;

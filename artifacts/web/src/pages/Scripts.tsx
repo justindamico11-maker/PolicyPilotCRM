@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { customFetch } from "@workspace/api-client-react";
-import { Plus, Trash2, Upload, Users, User as UserIcon, FileText, Sparkles, Trash, ChevronDown, ChevronRight, Phone, Save, Copy, Check, Star, GripVertical } from "lucide-react";
+import { Plus, Trash2, Upload, Users, User as UserIcon, FileText, Sparkles, Trash, ChevronDown, ChevronRight, Phone, Save, Copy, Check, Star, GripVertical, Move, X as XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -48,11 +48,26 @@ export default function ScriptsPage() {
     queryFn: fetchScripts,
   });
 
+  // Per-user ordering of the top-level "main script" tabs. Returned as a
+  // string[] in the user's preferred order; missing categories fall back
+  // to the built-in default order below.
+  const { data: savedCategoryOrder = [] } = useQuery({
+    queryKey: ["scripts", "category-order"],
+    queryFn: () => customFetch<string[]>(`/api/scripts/category-order`),
+  });
+
   const [editing, setEditing] = useState<Script | null>(null);
   const [creating, setCreating] = useState<false | { defaultCategory: string }>(false);
   const [importing, setImporting] = useState(false);
+  // When true, drag handles appear on every script row and every
+  // category-group header so the user can rearrange both the rows
+  // within a category and the categories themselves. Off by default
+  // so accidental drags don't disrupt the page.
+  const [rearranging, setRearranging] = useState(false);
 
   const refresh = () => qc.invalidateQueries({ queryKey: SCRIPTS_KEY });
+  const refreshCategoryOrder = () =>
+    qc.invalidateQueries({ queryKey: ["scripts", "category-order"] });
 
   const del = useMutation({
     mutationFn: (id: string) =>
@@ -65,6 +80,9 @@ export default function ScriptsPage() {
   // group it started in so we can reject cross-group drops (the API
   // requires the reordered ids to all share a category).
   const [drag, setDrag] = useState<{ id: string; groupKey: string } | null>(null);
+  // Separate drag state for top-level category groups so script-row
+  // drags don't get confused with category-tab drags.
+  const [groupDrag, setGroupDrag] = useState<string | null>(null);
   const reorderMut = useMutation({
     mutationFn: (ids: string[]) =>
       customFetch(`/api/scripts/reorder`, {
@@ -77,6 +95,20 @@ export default function ScriptsPage() {
       const msg = e instanceof Error ? e.message : "Reorder failed";
       toast({ title: msg, variant: "destructive" });
       refresh();
+    },
+  });
+  const categoryOrderMut = useMutation({
+    mutationFn: (categories: string[]) =>
+      customFetch(`/api/scripts/category-order`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ categories }),
+      }),
+    onSuccess: () => refreshCategoryOrder(),
+    onError: (e: unknown) => {
+      const msg = e instanceof Error ? e.message : "Couldn't save tab order";
+      toast({ title: msg, variant: "destructive" });
+      refreshCategoryOrder();
     },
   });
   function reorderWithinGroup(
@@ -125,11 +157,34 @@ export default function ScriptsPage() {
           >
             <Plus className="w-4 h-4 mr-2" /> New Category
           </Button>
+          <Button
+            variant={rearranging ? "default" : "outline"}
+            onClick={() => setRearranging((r) => !r)}
+            title={
+              rearranging
+                ? "Click to lock — drag handles will hide"
+                : "Click to unlock drag handles for reordering"
+            }
+          >
+            {rearranging ? (
+              <><XIcon className="w-4 h-4 mr-2" /> Done Rearranging</>
+            ) : (
+              <><Move className="w-4 h-4 mr-2" /> Rearrange</>
+            )}
+          </Button>
           <Button onClick={() => setCreating({ defaultCategory: "fresh_outreach" })}>
             <Plus className="w-4 h-4 mr-2" /> New Script
           </Button>
         </div>
       </div>
+      {rearranging && (
+        <div className="mb-3 px-3 py-2 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200">
+          Rearrange mode is on. Drag the grip on a script to reorder it
+          within its group, or drag the grip on a category tab header to
+          move the whole tab. Click <strong>Done Rearranging</strong> when
+          you're finished.
+        </div>
+      )}
 
       {isLoading ? (
         <div className="text-center text-muted-foreground py-12">Loading…</div>
@@ -171,7 +226,9 @@ export default function ScriptsPage() {
             // A group is reorderable when every script in it shares the
             // same category (the API requires this). Objection scripts
             // are gathered by name prefix across categories, so they're
-            // not reorderable today.
+            // not reorderable today. Drag handles only show when the
+            // user has explicitly turned on Rearrange mode, to avoid
+            // accidental drags during normal use.
             const renderRow = (
               s: Script,
               groupKey: string,
@@ -182,7 +239,7 @@ export default function ScriptsPage() {
                 key={s.id}
                 script={s}
                 knownCustomCategories={knownCustomCategories}
-                draggable={reorderable}
+                draggable={rearranging && reorderable}
                 isDragging={drag?.id === s.id}
                 onDragStartRow={() => setDrag({ id: s.id, groupKey })}
                 onDragEndRow={() => setDrag(null)}
@@ -308,7 +365,8 @@ export default function ScriptsPage() {
                 items: buckets.auto_reply!,
                 addCategory: "auto_reply_system",
               },
-              // Custom categories appear after the built-ins, alphabetised.
+              // Custom categories appear after the built-ins, alphabetised
+              // (then re-sorted below by the saved per-user order).
               ...Array.from(customBuckets.entries())
                 .sort(([a], [b]) => a.localeCompare(b))
                 .map(([cat, items]) => ({
@@ -326,6 +384,37 @@ export default function ScriptsPage() {
                   ),
                 })),
             ];
+            // Apply the user's saved category order. Each group's
+            // `addCategory` is the canonical category string the saved
+            // order references; categories not in the saved order keep
+            // the built-in default ordering after the saved ones.
+            if (savedCategoryOrder.length > 0) {
+              const orderIdx = new Map(
+                savedCategoryOrder.map((c, i) => [c, i] as const),
+              );
+              groups.sort((a, b) => {
+                const ai = orderIdx.has(a.addCategory)
+                  ? orderIdx.get(a.addCategory)!
+                  : Number.POSITIVE_INFINITY;
+                const bi = orderIdx.has(b.addCategory)
+                  ? orderIdx.get(b.addCategory)!
+                  : Number.POSITIVE_INFINITY;
+                return ai - bi;
+              });
+            }
+            // Helper used by the category drag-and-drop: persist the new
+            // tab order computed from a from→to swap of category keys.
+            const handleGroupDrop = (fromCat: string, toCat: string) => {
+              if (fromCat === toCat) return;
+              const cats = groups.map((g) => g.addCategory);
+              const fromIdx = cats.indexOf(fromCat);
+              const toIdx = cats.indexOf(toCat);
+              if (fromIdx < 0 || toIdx < 0) return;
+              const next = cats.slice();
+              const [moved] = next.splice(fromIdx, 1);
+              next.splice(toIdx, 0, moved!);
+              categoryOrderMut.mutate(next);
+            };
             return (
               <>
                 {groups.map((g) => (
@@ -339,6 +428,15 @@ export default function ScriptsPage() {
                     onAdd={() =>
                       setCreating({ defaultCategory: g.addCategory })
                     }
+                    draggable={rearranging}
+                    isDragging={groupDrag === g.addCategory}
+                    onDragStartGroup={() => setGroupDrag(g.addCategory)}
+                    onDragEndGroup={() => setGroupDrag(null)}
+                    onDropOnGroup={() => {
+                      if (!groupDrag) return;
+                      handleGroupDrop(groupDrag, g.addCategory);
+                      setGroupDrag(null);
+                    }}
                   >
                     {g.items.length === 0 ? (
                       <div className="text-xs text-muted-foreground italic px-3 py-3 text-center">
@@ -420,6 +518,11 @@ function CategoryGroup({
   defaultOpen,
   primaryPicker,
   onAdd,
+  draggable = false,
+  isDragging = false,
+  onDragStartGroup,
+  onDragEndGroup,
+  onDropOnGroup,
   children,
 }: {
   title: string;
@@ -432,14 +535,53 @@ function CategoryGroup({
   /** Optional "+" button rendered in the header that opens the editor
    *  pre-tagged with this category. */
   onAdd?: () => void;
+  /** Top-level rearrange mode: when true, render a grip handle on the
+   *  header so the user can drag the whole tab to reorder it. */
+  draggable?: boolean;
+  isDragging?: boolean;
+  onDragStartGroup?: () => void;
+  onDragEndGroup?: () => void;
+  onDropOnGroup?: () => void;
   children: ReactNode;
 }) {
   // Auto-open the group when it has no scripts so the inline empty-state
   // hint and "+" button are immediately visible.
   const [open, setOpen] = useState(!!defaultOpen || count === 0);
   return (
-    <div className="bg-card border rounded-xl overflow-hidden">
+    <div
+      className={`bg-card border rounded-xl overflow-hidden transition-opacity ${
+        isDragging ? "opacity-40" : ""
+      }`}
+      onDragOver={(e) => {
+        if (!draggable) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+      }}
+      onDrop={(e) => {
+        if (!draggable) return;
+        e.preventDefault();
+        onDropOnGroup?.();
+      }}
+    >
       <div className="w-full flex items-center gap-2 hover:bg-muted/40 transition-colors">
+        {draggable && (
+          <button
+            type="button"
+            draggable
+            onDragStart={(e) => {
+              e.dataTransfer.effectAllowed = "move";
+              e.dataTransfer.setData("text/plain", title);
+              onDragStartGroup?.();
+            }}
+            onDragEnd={() => onDragEndGroup?.()}
+            onClick={(e) => e.stopPropagation()}
+            className="pl-2 pr-1 py-3 text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing"
+            title="Drag to reorder this category"
+            aria-label="Drag to reorder this category"
+          >
+            <GripVertical className="w-4 h-4" />
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}

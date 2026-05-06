@@ -6,6 +6,7 @@ export * from "./lead_spend";
 export * from "./teams";
 export * from "./lead_notes";
 export * from "./call_scripts";
+export * from "./script_category_order";
 export * from "./call_sessions";
 export * from "./users";
 export * from "./note_mentions";
