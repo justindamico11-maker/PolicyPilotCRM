@@ -1,7 +1,7 @@
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { customFetch } from "@workspace/api-client-react";
-import { Plus, Edit2, Trash2, Upload, Users, User as UserIcon, FileText, Sparkles, Trash } from "lucide-react";
+import { Plus, Trash2, Upload, Users, User as UserIcon, FileText, Sparkles, Trash, ChevronDown, ChevronRight, Phone, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -21,8 +21,16 @@ type Script = {
   content: string;
   ownerUserId: string;
   scope: "personal" | "team";
+  category?: string;
   createdAt: string;
   updatedAt: string;
+};
+
+const CATEGORY_LABELS: Record<string, string> = {
+  general: "General",
+  fresh_outreach: "Fresh Outreach",
+  aged_outreach: "Aged Outreach",
+  auto_reply_system: "Auto-Reply System",
 };
 
 const SCRIPTS_KEY = ["scripts"] as const;
@@ -82,40 +90,23 @@ export default function ScriptsPage() {
           </Button>
         </div>
       ) : (
-        <div className="grid gap-3">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
+            <Phone className="w-3.5 h-3.5 text-emerald-600" />
+            <span>
+              All scripts below are live in the AI call coach — they'll show up
+              when you start a coached call.
+            </span>
+          </div>
           {scripts.map((s) => (
-            <div key={s.id} className="bg-card border rounded-xl p-4">
-              <div className="flex items-start justify-between gap-3 mb-2">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 mb-1">
-                    <h3 className="font-semibold text-foreground truncate">{s.name}</h3>
-                    <Badge variant={s.scope === "team" ? "default" : "secondary"} className="text-[10px]">
-                      {s.scope === "team" ? (
-                        <><Users className="w-3 h-3 mr-1" /> Team</>
-                      ) : (
-                        <><UserIcon className="w-3 h-3 mr-1" /> Personal</>
-                      )}
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Updated {new Date(s.updatedAt).toLocaleString()}
-                  </p>
-                </div>
-                <div className="flex gap-1">
-                  <Button size="sm" variant="ghost" onClick={() => setEditing(s)}>
-                    <Edit2 className="w-3.5 h-3.5" />
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => {
-                    if (confirm(`Delete "${s.name}"?`)) del.mutate(s.id);
-                  }}>
-                    <Trash2 className="w-3.5 h-3.5 text-destructive" />
-                  </Button>
-                </div>
-              </div>
-              <p className="text-sm text-muted-foreground line-clamp-2 whitespace-pre-wrap">
-                {s.content || <em>(empty)</em>}
-              </p>
-            </div>
+            <ScriptRow
+              key={s.id}
+              script={s}
+              onDelete={() => {
+                if (confirm(`Delete "${s.name}"?`)) del.mutate(s.id);
+              }}
+              onSaved={refresh}
+            />
           ))}
         </div>
       )}
@@ -150,12 +141,172 @@ type ParsedScript = {
   scope: "personal" | "team";
 };
 
-const CATEGORY_LABELS: Record<string, string> = {
-  general: "General",
-  fresh_outreach: "Fresh Outreach",
-  aged_outreach: "Aged Outreach",
-  auto_reply_system: "Auto-Reply System",
-};
+/**
+ * Expandable script card — shows the full content (no clamping) and lets
+ * the agent edit name, category, scope, and content inline without
+ * leaving the page. Saves via PUT /api/scripts/:id.
+ *
+ * Every script here works with the AI live call coach, so the header
+ * shows a small "Live-call ready" badge as a reminder.
+ */
+function ScriptRow({
+  script,
+  onDelete,
+  onSaved,
+}: {
+  script: Script;
+  onDelete: () => void;
+  onSaved: () => void;
+}) {
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(script.name);
+  const [content, setContent] = useState(script.content);
+  const [scope, setScope] = useState<"personal" | "team">(script.scope);
+  const [category, setCategory] = useState(script.category ?? "general");
+
+  // Reset local edits when the underlying row refreshes (after a save).
+  useEffect(() => {
+    setName(script.name);
+    setContent(script.content);
+    setScope(script.scope);
+    setCategory(script.category ?? "general");
+  }, [script.id, script.name, script.content, script.scope, script.category]);
+
+  const dirty =
+    name !== script.name ||
+    content !== script.content ||
+    scope !== script.scope ||
+    (category ?? "general") !== (script.category ?? "general");
+
+  const saveMut = useMutation({
+    mutationFn: () =>
+      customFetch(`/api/scripts/${script.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, content, scope, category }),
+      }),
+    onSuccess: () => {
+      toast({ title: "Saved" });
+      onSaved();
+    },
+    onError: (e: unknown) => {
+      const msg = e instanceof Error ? e.message : "Save failed";
+      toast({ title: msg, variant: "destructive" });
+    },
+  });
+
+  return (
+    <div className="bg-card border rounded-xl overflow-hidden">
+      {/* Header — click to expand */}
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="w-full flex items-center gap-3 px-4 py-3 hover:bg-muted/40 text-left transition-colors"
+      >
+        {open ? (
+          <ChevronDown className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+        ) : (
+          <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h3 className="font-semibold text-foreground truncate">{script.name}</h3>
+            <Badge
+              variant={script.scope === "team" ? "default" : "secondary"}
+              className="text-[10px]"
+            >
+              {script.scope === "team" ? (
+                <><Users className="w-3 h-3 mr-1" /> Team</>
+              ) : (
+                <><UserIcon className="w-3 h-3 mr-1" /> Personal</>
+              )}
+            </Badge>
+            {script.category && script.category !== "general" && (
+              <Badge variant="outline" className="text-[10px]">
+                {CATEGORY_LABELS[script.category] ?? script.category}
+              </Badge>
+            )}
+            <Badge
+              variant="outline"
+              className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+            >
+              <Phone className="w-2.5 h-2.5 mr-1" /> Live-call ready
+            </Badge>
+          </div>
+          {!open && (
+            <p className="text-xs text-muted-foreground mt-1 truncate">
+              {script.content?.split("\n")[0] || <em>(empty)</em>}
+            </p>
+          )}
+        </div>
+        <span className="text-[10px] text-muted-foreground flex-shrink-0">
+          {new Date(script.updatedAt).toLocaleDateString()}
+        </span>
+      </button>
+
+      {/* Inline editor — shown when expanded */}
+      {open && (
+        <div className="border-t px-4 py-4 space-y-3 bg-muted/20">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="md:col-span-2">
+              <Label className="text-xs text-muted-foreground">Name</Label>
+              <Input value={name} onChange={(e) => setName(e.target.value)} />
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground">Visibility</Label>
+              <Select value={scope} onValueChange={(v) => setScope(v as "personal" | "team")}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="personal">Personal</SelectItem>
+                  <SelectItem value="team">Team</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div>
+            <Label className="text-xs text-muted-foreground">Category</Label>
+            <Select value={category} onValueChange={setCategory}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
+                  <SelectItem key={k} value={k}>{label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <Label className="text-xs text-muted-foreground">Script content</Label>
+              <span className="text-[10px] text-muted-foreground">
+                Use {"{first_name}"}, {"{mortgage_company}"}, {"{loan_amount}"}, etc. — the coach swaps in real values per lead.
+              </span>
+            </div>
+            <Textarea
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              rows={Math.min(20, Math.max(8, content.split("\n").length + 1))}
+              className="font-mono text-xs"
+            />
+          </div>
+          <div className="flex justify-between">
+            <Button variant="ghost" size="sm" onClick={onDelete}>
+              <Trash2 className="w-3.5 h-3.5 mr-1 text-destructive" /> Delete
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => saveMut.mutate()}
+              disabled={!dirty || !name.trim() || saveMut.isPending}
+            >
+              <Save className="w-3.5 h-3.5 mr-1" />
+              {saveMut.isPending ? "Saving…" : dirty ? "Save changes" : "Saved"}
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /**
  * Two-step flow:

@@ -294,12 +294,17 @@ router.post("/scripts/parse-doc", upload.single("file"), async (req, res) => {
       return;
     }
 
-    const sysPrompt = `You convert a sales-script document into a JSON list of distinct, ready-to-use call scripts.
+    const sysPrompt = `You convert a sales-script document into a JSON list of distinct, ready-to-use call scripts that will be used by a real-time AI call coach.
 Rules:
 - Identify each separate script, section, or objection response as its own item.
 - A "script" is a chunk an agent would read or follow during one call/text scenario (Opening, Discovery, Objection: "I already have coverage", Closing, Voicemail, Follow-up text, etc.).
 - Give every item a short, specific name (Title Case, max ~60 chars). Don't reuse names.
 - Preserve the original wording inside content. Keep formatting (line breaks, bullets) when present.
+- IMPORTANT — to make the script work with our live AI call coach, REWRITE any literal lead names or details into placeholders the coach will substitute at call time. Use these exact tokens:
+    {first_name}, {last_name}, {name}, {phone}, {email}, {address},
+    {mortgage_company}, {loan_amount}, {beneficiary}, {beneficiary_relationship},
+    {dob}, {age}, {occupation}, {employer}, {coverage}, {premium}, {carrier}.
+  Examples: "Hi John" → "Hi {first_name}". "your $250k mortgage with Wells Fargo" → "your {loan_amount} mortgage with {mortgage_company}".
 - Pick a category for each from this list: general, fresh_outreach, aged_outreach, auto_reply_system. Use "general" if unsure.
 - Output ONLY valid JSON of the form: {"scripts":[{"name":"...","content":"...","category":"general"}]}.
 - Aim for 1-15 items. If the document is one cohesive script, return a single item.`;
