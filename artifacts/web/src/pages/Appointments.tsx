@@ -46,6 +46,7 @@ import {
 } from "@workspace/api-client-react";
 import { GoogleCalendarBanner } from "@/components/GoogleCalendarBanner";
 import CopyButton from "@/components/CopyButton";
+import { DatePicker, TimePicker } from "@/components/DatePicker";
 import { cn } from "@/lib/utils";
 import { useSelectedDay, setSelectedDay as setSelectedDayShared } from "@/lib/calendar-shared";
 import {
@@ -252,7 +253,9 @@ export default function AppointmentsPage() {
   // Edit dialog state. `editing` doubles as the open flag; while it
   // is non-null we render the controlled form bound to these fields.
   const [editing, setEditing] = useState<Appt | null>(null);
-  const [editDate, setEditDate] = useState("");
+  const [editDateOnly, setEditDateOnly] = useState("");
+  const [editTimeOnly, setEditTimeOnly] = useState("");
+  const editDate = editDateOnly && editTimeOnly ? `${editDateOnly}T${editTimeOnly}` : "";
   const [editAddress, setEditAddress] = useState("");
   const [editNotes, setEditNotes] = useState("");
   const [editMeetingLink, setEditMeetingLink] = useState("");
@@ -260,15 +263,19 @@ export default function AppointmentsPage() {
 
   const openEdit = (a: Appt) => {
     setEditing(a);
-    // <input type="datetime-local"> wants `YYYY-MM-DDTHH:mm` in the
-    // viewer's local timezone. Build that from the stored ISO string.
     const d = new Date(a.date);
     const pad = (n: number) => String(n).padStart(2, "0");
-    setEditDate(
-      isNaN(d.getTime())
-        ? ""
-        : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`,
-    );
+    if (!isNaN(d.getTime())) {
+      setEditDateOnly(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
+      // Round to nearest 30-min slot for the picker
+      const rawMinutes = d.getMinutes();
+      const roundedMinutes = rawMinutes < 15 ? 0 : rawMinutes < 45 ? 30 : 0;
+      const roundedHour = rawMinutes >= 45 ? (d.getHours() + 1) % 24 : d.getHours();
+      setEditTimeOnly(`${pad(roundedHour)}:${pad(roundedMinutes)}`);
+    } else {
+      setEditDateOnly("");
+      setEditTimeOnly("");
+    }
     setEditAddress(a.address ?? "");
     setEditNotes(a.notes ?? "");
     setEditMeetingLink(a.meetingLink ?? "");
@@ -1420,19 +1427,18 @@ export default function AppointmentsPage() {
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <Label className="text-xs">Date</Label>
-                <Input
-                  type="date"
+                <DatePicker
                   value={createDate}
-                  onChange={(e) => setCreateDate(e.target.value)}
+                  onChange={setCreateDate}
+                  placeholder="Pick a date"
                   data-testid="input-create-date"
                 />
               </div>
               <div>
                 <Label className="text-xs">Time</Label>
-                <Input
-                  type="time"
+                <TimePicker
                   value={createTime}
-                  onChange={(e) => setCreateTime(e.target.value)}
+                  onChange={setCreateTime}
                   data-testid="input-create-time"
                 />
               </div>
@@ -1719,16 +1725,24 @@ export default function AppointmentsPage() {
               <div className="text-sm text-muted-foreground">
                 {editing.leadName || "Unnamed lead"}
               </div>
-              <div>
-                <Label className="text-xs text-muted-foreground mb-1 block">
-                  Date & time
-                </Label>
-                <Input
-                  type="datetime-local"
-                  value={editDate}
-                  onChange={(e) => setEditDate(e.target.value)}
-                  data-testid="edit-appt-date"
-                />
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <Label className="text-xs text-muted-foreground mb-1 block">Date</Label>
+                  <DatePicker
+                    value={editDateOnly}
+                    onChange={setEditDateOnly}
+                    placeholder="Pick a date"
+                    data-testid="edit-appt-date"
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground mb-1 block">Time</Label>
+                  <TimePicker
+                    value={editTimeOnly}
+                    onChange={setEditTimeOnly}
+                    data-testid="edit-appt-time"
+                  />
+                </div>
               </div>
               <div>
                 <Label className="text-xs text-muted-foreground mb-1 block">

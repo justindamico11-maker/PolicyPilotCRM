@@ -11,6 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import InsurancePolicyEditor from "@/components/InsurancePolicyEditor";
 import CallScriptPicker from "@/components/CallScriptPicker";
 import EmailComposeDialog from "@/components/EmailComposeDialog";
+import { DatePicker, TimePicker } from "@/components/DatePicker";
 import LiveCallCoach from "@/components/LiveCallCoach";
 import CallSessionsList from "@/components/CallSessionsList";
 import MentionTextarea from "@/components/MentionTextarea";
@@ -1899,19 +1900,18 @@ export default function LeadDetail({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label className="text-xs text-muted-foreground mb-1 block">Date *</Label>
-                <Input
-                  type="date"
+                <DatePicker
                   value={apptDateOnly}
-                  onChange={e => setApptDateOnly(e.target.value)}
+                  onChange={setApptDateOnly}
+                  placeholder="Pick a date"
                   data-testid="input-appt-date"
                 />
               </div>
               <div>
                 <Label className="text-xs text-muted-foreground mb-1 block">Time *</Label>
-                <Input
-                  type="time"
+                <TimePicker
                   value={apptTimeOnly}
-                  onChange={e => setApptTimeOnly(e.target.value)}
+                  onChange={setApptTimeOnly}
                   data-testid="input-appt-time"
                 />
               </div>
