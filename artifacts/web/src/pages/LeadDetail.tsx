@@ -1002,8 +1002,8 @@ export default function LeadDetail() {
           </div>
           <div>
             <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-1.5 block">Outcome</Label>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {(["sold", "in_progress", "dead", "cancelled"] as LeadStatus[]).map((s) => {
+            <div className="grid grid-cols-3 gap-2">
+              {(["sold", "in_progress", "dead"] as LeadStatus[]).map((s) => {
                 const meta = STATUS_META[s];
                 const active = currentStatus === s;
                 const Icon = meta.icon;
