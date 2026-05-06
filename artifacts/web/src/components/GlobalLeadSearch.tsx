@@ -100,6 +100,7 @@ export default function GlobalLeadSearch() {
           "focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent",
         )}
         data-testid="global-lead-search"
+        data-tour="global-search"
         autoComplete="off"
       />
       {query && (

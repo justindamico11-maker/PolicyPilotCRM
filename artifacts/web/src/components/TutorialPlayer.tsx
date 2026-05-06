@@ -1,226 +1,174 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { useLocation } from "wouter";
 import {
   X,
   ChevronLeft,
-  ChevronRight,
   Check,
-  Phone,
-  MessageSquare,
-  Bell,
-  ShieldCheck,
-  UserPlus,
   Sparkles,
-  Send,
-  Wand2,
-  CalendarDays,
-  DollarSign,
-  Search,
-  Users,
-  FileText,
+  ShieldCheck,
   ArrowRight,
+  Hand,
 } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { markTutorialSeen, type UserProfile } from "@/lib/api-users";
 import { cn } from "@/lib/utils";
 
 /**
- * Self-paced product walkthrough. Replaces the old auto-playing
- * "video" tutorial — agents now move at their own pace, read what
- * each tool does, and can jump straight to the page that hosts it
- * via the per-step "Take me there" button.
+ * Interactive product walkthrough.
  *
- * Each step has:
- *   - an icon + short headline
- *   - one-sentence summary of what the tool is for
- *   - a small numbered list of how to actually use it
- *   - an optional `route` so we can navigate the user to the page
+ * Instead of an animated "video," this is a real coach-mark overlay
+ * that spotlights actual elements in the live UI and advances when
+ * the user clicks the highlighted element. Each step has:
+ *
+ *   - `selector`  CSS selector for the element to highlight (the
+ *                 element is found via `data-tour="…"` markers we
+ *                 sprinkled through Layout, Pipeline, etc.). Omit
+ *                 for centered "modal" steps (welcome / done).
+ *   - `title`     Short label shown above the tooltip.
+ *   - `body`      One-sentence "what this is" copy.
+ *   - `cta`       Imperative micro-instruction ("Click Pipeline").
+ *
+ * Click-handling: we attach a capture-phase document listener while
+ * the step is active and advance whenever the click lands on the
+ * highlighted element (or any descendant). We deliberately do NOT
+ * preventDefault — the user's click still does its normal thing
+ * (navigate, open dialog, focus input), so the tutorial *is* the
+ * app being used.
+ *
+ * Layout: a fixed full-screen container holds 4 dim rectangles
+ * around the target's bounding rect (top / right / bottom / left).
+ * The center is left empty so pointer events pass through to the
+ * actual element. A glowing ring outlines the target. The tooltip
+ * card floats next to it on the side with the most viewport room.
  */
+
 type Step = {
   key: string;
-  icon: React.ComponentType<{ className?: string }>;
+  selector?: string;
   title: string;
-  summary: string;
-  howTo: string[];
-  /** If set, the "Take me there" button appears and routes here. */
-  route?: string;
-  routeLabel?: string;
+  body: string;
+  cta?: string;
 };
 
 const STEPS: Step[] = [
   {
     key: "welcome",
-    icon: ShieldCheck,
     title: "Welcome to PolicyPilot",
-    summary:
-      "Your CRM for mortgage-protection life-insurance agents. This walkthrough takes about two minutes — click Next to move at your own pace.",
-    howTo: [
-      "Use Next / Back to step through the most important tools.",
-      "Hit Take me there on any step to jump straight to that page.",
-      "You can replay this any time from the Tutorial tab in the sidebar.",
-    ],
+    body:
+      "I'll walk you through the app by pointing at the real buttons. Click whatever's highlighted to move to the next step. You can skip any step or close this any time.",
+    cta: "Start the tour",
   },
   {
     key: "pipeline",
-    icon: Users,
-    title: "Pipeline — every lead in one place",
-    summary:
-      "The Pipeline page shows every lead in the right column for their stage: New, Contacted, Appointment, Sold, and more.",
-    howTo: [
-      "Drag a lead card sideways to move it between stages.",
-      "Tap + Add lead to enter one by hand, or Import CSV to upload a whole list.",
-      "Click any card to open the lead's full profile.",
-    ],
-    route: "/pipeline",
-    routeLabel: "Open Pipeline",
+    selector: '[data-tour="nav-pipeline"]',
+    title: "Your pipeline",
+    body:
+      "Every lead lives here, sorted into stages: New, Contacted, Appointment, Sold. Drag a card sideways to move it between stages.",
+    cta: "Click Pipeline",
   },
   {
-    key: "leadProfile",
-    icon: UserPlus,
-    title: "Lead profile — your command center for one person",
-    summary:
-      "Everything about a lead lives here: contact info, mortgage details, notes, calls, texts, and outcome buttons.",
-    howTo: [
-      "Edit any field inline — name, phone, address, mortgage, beneficiary, current insurance.",
-      "Use the Notes section to log what happened on each call (you can @mention a teammate).",
-      "Tap Sold or Cancelled at the top, enter the annual premium, and your dashboard updates automatically.",
-    ],
+    key: "addLead",
+    selector: '[data-tour="add-lead"]',
+    title: "Add a lead",
+    body:
+      "Use this to add a single lead by hand. You can fill in name, phone, mortgage details, and more.",
+    cta: "Click Add lead",
+  },
+  {
+    key: "import",
+    selector: '[data-tour="import-leads"]',
+    title: "Import a list",
+    body:
+      "Got a CSV from a campaign? Drop it in here and PolicyPilot maps the columns and bulk-creates the leads.",
+    cta: "Click Import",
   },
   {
     key: "scripts",
-    icon: FileText,
-    title: "Scripts — auto-filled with the lead's info",
-    summary:
-      "Open a script from a lead profile and placeholders like {{first_name}}, {{lender_name}}, and {{loan_amount}} are replaced with that lead's real info.",
-    howTo: [
-      "Go to Scripts to add, edit, or reorder your call scripts and rebuttals.",
-      "On a lead profile, tap a script to read it with the lead's data already filled in.",
-      "Use Show raw if you ever want to see the original wording with the placeholders.",
-    ],
-    route: "/scripts",
-    routeLabel: "Open Scripts",
-  },
-  {
-    key: "calls",
-    icon: Phone,
-    title: "Calls — dial with the script next to you",
-    summary:
-      "From any lead profile, tap the phone number to dial. Your selected call script stays open beside the call so you stay on point.",
-    howTo: [
-      "Tap the phone number on a lead to start a call.",
-      "Pick a script from the dropdown — the merged version is what shows on screen.",
-      "After the call, drop a note and update the stage in one tap.",
-    ],
+    selector: '[data-tour="nav-scripts"]',
+    title: "Call Scripts",
+    body:
+      "Your library of opening scripts and rebuttals. When you open one from a lead profile, placeholders like {{first_name}} and {{lender_name}} fill in with that lead's real info.",
+    cta: "Click Call Scripts",
   },
   {
     key: "messages",
-    icon: MessageSquare,
-    title: "Two-way texting + AI replies",
-    summary:
-      "Send SMS to any lead and read replies in the Messages inbox. When a lead writes back, the AI drafts a response — and can even book the appointment for you.",
-    howTo: [
-      "Go to Messages to see every conversation in one place.",
-      "Open a thread to send a text or review the AI-suggested reply.",
-      "Tap Send to send the AI draft as-is, or edit it first.",
-    ],
-    route: "/messages",
-    routeLabel: "Open Messages",
-  },
-  {
-    key: "bulkOutreach",
-    icon: Send,
-    title: "Bulk outreach on autopilot",
-    summary:
-      "Pick a Fresh and an Aged script and PolicyPilot personalizes and sends each lead the right one — so you can work a whole list in minutes.",
-    howTo: [
-      "From Pipeline, select multiple leads (or a whole stage).",
-      "Choose Bulk text, pick the Fresh and Aged scripts, and review the preview.",
-      "Hit Send — replies land in your Messages inbox.",
-    ],
-    route: "/pipeline",
-    routeLabel: "Try it from Pipeline",
+    selector: '[data-tour="nav-messages"]',
+    title: "Messages",
+    body:
+      "Two-way SMS with every lead. When a lead replies, the AI drafts a response and can even book the appointment for you.",
+    cta: "Click Messages",
   },
   {
     key: "appointments",
-    icon: CalendarDays,
-    title: "Appointments — synced to your calendar",
-    summary:
-      "Book a meeting with a lead and it syncs to Google Calendar so you (and the lead) get reminders.",
-    howTo: [
-      "Open a lead profile and tap Book appointment.",
-      "Pick a date / time — the calendar invite goes out automatically.",
-      "See everything coming up on the Appointments page.",
-    ],
-    route: "/appointments",
-    routeLabel: "Open Appointments",
+    selector: '[data-tour="nav-appointments"]',
+    title: "Calendar",
+    body:
+      "Every booked appointment, synced to Google Calendar so you and the lead both get reminders.",
+    cta: "Click Google Calendar",
   },
   {
-    key: "salesDashboard",
-    icon: DollarSign,
-    title: "Home dashboard — see your cut at a glance",
-    summary:
-      "The Home page shows sold premium, cancellations, net, and your commission for the month. Open the calendar to look back at any past month.",
-    howTo: [
-      "Tap any tile (Sold, Cancelled, Net) to drill into the leads behind that number.",
-      "Use the month picker to switch periods.",
-      "Mark a lead Sold from anywhere and it shows up here instantly.",
-    ],
-    route: "/",
-    routeLabel: "Open Dashboard",
+    key: "email",
+    selector: '[data-tour="nav-email"]',
+    title: "Gmail",
+    body:
+      "Your Gmail inbox lives inside PolicyPilot so you can email leads without switching tabs.",
+    cta: "Click Gmail",
   },
   {
     key: "team",
-    icon: Users,
+    selector: '[data-tour="nav-team"]',
     title: "Team & overrides",
-    summary:
-      "Set an override % on your team. When a teammate marks a lead Sold, you automatically earn a cut — and it shows on your dashboard.",
-    howTo: [
-      "Go to Team to invite agents and set each person's override percentage.",
-      "Override income shows alongside your personal sold premium on the Home dashboard.",
-      "Drill in to see exactly which teammate / lead drove each dollar.",
-    ],
-    route: "/team",
-    routeLabel: "Open Team",
+    body:
+      "Invite agents and set an override % on your team. When a teammate marks a lead Sold, you automatically earn a cut on the dashboard.",
+    cta: "Click Team",
+  },
+  {
+    key: "settings",
+    selector: '[data-tour="nav-settings"]',
+    title: "Settings",
+    body:
+      "Profile, phone number, commission rate, integrations — everything you configure once and forget about.",
+    cta: "Click Settings",
   },
   {
     key: "search",
-    icon: Search,
-    title: "Find any lead in two keystrokes",
-    summary:
-      "The search bar at the top of the screen finds leads by name, phone, policy number, or last 4 of SSN — and opens them right where you are.",
-    howTo: [
-      "Click the search bar (or just start typing) to search across every lead.",
-      "Pick a result — the lead opens in a side panel without leaving your current page.",
-      "Hit Esc to close it and pick up where you were.",
-    ],
+    selector: '[data-tour="global-search"]',
+    title: "Find any lead instantly",
+    body:
+      "The search bar at the top finds leads by name, phone, policy number, or last 4 of SSN — and opens them right where you are.",
+    cta: "Click the search bar",
   },
   {
     key: "notifications",
-    icon: Bell,
-    title: "Never miss a reply",
-    summary:
-      "The bell at the top lights up when a teammate @mentions you or a lead writes back.",
-    howTo: [
-      "Click the bell to see what's new.",
-      "Tap any notification to jump straight to that lead or thread.",
-    ],
+    selector: '[data-tour="notifications"]',
+    title: "Stay on top of replies",
+    body:
+      "The bell lights up when a teammate @mentions you or a lead writes back. Click it to see what's new.",
+    cta: "Click the bell",
+  },
+  {
+    key: "dashboard",
+    selector: '[data-tour="nav-dashboard"]',
+    title: "Back to your dashboard",
+    body:
+      "The Dashboard shows sold premium, cancellations, net, and your commission for the month. Tap any tile to drill into the leads behind it.",
+    cta: "Click Dashboard",
   },
   {
     key: "done",
-    icon: Wand2,
-    title: "You're ready to go",
-    summary:
-      "Add your first lead, send a text, mark a sale, and watch the dashboard light up. You can replay this walkthrough any time from the Tutorial tab.",
-    howTo: [
-      "Start with Pipeline — add or import a lead.",
-      "Open the lead, send a text or make a call with the script.",
-      "Mark Sold when the policy issues to see your commission update.",
-    ],
-    route: "/pipeline",
-    routeLabel: "Start with Pipeline",
+    title: "You're all set",
+    body:
+      "That's the whole app. Add your first lead, send a text, mark a sale, and watch your dashboard light up. You can replay this tour any time from the Tutorial tab.",
+    cta: "Start using PolicyPilot",
   },
 ];
+
+/** Padding (px) added around the target rect for the spotlight cutout. */
+const SPOTLIGHT_PAD = 6;
+/** Gap (px) between the target and the floating tooltip. */
+const TOOLTIP_GAP = 14;
+/** Width of the floating tooltip card. */
+const TOOLTIP_WIDTH = 340;
 
 export default function TutorialPlayer({
   open,
@@ -230,7 +178,6 @@ export default function TutorialPlayer({
   onClose: () => void;
 }) {
   const [index, setIndex] = useState(0);
-  const [, navigate] = useLocation();
   const qc = useQueryClient();
 
   const seen = useMutation({
@@ -238,191 +185,406 @@ export default function TutorialPlayer({
     onSuccess: (profile) => qc.setQueryData(["me"], profile),
   });
 
-  // Reset to step 1 every time the tutorial is (re-)opened.
+  // Reset to step 1 on (re-)open.
   useEffect(() => {
     if (open) setIndex(0);
   }, [open]);
 
-  // Keyboard shortcuts: ←/→ navigate, Esc closes.
+  const step = useMemo(() => STEPS[index]!, [index]);
+  const isLast = index === STEPS.length - 1;
+
+  const finish = () => {
+    seen.mutate();
+    onClose();
+  };
+  const next = () => setIndex((i) => Math.min(i + 1, STEPS.length - 1));
+  const back = () => setIndex((i) => Math.max(i - 1, 0));
+
+  // ─── Locate target & track its rect ───────────────────────────
+  const [rect, setRect] = useState<DOMRect | null>(null);
+  // Polling: when a step starts, the target may not exist yet (e.g.
+  // user just navigated and the page is still mounting). Re-query
+  // every animation frame for up to ~3s before falling back to the
+  // centered "no target" layout.
+  useLayoutEffect(() => {
+    if (!open) return;
+    if (!step.selector) {
+      setRect(null);
+      return;
+    }
+    let raf = 0;
+    let cancelled = false;
+    const start = performance.now();
+    const tick = () => {
+      if (cancelled) return;
+      const el = document.querySelector(step.selector!) as HTMLElement | null;
+      if (el) {
+        // Make sure the target is visible before measuring.
+        el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+        setRect(el.getBoundingClientRect());
+      } else {
+        setRect(null);
+      }
+      // Keep recomputing — cheap and handles the user scrolling,
+      // sidebar reflowing, dialogs opening, etc.
+      if (!cancelled && performance.now() - start < 60_000) {
+        raf = requestAnimationFrame(tick);
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
+    };
+  }, [open, step.selector, step.key]);
+
+  // ─── Click on target advances the tour ────────────────────────
+  // Capture-phase so we run before React's onClick handlers, but
+  // we DON'T stopPropagation — the click still fires normally.
+  useEffect(() => {
+    if (!open || !step.selector) return;
+    const onDocClick = (e: MouseEvent) => {
+      const el = document.querySelector(step.selector!) as HTMLElement | null;
+      if (!el) return;
+      const target = e.target as Node | null;
+      if (target && el.contains(target)) {
+        // Defer so the original handler runs first (navigation,
+        // dialog open, etc.) and the next step's polling can pick
+        // up the new DOM.
+        setTimeout(() => {
+          if (isLast) finish();
+          else next();
+        }, 60);
+      }
+    };
+    document.addEventListener("click", onDocClick, true);
+    return () => document.removeEventListener("click", onDocClick, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, step.selector, isLast, index]);
+
+  // Keyboard: Esc closes, ←/→ navigate.
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") finish();
-      else if (e.key === "ArrowRight")
-        setIndex((i) => Math.min(i + 1, STEPS.length - 1));
-      else if (e.key === "ArrowLeft") setIndex((i) => Math.max(i - 1, 0));
+      else if (e.key === "ArrowRight") next();
+      else if (e.key === "ArrowLeft") back();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const step = useMemo(() => STEPS[index]!, [index]);
-  const isLast = index === STEPS.length - 1;
-  const Icon = step.icon;
-
-  const finish = () => {
-    seen.mutate();
-    onClose();
-  };
-
-  const takeMeThere = () => {
-    if (!step.route) return;
-    seen.mutate();
-    onClose();
-    navigate(step.route);
-  };
-
   if (!open) return null;
+
+  // ─── Layout the dim rectangles + tooltip around the rect ──────
+  const vw = typeof window !== "undefined" ? window.innerWidth : 0;
+  const vh = typeof window !== "undefined" ? window.innerHeight : 0;
+  const hasTarget = !!rect;
+  const cutout = rect
+    ? {
+        top: Math.max(rect.top - SPOTLIGHT_PAD, 0),
+        left: Math.max(rect.left - SPOTLIGHT_PAD, 0),
+        right: Math.min(rect.right + SPOTLIGHT_PAD, vw),
+        bottom: Math.min(rect.bottom + SPOTLIGHT_PAD, vh),
+      }
+    : null;
+
+  // Pick the side with most room for the tooltip.
+  const tooltipPos = computeTooltipPos(rect, vw, vh);
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4"
+      className="fixed inset-0 z-[100]"
       role="dialog"
       aria-modal="true"
       aria-label="Product walkthrough"
-      onClick={finish}
     >
-      <div
-        className="relative w-full max-w-2xl bg-card text-card-foreground rounded-2xl border border-border shadow-2xl overflow-hidden flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Step pips — clickable, no auto-advance */}
-        <div className="flex gap-1 px-4 pt-3" role="tablist" aria-label="Walkthrough steps">
-          {STEPS.map((s, i) => (
-            <button
-              key={s.key}
-              type="button"
-              role="tab"
-              aria-selected={i === index}
-              aria-label={`Step ${i + 1}: ${s.title}`}
-              onClick={() => setIndex(i)}
-              className={cn(
-                "flex-1 h-1 rounded-full transition-colors",
-                i < index
-                  ? "bg-primary"
-                  : i === index
-                    ? "bg-primary"
-                    : "bg-muted hover:bg-muted/70",
-              )}
-            />
-          ))}
-        </div>
-
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 pt-3 pb-1">
-          <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground">
-            <Sparkles className="w-3.5 h-3.5 text-primary" />
-            <span>PolicyPilot Walkthrough</span>
-            <span className="text-muted-foreground/60">·</span>
-            <span>
-              Step {index + 1} of {STEPS.length}
-            </span>
-          </div>
-          <button
-            type="button"
+      {hasTarget && cutout ? (
+        <>
+          {/* 4 dim rectangles forming the cutout. They cover the
+              dimmed area but leave the target's rectangle empty so
+              the user can actually click it. */}
+          <DimRect style={{ top: 0, left: 0, right: 0, height: cutout.top }} onClick={finish} />
+          <DimRect
+            style={{
+              top: cutout.top,
+              left: 0,
+              width: cutout.left,
+              height: cutout.bottom - cutout.top,
+            }}
             onClick={finish}
-            className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent"
-            aria-label="Close walkthrough"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Step body */}
-        <AnimatePresence mode="wait">
+          />
+          <DimRect
+            style={{
+              top: cutout.top,
+              left: cutout.right,
+              right: 0,
+              height: cutout.bottom - cutout.top,
+            }}
+            onClick={finish}
+          />
+          <DimRect
+            style={{ top: cutout.bottom, left: 0, right: 0, bottom: 0 }}
+            onClick={finish}
+          />
+          {/* Glowing ring around the target (pointer-events: none so
+              clicks pass through to the real element). */}
           <motion.div
-            key={step.key}
-            initial={{ opacity: 0, x: 12 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -12 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="px-6 pt-4 pb-5"
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.25 }}
+            className="pointer-events-none fixed rounded-lg ring-2 ring-primary shadow-[0_0_0_4px_rgba(99,102,241,0.35),0_0_24px_rgba(99,102,241,0.5)]"
+            style={{
+              top: cutout.top,
+              left: cutout.left,
+              width: cutout.right - cutout.left,
+              height: cutout.bottom - cutout.top,
+            }}
+          />
+          {/* Pulsing "click here" hand near the target. */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1, x: [0, -4, 0], y: [0, -4, 0] }}
+            transition={{
+              opacity: { duration: 0.3 },
+              x: { duration: 1.4, repeat: Infinity, ease: "easeInOut" },
+              y: { duration: 1.4, repeat: Infinity, ease: "easeInOut" },
+            }}
+            className="pointer-events-none fixed text-primary drop-shadow-[0_0_8px_rgba(99,102,241,0.8)]"
+            style={{
+              top: cutout.bottom - 4,
+              left: cutout.right - 4,
+            }}
           >
-            <div className="flex items-start gap-4">
-              <div className="shrink-0 w-12 h-12 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/30 flex items-center justify-center">
-                <Icon className="w-6 h-6 text-primary" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h2 className="text-xl font-semibold text-foreground leading-tight">
-                  {step.title}
-                </h2>
-                <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed">
-                  {step.summary}
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-5 rounded-xl border border-border bg-muted/30 p-4">
-              <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-2.5">
-                How to use it
-              </div>
-              <ol className="space-y-2">
-                {step.howTo.map((line, i) => (
-                  <li key={i} className="flex gap-2.5 text-sm text-foreground">
-                    <span className="shrink-0 w-5 h-5 rounded-full bg-primary/15 text-primary text-[11px] font-semibold flex items-center justify-center mt-0.5">
-                      {i + 1}
-                    </span>
-                    <span className="leading-relaxed">{line}</span>
-                  </li>
-                ))}
-              </ol>
-            </div>
-
-            {step.route && (
-              <button
-                type="button"
-                onClick={takeMeThere}
-                className="mt-4 inline-flex items-center gap-2 px-3.5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
-              >
-                {step.routeLabel ?? "Take me there"}
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            )}
+            <Hand className="w-6 h-6" strokeWidth={2.5} />
           </motion.div>
-        </AnimatePresence>
+        </>
+      ) : (
+        // No target (welcome / done / target not found yet) — full
+        // dim backdrop with the tooltip centered on screen.
+        <div
+          className="absolute inset-0 bg-black/65 backdrop-blur-[1px]"
+          onClick={finish}
+        />
+      )}
 
-        {/* Controls */}
-        <div className="flex items-center justify-between gap-2 px-5 py-3 border-t border-border bg-muted/20">
-          <button
-            type="button"
-            onClick={finish}
-            className="text-xs text-muted-foreground hover:text-foreground"
-          >
-            Skip walkthrough
-          </button>
-          <div className="flex items-center gap-1.5">
+      {/* Tooltip card */}
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={step.key + "-card"}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.2 }}
+          className={cn(
+            "fixed z-[101]",
+            !hasTarget && "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2",
+          )}
+          style={hasTarget ? { ...tooltipPos, width: TOOLTIP_WIDTH } : { width: TOOLTIP_WIDTH }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <Card
+            step={step}
+            index={index}
+            total={STEPS.length}
+            onSkip={finish}
+            onNext={isLast ? finish : next}
+            onBack={index > 0 ? back : undefined}
+            isLast={isLast}
+            allowAdvanceButton={!step.selector}
+          />
+        </motion.div>
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function DimRect({
+  style,
+  onClick,
+}: {
+  style: React.CSSProperties;
+  onClick: () => void;
+}) {
+  return (
+    <div
+      className="fixed bg-black/65 backdrop-blur-[1px]"
+      style={style}
+      onClick={onClick}
+      aria-hidden
+    />
+  );
+}
+
+/** Pick the best side for the tooltip given the target's rect. */
+function computeTooltipPos(
+  rect: DOMRect | null,
+  vw: number,
+  vh: number,
+): { top: number; left: number } {
+  if (!rect) return { top: vh / 2 - 100, left: vw / 2 - TOOLTIP_WIDTH / 2 };
+  // Try right of the target first (sidebar items live on the
+  // left), then left, then below, then above.
+  const tryRight = rect.right + TOOLTIP_GAP;
+  const tryBelow = rect.bottom + TOOLTIP_GAP;
+  if (tryRight + TOOLTIP_WIDTH < vw - 16) {
+    return {
+      top: clamp(rect.top, 16, vh - 240),
+      left: tryRight,
+    };
+  }
+  const tryLeft = rect.left - TOOLTIP_GAP - TOOLTIP_WIDTH;
+  if (tryLeft > 16) {
+    return {
+      top: clamp(rect.top, 16, vh - 240),
+      left: tryLeft,
+    };
+  }
+  if (tryBelow + 200 < vh - 16) {
+    return {
+      top: tryBelow,
+      left: clamp(rect.left, 16, vw - TOOLTIP_WIDTH - 16),
+    };
+  }
+  return {
+    top: clamp(rect.top - 220, 16, vh - 220),
+    left: clamp(rect.left, 16, vw - TOOLTIP_WIDTH - 16),
+  };
+}
+
+function clamp(v: number, lo: number, hi: number) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function Card({
+  step,
+  index,
+  total,
+  onSkip,
+  onNext,
+  onBack,
+  isLast,
+  allowAdvanceButton,
+}: {
+  step: Step;
+  index: number;
+  total: number;
+  onSkip: () => void;
+  onNext: () => void;
+  onBack?: () => void;
+  isLast: boolean;
+  allowAdvanceButton: boolean;
+}) {
+  const isFirst = index === 0;
+  return (
+    <div className="rounded-xl bg-card text-card-foreground border border-border shadow-2xl overflow-hidden">
+      {/* Header */}
+      <div className="flex items-center justify-between px-4 pt-3 pb-1">
+        <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">
+          {isFirst ? (
+            <ShieldCheck className="w-3.5 h-3.5 text-primary" />
+          ) : (
+            <Sparkles className="w-3.5 h-3.5 text-primary" />
+          )}
+          <span>Walkthrough</span>
+          <span className="text-muted-foreground/60">·</span>
+          <span>
+            {index + 1} of {total}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={onSkip}
+          className="w-6 h-6 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent"
+          aria-label="Close walkthrough"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      {/* Body */}
+      <div className="px-4 pb-3">
+        <h3 className="text-base font-semibold text-foreground">{step.title}</h3>
+        <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed">
+          {step.body}
+        </p>
+        {step.cta && (
+          <div className="mt-3 inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-primary/10 text-primary text-xs font-medium">
+            <ArrowRight className="w-3.5 h-3.5" />
+            {step.cta}
+          </div>
+        )}
+      </div>
+
+      {/* Progress pips */}
+      <div className="flex gap-1 px-4 pb-2">
+        {Array.from({ length: total }).map((_, i) => (
+          <span
+            key={i}
+            className={cn(
+              "flex-1 h-1 rounded-full",
+              i < index ? "bg-primary" : i === index ? "bg-primary" : "bg-muted",
+            )}
+          />
+        ))}
+      </div>
+
+      {/* Footer */}
+      <div className="flex items-center justify-between gap-2 px-3 py-2 border-t border-border bg-muted/20">
+        <button
+          type="button"
+          onClick={onSkip}
+          className="text-[11px] text-muted-foreground hover:text-foreground px-2 py-1"
+        >
+          Skip tour
+        </button>
+        <div className="flex items-center gap-1">
+          {onBack && (
             <button
               type="button"
-              onClick={() => setIndex((i) => Math.max(i - 1, 0))}
-              disabled={index === 0}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-accent disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+              onClick={onBack}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-accent"
               aria-label="Previous step"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="w-3.5 h-3.5" />
               Back
             </button>
-            {isLast ? (
-              <button
-                type="button"
-                onClick={finish}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90"
-              >
-                <Check className="w-3.5 h-3.5" />
-                I'm ready
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setIndex((i) => Math.min(i + 1, STEPS.length - 1))}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90"
-                aria-label="Next step"
-              >
-                Next
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            )}
-          </div>
+          )}
+          {/* Centered welcome / done get an explicit advance button.
+              Targeted steps advance only when the user clicks the
+              highlighted element — but we still show a small "Skip
+              this step" so they aren't stuck if the target is hidden
+              (e.g. a dialog covers it). */}
+          {allowAdvanceButton ? (
+            <button
+              type="button"
+              onClick={onNext}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90"
+            >
+              {isLast ? (
+                <>
+                  <Check className="w-3.5 h-3.5" />
+                  Finish
+                </>
+              ) : (
+                <>
+                  {step.cta ?? "Next"}
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </>
+              )}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onNext}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] text-muted-foreground hover:text-foreground hover:bg-accent"
+              title="Can't see the highlighted element? Skip ahead."
+            >
+              Skip step
+              <ArrowRight className="w-3 h-3" />
+            </button>
+          )}
         </div>
       </div>
     </div>

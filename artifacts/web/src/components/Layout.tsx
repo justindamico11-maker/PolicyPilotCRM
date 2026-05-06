@@ -259,7 +259,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             const { href, label, icon: Icon } = PINNED;
             const active = location === "/";
             return (
-              <Link href={href} className={cn(
+              <Link href={href} data-tour="nav-dashboard" className={cn(
                   "group flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors",
                   active
                     ? "bg-sidebar-primary/15 text-sidebar-foreground font-medium"
@@ -291,6 +291,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                   isDragging && "opacity-40",
                 )}
                 data-testid={`nav-item-${href.replace(/\//g, "") || "home"}`}
+                data-tour={`nav-${href.replace(/\//g, "")}`}
               >
                 <Link
                   href={href}
@@ -348,6 +349,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={() => setTutorialOpen(true)}
+            data-tour="tutorial-button"
             className={cn(
               "group w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors",
               "text-sidebar-foreground/65 hover:text-sidebar-foreground hover:bg-sidebar-accent/60",
@@ -393,7 +395,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           {/* Sticky top bar — global lead search lives here so the
               agent can jump to any lead from every tab without
               navigating away from their current page. */}
-          <div className="sticky top-0 z-30 flex items-center justify-end gap-2 px-6 py-2 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+          <div className="sticky top-0 z-30 flex items-center justify-end gap-2 px-6 py-2 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70" data-tour="topbar">
             <GlobalLeadSearch />
           </div>
           {children}

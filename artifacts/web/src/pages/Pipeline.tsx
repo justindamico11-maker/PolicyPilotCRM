@@ -236,11 +236,11 @@ export default function Pipeline() {
               SMS {selected.size}
             </Button>
           )}
-          <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
+          <Button variant="outline" size="sm" onClick={() => setImportOpen(true)} data-tour="import-leads">
             <Upload className="w-4 h-4 mr-2" />
             Import
           </Button>
-          <Button size="sm" onClick={() => setAddOpen(true)}>
+          <Button size="sm" onClick={() => setAddOpen(true)} data-tour="add-lead">
             <Plus className="w-4 h-4 mr-2" />
             Add lead
           </Button>

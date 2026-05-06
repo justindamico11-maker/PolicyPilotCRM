@@ -78,7 +78,7 @@ export default function NotificationBell() {
   };
 
   return (
-    <div className="relative" ref={wrapperRef}>
+    <div className="relative" ref={wrapperRef} data-tour="notifications">
       <button
         type="button"
         aria-label={hasUnread ? `${unreadCount} unread notifications` : "Notifications"}
