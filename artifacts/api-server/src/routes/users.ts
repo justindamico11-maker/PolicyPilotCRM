@@ -117,6 +117,24 @@ router.patch("/users/me/commission", async (req, res) => {
   }
 });
 
+/** Save the agent's life insurance license number. */
+router.patch("/users/me/license", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    const insuranceLicenseNumber = String(req.body?.insuranceLicenseNumber ?? "").trim().slice(0, 100);
+    await upsertUserFromClerk(userId);
+    const [row] = await db
+      .update(users)
+      .set({ insuranceLicenseNumber, updatedAt: new Date() })
+      .where(eq(users.clerkUserId, userId))
+      .returning();
+    res.json(toPublicProfile(row!));
+  } catch (err) {
+    req.log.error({ err }, "Failed to update license number");
+    res.status(500).json({ error: "Failed to update license number" });
+  }
+});
+
 /**
  * Mark the in-app tutorial as seen for the current user. Idempotent — only
  * sets the timestamp the first time, so re-opening the tutorial later from

@@ -53,6 +53,8 @@ export const users = pgTable(
      * Default 0 so new users see $0 until they set their own number.
      */
     commissionPercent: real("commission_percent").default(0).notNull(),
+    /** State-issued life insurance license number displayed on the dashboard. */
+    insuranceLicenseNumber: text("insurance_license_number").default("").notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({

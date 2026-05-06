@@ -99,6 +99,8 @@ export type PublicProfile = {
   defaultMessageChannel: "twilio" | "sendblue";
   /** Agent's commission share of net annual premium (0-100). */
   commissionPercent: number;
+  /** State-issued life insurance license number. */
+  insuranceLicenseNumber: string;
 };
 
 export function toPublicProfile(u: User): PublicProfile {
@@ -115,6 +117,7 @@ export function toPublicProfile(u: User): PublicProfile {
     skipRecordingDisclosure: u.skipRecordingDisclosure,
     defaultMessageChannel: u.defaultMessageChannel === "sendblue" ? "sendblue" : "twilio",
     commissionPercent: u.commissionPercent,
+    insuranceLicenseNumber: u.insuranceLicenseNumber ?? "",
   };
 }
 

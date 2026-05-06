@@ -58,6 +58,7 @@ import { useActivityPeriod, setActivityPeriod } from "@/lib/calendar-shared";
 import {
   fetchMyProfile,
   updateCommission,
+  updateLicenseNumber,
   type UserProfile,
 } from "@/lib/api-users";
 
@@ -165,6 +166,10 @@ export default function HomePage() {
   const [pctDraft, setPctDraft] = useState("0");
   const [savingPct, setSavingPct] = useState(false);
 
+  const [editingLicense, setEditingLicense] = useState(false);
+  const [licenseDraft, setLicenseDraft] = useState("");
+  const [savingLicense, setSavingLicense] = useState(false);
+
   const [, navigate] = useLocation();
 
   // Open the dedicated breakdown page for the clicked tile. We carry
@@ -187,6 +192,26 @@ export default function HomePage() {
       setPctDraft(String(profile.commissionPercent ?? 0));
     }
   }, [profile, editingPct]);
+
+  useEffect(() => {
+    if (profile && !editingLicense) {
+      setLicenseDraft(profile.insuranceLicenseNumber ?? "");
+    }
+  }, [profile, editingLicense]);
+
+  const saveLicense = async () => {
+    setSavingLicense(true);
+    try {
+      await updateLicenseNumber(licenseDraft.trim());
+      qc.invalidateQueries({ queryKey: ["me"] });
+      setEditingLicense(false);
+      toast({ title: "License number saved" });
+    } catch {
+      toast({ title: "Failed to save license number", variant: "destructive" });
+    } finally {
+      setSavingLicense(false);
+    }
+  };
 
   const savePct = async () => {
     const n = Number(pctDraft);
@@ -338,11 +363,56 @@ export default function HomePage() {
           page rather than one long scroll. */}
       <div className="border-t border-border/60 -mx-4 sm:-mx-6 lg:-mx-8" />
 
-      {/* Outreach Activity — Phone Calls. Surfaced above the sales
-          tiles so the agent sees today's call activity before scrolling
-          into earnings. Shares state with <LeadSpendCard /> below via
-          <ActivityProvider>. */}
-      <OutreachCallsCard />
+      {/* Outreach Activity + License number — same row. License sits
+          top-right so it's visible at a glance but out of the way. */}
+      <div className="flex items-start justify-between gap-6 flex-wrap">
+        <div className="flex-1 min-w-0">
+          <OutreachCallsCard />
+        </div>
+
+        {/* Life insurance license number — click pencil to edit inline */}
+        <div className="shrink-0 text-right">
+          {editingLicense ? (
+            <div className="flex items-center gap-1.5 justify-end">
+              <Input
+                autoFocus
+                value={licenseDraft}
+                onChange={(e) => setLicenseDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") saveLicense();
+                  if (e.key === "Escape") setEditingLicense(false);
+                }}
+                placeholder="License number"
+                className="h-8 w-44 text-sm font-mono"
+              />
+              <Button size="icon" className="h-8 w-8" onClick={saveLicense} disabled={savingLicense} title="Save">
+                <Check className="w-3.5 h-3.5" />
+              </Button>
+              <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setEditingLicense(false)} disabled={savingLicense} title="Cancel">
+                <X className="w-3.5 h-3.5" />
+              </Button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setEditingLicense(true)}
+              className="group flex items-center gap-1.5 justify-end hover:opacity-80 transition-opacity"
+              title="Edit license number"
+            >
+              {profile?.insuranceLicenseNumber ? (
+                <span className="text-sm font-bold text-foreground tracking-wide">
+                  License #: {profile.insuranceLicenseNumber}
+                </span>
+              ) : (
+                <span className="text-sm text-muted-foreground italic">
+                  Add license #
+                </span>
+              )}
+              <Pencil className="w-3 h-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+            </button>
+          )}
+        </div>
+      </div>
 
       {/* Sales tiles — compact KPI row + a big "Earnings" card below
           that mirrors the Lead Spend layout (5xl/6xl headline numbers).

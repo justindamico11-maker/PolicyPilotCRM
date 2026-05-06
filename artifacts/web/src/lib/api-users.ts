@@ -16,6 +16,8 @@ export type UserProfile = {
   defaultMessageChannel: "twilio" | "sendblue";
   /** Agent's commission share of net annual premium (0-100). */
   commissionPercent: number;
+  /** State-issued life insurance license number. */
+  insuranceLicenseNumber: string;
 };
 
 /** Update the agent's commission percentage shown on the dashboard. */
@@ -57,6 +59,14 @@ export function updateMyProfile(input: {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
+  });
+}
+
+export function updateLicenseNumber(insuranceLicenseNumber: string): Promise<UserProfile> {
+  return customFetch("/api/users/me/license", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ insuranceLicenseNumber }),
   });
 }
 
