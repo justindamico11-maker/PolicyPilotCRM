@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { eq, and, or, isNull, desc, inArray } from "drizzle-orm";
+import { eq, and, or, isNull, asc, inArray } from "drizzle-orm";
 import { db, callScripts, SCRIPT_CATEGORIES } from "@workspace/db";
 import type { ScriptCategory } from "@workspace/db";
 import { randomUUID } from "crypto";
@@ -46,7 +46,7 @@ router.get("/scripts", async (req, res) => {
       .select()
       .from(callScripts)
       .where(or(...conditions))
-      .orderBy(desc(callScripts.updatedAt));
+      .orderBy(asc(callScripts.createdAt));
     res.json(rows.map((r) => ({
       ...r,
       scope: r.teamId ? "team" : "personal",
