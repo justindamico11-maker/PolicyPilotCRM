@@ -63,7 +63,7 @@ const STEPS: Step[] = [
     selector: '[data-tour="nav-pipeline"]',
     title: "Your pipeline",
     body:
-      "Every lead lives here, sorted into stages: New, Contacted, Appointment, Sold. Drag a card sideways to move it between stages.",
+      "Every lead lives here, sorted into stages: New, Contacted, Appointment, Closed Won, and Not Interested. Drag a card sideways to move it between stages, or open a lead to mark the outcome as Delivered, Cancelled, or In Progress.",
     cta: "Click Pipeline",
   },
   {
@@ -71,7 +71,7 @@ const STEPS: Step[] = [
     selector: '[data-tour="add-lead"]',
     title: "Add a lead",
     body:
-      "Use this to add a single lead by hand. You can fill in name, phone, mortgage details, and more.",
+      "Use this to add a single lead by hand. You can fill in name, phone, email, mortgage company, loan amount, and more.",
     cta: "Click Add lead",
   },
   {
@@ -79,15 +79,21 @@ const STEPS: Step[] = [
     selector: '[data-tour="import-leads"]',
     title: "Import a list",
     body:
-      "Got a CSV from a campaign? Drop it in here and PolicyPilot maps the columns and bulk-creates the leads.",
+      "Got a CSV from a campaign? Drop it in here and PolicyPilot maps the columns and bulk-creates the leads for you.",
     cta: "Click Import",
+  },
+  {
+    key: "leadProfile",
+    title: "Lead profile",
+    body:
+      "Open any lead to see their full profile. The phone number is a tap-to-call link, and the Text pill next to it opens a pre-addressed SMS. The email address opens a compose popup right on the page — no tab switching needed. Under the Edit button you'll find a small AI Live Script link that starts an AI-coached call.",
   },
   {
     key: "scripts",
     selector: '[data-tour="nav-scripts"]',
     title: "Call Scripts",
     body:
-      "Your library of opening scripts and rebuttals. When you open one from a lead profile, placeholders like {{first_name}} and {{lender_name}} fill in with that lead's real info.",
+      "Your library of opening scripts and rebuttals. When you open one from a lead profile, placeholders like {{first_name}} and {{lender_name}} automatically fill in with that lead's real info.",
     cta: "Click Call Scripts",
   },
   {
@@ -103,7 +109,7 @@ const STEPS: Step[] = [
     selector: '[data-tour="nav-appointments"]',
     title: "Calendar",
     body:
-      "Every booked appointment, synced to Google Calendar so you and the lead both get reminders.",
+      "Every booked appointment, displayed in a full-width month view and synced to Google Calendar. When scheduling, use the calendar picker and time dropdown — no more typing dates by hand.",
     cta: "Click Google Calendar",
   },
   {
@@ -111,7 +117,7 @@ const STEPS: Step[] = [
     selector: '[data-tour="nav-email"]',
     title: "Gmail",
     body:
-      "Your Gmail inbox lives inside PolicyPilot so you can email leads without switching tabs.",
+      "Your full Gmail inbox lives inside PolicyPilot. You can also compose a new email directly from a lead profile by clicking their email address — it opens a pre-filled compose popup without leaving the page.",
     cta: "Click Gmail",
   },
   {
@@ -119,7 +125,7 @@ const STEPS: Step[] = [
     selector: '[data-tour="nav-team"]',
     title: "Team & overrides",
     body:
-      "Invite agents and set an override % on your team. When a teammate marks a lead Sold, you automatically earn a cut on the dashboard.",
+      "Invite agents and set an override % on your team. When a teammate marks a lead as Delivered, you automatically earn a cut on the dashboard.",
     cta: "Click Team",
   },
   {
@@ -127,7 +133,7 @@ const STEPS: Step[] = [
     selector: '[data-tour="nav-settings"]',
     title: "Settings",
     body:
-      "Profile, phone number, commission rate, integrations — everything you configure once and forget about.",
+      "Profile, phone number, commission rate, and integrations. You can also toggle Skip Recording Disclosure here if you prefer plain bridged calls without the AI recording prompt.",
     cta: "Click Settings",
   },
   {
@@ -135,7 +141,7 @@ const STEPS: Step[] = [
     selector: '[data-tour="global-search"]',
     title: "Find any lead instantly",
     body:
-      "The search bar at the top finds leads by name, phone, policy number, or last 4 of SSN — and opens them right where you are.",
+      "The search bar at the top finds leads by name, phone, policy number, or last 4 of SSN — and opens them right where you are without navigating away.",
     cta: "Click the search bar",
   },
   {
@@ -151,14 +157,14 @@ const STEPS: Step[] = [
     selector: '[data-tour="nav-dashboard"]',
     title: "Back to your dashboard",
     body:
-      "The Dashboard shows sold premium, cancellations, net, and your commission for the month. Tap any tile to drill into the leads behind it.",
+      "The Dashboard shows delivered premium, cancellations, net, and your commission for the month. Tap any tile to drill into the leads behind it.",
     cta: "Click Dashboard",
   },
   {
     key: "done",
     title: "You're all set",
     body:
-      "That's the whole app. Add your first lead, send a text, mark a sale, and watch your dashboard light up. You can replay this tour any time from the Tutorial tab.",
+      "That's the whole app. Add your first lead, call or text them from their profile, mark a sale as Delivered, and watch your dashboard light up. You can replay this tour any time from the Tutorial tab.",
     cta: "Start using PolicyPilot",
   },
 ];
