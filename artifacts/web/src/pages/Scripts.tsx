@@ -99,8 +99,6 @@ export default function ScriptsPage() {
             </span>
           </div>
           {(() => {
-            const objections = scripts.filter((s) => /^\s*objection\b/i.test(s.name));
-            const others = scripts.filter((s) => !/^\s*objection\b/i.test(s.name));
             const renderRow = (s: Script) => (
               <ScriptRow
                 key={s.id}
@@ -111,14 +109,78 @@ export default function ScriptsPage() {
                 onSaved={refresh}
               />
             );
+            // Bucket every script into exactly one group. Order of checks
+            // matters — objections (by name prefix) win over the script's
+            // stored category so a "OBJECTION:" script tagged "general"
+            // still lands in Objections.
+            const buckets: Record<string, Script[]> = {
+              fresh: [],
+              aged: [],
+              objections: [],
+              auto_reply: [],
+              other: [],
+            };
+            for (const s of scripts) {
+              if (/^\s*objection\b/i.test(s.name)) buckets.objections!.push(s);
+              else if (s.category === "fresh_outreach") buckets.fresh!.push(s);
+              else if (s.category === "aged_outreach") buckets.aged!.push(s);
+              else if (s.category === "auto_reply_system") buckets.auto_reply!.push(s);
+              else buckets.other!.push(s);
+            }
+            const groups: Array<{
+              key: string;
+              title: string;
+              subtitle: string;
+              items: Script[];
+              defaultOpen?: boolean;
+            }> = [
+              {
+                key: "fresh",
+                title: "Fresh Call Scripts",
+                subtitle: "For brand-new leads who haven't been contacted yet.",
+                items: buckets.fresh!,
+                defaultOpen: true,
+              },
+              {
+                key: "aged",
+                title: "Aged Lead Scripts",
+                subtitle: "Re-engagement for older leads.",
+                items: buckets.aged!,
+              },
+              {
+                key: "objections",
+                title: "Objection Rebuttals",
+                subtitle: "Click to reveal every objection script. Each one still opens for editing.",
+                items: buckets.objections!,
+              },
+              {
+                key: "auto_reply",
+                title: "Auto-Reply System Prompts",
+                subtitle: "Used by the AI to auto-reply to inbound texts.",
+                items: buckets.auto_reply!,
+              },
+              {
+                key: "other",
+                title: "Other Scripts",
+                subtitle: "Uncategorized — change a script's category from inside it.",
+                items: buckets.other!,
+              },
+            ];
             return (
               <>
-                {others.map(renderRow)}
-                {objections.length > 0 && (
-                  <ObjectionGroup>
-                    {objections.map(renderRow)}
-                  </ObjectionGroup>
-                )}
+                {groups
+                  .filter((g) => g.items.length > 0)
+                  .map((g) => (
+                    <CategoryGroup
+                      key={g.key}
+                      title={g.title}
+                      subtitle={g.subtitle}
+                      count={g.items.length}
+                      defaultOpen={g.defaultOpen}
+                    >
+                      {g.items.map(renderRow)}
+                    </CategoryGroup>
+                  ))}
               </>
             );
           })()}
@@ -148,15 +210,26 @@ export default function ScriptsPage() {
 }
 
 /**
- * Collapsible group that bundles every "OBJECTION: …" script under one header,
- * since agents typically have many of them and they otherwise dominate the
- * page. Clicking the header reveals the full list of objection rows; each row
- * still expands individually for inline editing.
+ * Collapsible group that bundles a set of related scripts under one header
+ * (e.g. all Fresh Call scripts, all Aged Lead scripts, all Objection
+ * rebuttals). Clicking the header reveals every row; each row still expands
+ * individually for inline editing. Defaults to closed unless `defaultOpen`
+ * is set so the page stays scannable when an agent has many scripts.
  */
-function ObjectionGroup({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  // Count = number of children passed in (each one is a ScriptRow).
-  const count = Array.isArray(children) ? children.length : 1;
+function CategoryGroup({
+  title,
+  subtitle,
+  count,
+  defaultOpen,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  count: number;
+  defaultOpen?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(!!defaultOpen);
   return (
     <div className="bg-card border rounded-xl overflow-hidden">
       <button
@@ -171,7 +244,7 @@ function ObjectionGroup({ children }: { children: ReactNode }) {
         )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="font-semibold text-foreground">Objection Rebuttals</h3>
+            <h3 className="font-semibold text-foreground">{title}</h3>
             <Badge variant="secondary" className="text-[10px]">{count}</Badge>
             <Badge
               variant="outline"
@@ -181,9 +254,7 @@ function ObjectionGroup({ children }: { children: ReactNode }) {
             </Badge>
           </div>
           {!open && (
-            <p className="text-xs text-muted-foreground mt-1">
-              Click to reveal every objection script. Each one still opens for editing.
-            </p>
+            <p className="text-xs text-muted-foreground mt-1">{subtitle}</p>
           )}
         </div>
       </button>
