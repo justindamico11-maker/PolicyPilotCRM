@@ -61,6 +61,20 @@ function splitName(full: string | null | undefined): { first: string; last: stri
   return { first: parts[0], last: parts.slice(1).join(" ") };
 }
 
+/**
+ * Pulls just the street portion from a free-form address — drops apt/
+ * suite, city, state, zip so a script can naturally read "your home on
+ * {{street_name}}". e.g. "300 W Tyler St Apt 2008, Austin, TX 78701"
+ * → "300 W Tyler St".
+ */
+function streetFromAddress(addr: string | null | undefined): string {
+  if (!addr) return "";
+  // Stop at the first comma — everything after is city/state/zip.
+  const head = addr.split(",")[0]?.trim() ?? "";
+  // Strip a trailing unit designator (apt 2008, suite 5, unit b, #4).
+  return head.replace(/\s+(apt|apartment|suite|ste|unit|#)\.?\s*\S+$/i, "").trim();
+}
+
 /** Build the dictionary of merge tags → value for a given lead + agent. */
 export function buildScriptMergeMap(
   lead: LeadLike,
@@ -78,14 +92,22 @@ export function buildScriptMergeMap(
     phone: lead.phone ?? "",
     email: lead.email ?? "",
     address: lead.address ?? "",
+    property_address: lead.address ?? "",
+    home_address: lead.address ?? "",
+    street: streetFromAddress(lead.address),
+    street_name: streetFromAddress(lead.address),
     dob: lead.dateOfBirth ?? "",
     date_of_birth: lead.dateOfBirth ?? "",
     age: ageFromDob(lead.dateOfBirth),
 
     mortgage_company: lead.mortgageCompany ?? "",
     lender: lead.mortgageCompany ?? "",
+    lender_name: lead.mortgageCompany ?? "",
+    bank: lead.mortgageCompany ?? "",
+    bank_name: lead.mortgageCompany ?? "",
     loan_amount: lead.loanAmount ?? "",
     mortgage_amount: lead.loanAmount ?? "",
+    original_loan_amount: lead.loanAmount ?? "",
 
     carrier: lead.carrier ?? "",
     product_type: lead.productType ?? "",
@@ -116,6 +138,12 @@ export function buildScriptMergeMap(
 
     agent_name: agentName,
     agent_first_name: agent?.firstName ?? "",
+    // Agents commonly write `{{company_name}}` to mean *their*
+    // company. We don't store an org name today, so fall back to the
+    // agent's display name — better than leaving the placeholder
+    // visible mid-call. Authors can swap to {{agent_name}} if they
+    // prefer.
+    company_name: agentName,
   };
   return map;
 }
