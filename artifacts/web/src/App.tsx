@@ -10,7 +10,6 @@ import HomePage from "@/pages/Home";
 import SalesBreakdownPage from "@/pages/SalesBreakdown";
 import CallsBreakdownPage from "@/pages/CallsBreakdown";
 import LeadDetail from "@/pages/LeadDetail";
-import ImportPage from "@/pages/Import";
 import AppointmentsPage from "@/pages/Appointments";
 import SettingsPage from "@/pages/Settings";
 import TeamPage from "@/pages/Team";
@@ -169,7 +168,10 @@ function ProfileGate() {
         <Route path="/calls/:outcome" component={CallsBreakdownPage} />
         <Route path="/pipeline" component={Pipeline} />
         <Route path="/leads/:id" component={LeadDetail} />
-        <Route path="/import" component={ImportPage} />
+        {/* Import flow lives inside the Pipeline page now; keep a
+            redirect so any bookmarked /import links still land somewhere
+            useful instead of 404'ing. */}
+        <Route path="/import"><Redirect to="/pipeline" /></Route>
         <Route path="/appointments">
           <AppointmentsPage />
         </Route>

@@ -26,7 +26,17 @@ const FIELD_LABELS: Record<FieldName, string> = {
 
 type Source = "file" | "sheets";
 
-export default function ImportPage() {
+type ImportPageProps = {
+  /** When true, render without the outer page wrapper/heading so it can
+   *  live inside a dialog (e.g. the Pipeline "Import" modal). */
+  embedded?: boolean;
+  /** Called from the "View Pipeline" button on the success step. When
+   *  embedded inside the Pipeline dialog this just closes the dialog
+   *  instead of navigating away. */
+  onDone?: () => void;
+};
+
+export default function ImportPage({ embedded = false, onDone }: ImportPageProps = {}) {
   const { toast } = useToast();
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -182,12 +192,14 @@ export default function ImportPage() {
     return lead.name && lead.phone;
   }).length;
 
-  return (
-    <div className="max-w-3xl mx-auto px-6 py-6">
-      <div className="mb-6">
-        <h1 className="text-xl font-bold text-foreground">Import Leads</h1>
-        <p className="text-sm text-muted-foreground">Upload a file or paste a Google Sheets link — AI maps your columns automatically</p>
-      </div>
+  const body = (
+    <>
+      {!embedded && (
+        <div className="mb-6">
+          <h1 className="text-xl font-bold text-foreground">Import Leads</h1>
+          <p className="text-sm text-muted-foreground">Upload a file or paste a Google Sheets link — AI maps your columns automatically</p>
+        </div>
+      )}
 
       {/* Steps */}
       <div className="flex items-center gap-2 mb-8">
@@ -458,10 +470,15 @@ export default function ImportPage() {
             <Button variant="outline" onClick={resetUpload}>
               Import Another
             </Button>
-            <Button onClick={() => window.location.href = "/"}>View Pipeline</Button>
+            <Button onClick={() => (onDone ? onDone() : (window.location.href = "/pipeline"))}>
+              View Pipeline
+            </Button>
           </div>
         </div>
       )}
-    </div>
+    </>
   );
+
+  if (embedded) return body;
+  return <div className="max-w-3xl mx-auto px-6 py-6">{body}</div>;
 }

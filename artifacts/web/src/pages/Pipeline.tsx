@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { Link } from "wouter";
-import { Search, Phone, MessageSquare, ChevronRight, UserCheck, Plus, Send, Sparkles, Clock, Skull, Trash2 } from "lucide-react";
+import { Search, Phone, MessageSquare, ChevronRight, UserCheck, Plus, Send, Sparkles, Clock, Skull, Trash2, Upload } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -22,6 +22,7 @@ import {
   customFetch,
 } from "@workspace/api-client-react";
 import type { Lead } from "@workspace/api-client-react";
+import ImportLeadsFlow from "@/pages/Import";
 
 type Script = {
   id: string;
@@ -81,6 +82,7 @@ export default function Pipeline() {
   const [freshScriptId, setFreshScriptId] = useState<string>("");
   const [agedScriptId, setAgedScriptId] = useState<string>("");
   const [addOpen, setAddOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [newLead, setNewLead] = useState({ name: "", phone: "", address: "", mortgageCompany: "", loanAmount: "" });
 
   const { data: leads = [], isLoading } = useListLeads(
@@ -234,12 +236,30 @@ export default function Pipeline() {
               SMS {selected.size}
             </Button>
           )}
+          <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
+            <Upload className="w-4 h-4 mr-2" />
+            Import
+          </Button>
           <Button size="sm" onClick={() => setAddOpen(true)}>
             <Plus className="w-4 h-4 mr-2" />
             Add lead
           </Button>
         </div>
       </div>
+
+      {/* Import dialog — same flow that used to live at /import, now
+          accessible inline from the Pipeline header next to "Add lead". */}
+      <Dialog open={importOpen} onOpenChange={setImportOpen}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Import Leads</DialogTitle>
+            <DialogDescription>
+              Upload a file or paste a Google Sheets link — AI maps your columns automatically.
+            </DialogDescription>
+          </DialogHeader>
+          <ImportLeadsFlow embedded onDone={() => setImportOpen(false)} />
+        </DialogContent>
+      </Dialog>
 
       {/* Stats bar — counts derived from liveLeads so dead leads never
           inflate stage totals. We keep the stats query around for any

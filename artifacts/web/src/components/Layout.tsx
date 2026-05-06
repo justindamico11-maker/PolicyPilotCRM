@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
   Calendar,
-  Upload,
   Settings,
   BarChart3,
   Home,
@@ -40,7 +39,6 @@ const REORDERABLE = [
   { href: "/appointments", label: "Google Calendar", icon: Calendar },
   { href: "/email", label: "Gmail", icon: Mail },
   { href: "/drafts", label: "AI Drafts", icon: Bot },
-  { href: "/import", label: "Import Leads", icon: Upload },
   { href: "/scripts", label: "Call Scripts", icon: ScrollText },
   { href: "/team", label: "Team", icon: UsersRound },
   { href: "/settings", label: "Settings", icon: Settings },
