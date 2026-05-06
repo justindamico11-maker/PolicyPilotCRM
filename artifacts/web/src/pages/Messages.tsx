@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { MessageCircle, Send, ChevronRight, Search, Inbox, User, Users } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { MessageCircle, Send, ChevronRight, Search, Inbox, User, Users, Bot, Sparkles, Zap, Settings as SettingsIcon } from "lucide-react";
 import {
+  customFetch,
   useSendSms,
   useListMessageThreads,
   useGetMessageThread,
@@ -13,13 +14,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { fetchMyProfile, type UserProfile } from "@/lib/api-users";
+import { fetchMyProfile, updateAiSettings, type UserProfile } from "@/lib/api-users";
+
+type Tab = "inbox" | "ai";
 
 export default function MessagesPage() {
   const { toast } = useToast();
   const qc = useQueryClient();
+  const [tab, setTab] = useState<Tab>("inbox");
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   // "team" = my leads + teammates' leads (default). "mine" = just my leads.
@@ -74,131 +79,183 @@ export default function MessagesPage() {
             <h1 className="text-lg font-bold text-foreground">Messages</h1>
           </div>
 
-          {/* Scope toggle: just my leads vs everything I can see across the team */}
+          {/* Top-level Inbox / AI Assist tabs. AI Assist is where the
+              auto-reply toggle and the "blast first text to new leads"
+              button live so they're co-located with the conversations. */}
           <div className="flex items-center gap-1 rounded-lg bg-muted p-1 text-xs">
             <button
               type="button"
-              onClick={() => {
-                setScope("mine");
-                setSelectedLeadId(null);
-              }}
+              onClick={() => setTab("inbox")}
               className={cn(
                 "flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md transition-colors",
-                scope === "mine"
+                tab === "inbox"
                   ? "bg-background text-foreground shadow-sm font-medium"
                   : "text-muted-foreground hover:text-foreground",
               )}
+              data-testid="tab-inbox"
             >
-              <User className="w-3.5 h-3.5" />
-              Mine
+              <Inbox className="w-3.5 h-3.5" />
+              Inbox
             </button>
             <button
               type="button"
-              onClick={() => {
-                setScope("team");
-                setSelectedLeadId(null);
-              }}
+              onClick={() => setTab("ai")}
               className={cn(
                 "flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md transition-colors",
-                scope === "team"
+                tab === "ai"
                   ? "bg-background text-foreground shadow-sm font-medium"
                   : "text-muted-foreground hover:text-foreground",
               )}
+              data-testid="tab-ai"
             >
-              <Users className="w-3.5 h-3.5" />
-              Team
+              <Bot className="w-3.5 h-3.5" />
+              AI Assist
             </button>
           </div>
 
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name, phone, message…"
-              className="pl-8 h-9 text-sm"
-            />
-          </div>
-        </div>
-
-        <div className="flex-1 overflow-y-auto">
-          {threadsLoading ? (
-            <div className="text-center py-12 text-sm text-muted-foreground">Loading…</div>
-          ) : filteredThreads.length === 0 ? (
-            <div className="text-center py-16 px-6">
-              <Inbox className="w-10 h-10 mx-auto text-muted-foreground/40 mb-3" />
-              <p className="text-sm text-muted-foreground">
-                {search ? "No matching conversations." : "No conversations yet."}
-              </p>
-              <p className="text-xs text-muted-foreground/70 mt-1">
-                Texts you send or receive will appear here.
-              </p>
-            </div>
-          ) : (
-            filteredThreads.map((t) => {
-              const active = t.leadId === selectedLeadId;
-              return (
+          {tab === "inbox" && (
+            <>
+              {/* Scope toggle: just my leads vs everything I can see across the team */}
+              <div className="flex items-center gap-1 rounded-lg bg-muted p-1 text-xs">
                 <button
-                  key={t.leadId}
                   type="button"
-                  onClick={() => setSelectedLeadId(t.leadId)}
+                  onClick={() => {
+                    setScope("mine");
+                    setSelectedLeadId(null);
+                  }}
                   className={cn(
-                    "w-full text-left px-4 py-3 border-b transition-colors",
-                    active ? "bg-primary/10" : "hover:bg-muted/50",
+                    "flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md transition-colors",
+                    scope === "mine"
+                      ? "bg-background text-foreground shadow-sm font-medium"
+                      : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  <div className="flex items-baseline justify-between gap-2 mb-0.5">
-                    <span className="font-medium text-sm text-foreground truncate">{t.leadName}</span>
-                    <span className="text-[10px] text-muted-foreground flex-shrink-0">
-                      {formatTimeShort(t.lastAt)}
-                    </span>
-                  </div>
-                  <div className="text-xs text-muted-foreground truncate">
-                    <span className="text-muted-foreground/70">
-                      {t.lastDirection === "sms_in" ? "← " : "→ "}
-                    </span>
-                    {t.lastMessage || "(no content)"}
-                  </div>
-                  <div className="flex items-center gap-1.5 mt-1.5">
-                    <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-normal">
-                      {t.leadStage}
-                    </Badge>
-                    {/* In Team view, mark teammates' threads so the agent
-                        knows it's not their own conversation. */}
-                    {scope === "team" && !t.isMine && (
-                      <Badge
-                        variant="outline"
-                        className="text-[10px] py-0 px-1.5 font-normal bg-muted/60 flex items-center gap-1"
-                      >
-                        <Users className="w-2.5 h-2.5" />
-                        Teammate
-                      </Badge>
-                    )}
-                    <span className="text-[10px] text-muted-foreground/70">
-                      {t.messageCount} msg{t.messageCount === 1 ? "" : "s"}
-                    </span>
-                  </div>
+                  <User className="w-3.5 h-3.5" />
+                  Mine
                 </button>
-              );
-            })
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScope("team");
+                    setSelectedLeadId(null);
+                  }}
+                  className={cn(
+                    "flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md transition-colors",
+                    scope === "team"
+                      ? "bg-background text-foreground shadow-sm font-medium"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  Team
+                </button>
+              </div>
+
+              <div className="relative">
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search name, phone, message…"
+                  className="pl-8 h-9 text-sm"
+                />
+              </div>
+            </>
           )}
         </div>
+
+        {tab === "inbox" ? (
+          <div className="flex-1 overflow-y-auto">
+            {threadsLoading ? (
+              <div className="text-center py-12 text-sm text-muted-foreground">Loading…</div>
+            ) : filteredThreads.length === 0 ? (
+              <div className="text-center py-16 px-6">
+                <Inbox className="w-10 h-10 mx-auto text-muted-foreground/40 mb-3" />
+                <p className="text-sm text-muted-foreground">
+                  {search ? "No matching conversations." : "No conversations yet."}
+                </p>
+                <p className="text-xs text-muted-foreground/70 mt-1">
+                  Texts you send or receive will appear here.
+                </p>
+              </div>
+            ) : (
+              filteredThreads.map((t) => {
+                const active = t.leadId === selectedLeadId;
+                return (
+                  <button
+                    key={t.leadId}
+                    type="button"
+                    onClick={() => setSelectedLeadId(t.leadId)}
+                    className={cn(
+                      "w-full text-left px-4 py-3 border-b transition-colors",
+                      active ? "bg-primary/10" : "hover:bg-muted/50",
+                    )}
+                  >
+                    <div className="flex items-baseline justify-between gap-2 mb-0.5">
+                      <span className="font-medium text-sm text-foreground truncate">{t.leadName}</span>
+                      <span className="text-[10px] text-muted-foreground flex-shrink-0">
+                        {formatTimeShort(t.lastAt)}
+                      </span>
+                    </div>
+                    <div className="text-xs text-muted-foreground truncate">
+                      <span className="text-muted-foreground/70">
+                        {t.lastDirection === "sms_in" ? "← " : "→ "}
+                      </span>
+                      {t.lastMessage || "(no content)"}
+                    </div>
+                    <div className="flex items-center gap-1.5 mt-1.5">
+                      <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-normal">
+                        {t.leadStage}
+                      </Badge>
+                      {/* In Team view, mark teammates' threads so the agent
+                          knows it's not their own conversation. */}
+                      {scope === "team" && !t.isMine && (
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] py-0 px-1.5 font-normal bg-muted/60 flex items-center gap-1"
+                        >
+                          <Users className="w-2.5 h-2.5" />
+                          Teammate
+                        </Badge>
+                      )}
+                      <span className="text-[10px] text-muted-foreground/70">
+                        {t.messageCount} msg{t.messageCount === 1 ? "" : "s"}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        ) : (
+          <div className="flex-1 overflow-y-auto px-4 py-3 text-xs text-muted-foreground">
+            <p>
+              Configure AI on the right. Auto-reply runs in the background;
+              the blast button works through your "New Lead" stage one text
+              at a time.
+            </p>
+          </div>
+        )}
       </div>
 
-      {/* Conversation pane */}
+      {/* Right pane */}
       <div className="flex-1 flex flex-col bg-background min-w-0">
-        {selectedLeadId ? (
-          <ConversationPane
-            leadId={selectedLeadId}
-            onSent={() => {
-              refresh();
-              toast({ title: "Message sent" });
-            }}
-          />
+        {tab === "inbox" ? (
+          selectedLeadId ? (
+            <ConversationPane
+              leadId={selectedLeadId}
+              onSent={() => {
+                refresh();
+                toast({ title: "Message sent" });
+              }}
+            />
+          ) : (
+            <div className="flex-1 flex items-center justify-center text-muted-foreground text-sm">
+              Select a conversation to start texting.
+            </div>
+          )
         ) : (
-          <div className="flex-1 flex items-center justify-center text-muted-foreground text-sm">
-            Select a conversation to start texting.
-          </div>
+          <AiAssistPane />
         )}
       </div>
     </div>
@@ -258,6 +315,30 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
     );
   };
 
+  // Generate an AI suggestion (reply if there's an inbound, first-touch otherwise)
+  // and drop it into the composer for the agent to edit + send.
+  const aiMut = useMutation({
+    mutationFn: () =>
+      customFetch<{ message: string; mode: "reply" | "first_touch" }>(
+        "/api/ai/drafts/suggest",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ leadId }),
+        },
+      ),
+    onSuccess: (r) => {
+      setDraft(r.message);
+      toast({ title: r.mode === "first_touch" ? "AI first-touch drafted" : "AI reply drafted" });
+    },
+    onError: (e: unknown) =>
+      toast({
+        title: "Couldn't draft with AI",
+        description: e instanceof Error ? e.message : "Try again.",
+        variant: "destructive",
+      }),
+  });
+
   return (
     <>
       {/* Header */}
@@ -290,7 +371,7 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
           <div className="text-center py-12 text-sm text-muted-foreground">Loading…</div>
         ) : !data || data.messages.length === 0 ? (
           <div className="text-center py-16 text-sm text-muted-foreground">
-            No messages yet. Send the first one below.
+            No messages yet. Send the first one below — or tap "Draft with AI".
           </div>
         ) : (
           data.messages.map((m) => (
@@ -300,6 +381,11 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
               content={m.content}
               createdAt={m.createdAt}
               success={m.success}
+              onReplyWithAi={
+                m.direction === "sms_in" && !aiMut.isPending
+                  ? () => aiMut.mutate()
+                  : undefined
+              }
             />
           ))
         )}
@@ -307,31 +393,45 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
 
       {/* Composer */}
       <div className="border-t bg-card px-6 py-4 space-y-2">
-        <div className="flex items-center gap-1 rounded-lg bg-muted p-1 text-xs w-fit">
-          <button
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1 rounded-lg bg-muted p-1 text-xs w-fit">
+            <button
+              type="button"
+              onClick={() => setChannel("sendblue")}
+              className={cn(
+                "px-3 py-1.5 rounded-md transition-colors",
+                channel === "sendblue"
+                  ? "bg-[#007AFF] text-white shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              iMessage (blue)
+            </button>
+            <button
+              type="button"
+              onClick={() => setChannel("twilio")}
+              className={cn(
+                "px-3 py-1.5 rounded-md transition-colors",
+                channel === "twilio"
+                  ? "bg-[#65C466] text-white shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              SMS (green)
+            </button>
+          </div>
+          <Button
             type="button"
-            onClick={() => setChannel("sendblue")}
-            className={cn(
-              "px-3 py-1.5 rounded-md transition-colors",
-              channel === "sendblue"
-                ? "bg-[#007AFF] text-white shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
-            )}
+            variant="outline"
+            size="sm"
+            onClick={() => aiMut.mutate()}
+            disabled={aiMut.isPending}
+            className="ml-auto"
+            data-testid="btn-draft-ai"
           >
-            iMessage (blue)
-          </button>
-          <button
-            type="button"
-            onClick={() => setChannel("twilio")}
-            className={cn(
-              "px-3 py-1.5 rounded-md transition-colors",
-              channel === "twilio"
-                ? "bg-[#65C466] text-white shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            SMS (green)
-          </button>
+            <Sparkles className="w-3.5 h-3.5 mr-1" />
+            {aiMut.isPending ? "Drafting…" : "Draft with AI"}
+          </Button>
         </div>
         <div className="flex gap-2 items-end">
           <Textarea
@@ -357,40 +457,188 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
   );
 }
 
+/**
+ * Right-pane view for the "AI Assist" tab.
+ * - Toggle: AI auto-reply (uses existing `aiAutoReplyEnabled` user setting).
+ * - Action: blast the first AI text to every "New Lead" the agent owns.
+ */
+function AiAssistPane() {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+
+  const { data: profile } = useQuery<UserProfile>({
+    queryKey: ["me"],
+    queryFn: fetchMyProfile,
+    staleTime: 30_000,
+  });
+
+  const toggleMut = useMutation({
+    mutationFn: (enabled: boolean) => updateAiSettings({ aiAutoReplyEnabled: enabled }),
+    onSuccess: (next) => {
+      qc.setQueryData(["me"], next);
+      toast({
+        title: next.aiAutoReplyEnabled ? "Auto-reply ON" : "Auto-reply OFF",
+      });
+    },
+    onError: () => toast({ title: "Couldn't update setting", variant: "destructive" }),
+  });
+
+  const blastMut = useMutation({
+    mutationFn: () =>
+      customFetch<{ sent: number; failed: number; skipped: number; total: number }>(
+        "/api/ai/drafts/blast-new-leads",
+        { method: "POST" },
+      ),
+    onSuccess: (r) => {
+      toast({
+        title: `First-touch blast complete`,
+        description:
+          r.total === 0
+            ? "No new leads to text."
+            : `Sent ${r.sent} · skipped ${r.skipped} (already texted) · failed ${r.failed}`,
+      });
+      qc.invalidateQueries({ queryKey: ["/api/messages/threads"] });
+    },
+    onError: (e: unknown) =>
+      toast({
+        title: "Blast failed",
+        description: e instanceof Error ? e.message : "Try again.",
+        variant: "destructive",
+      }),
+  });
+
+  const enabled = profile?.aiAutoReplyEnabled ?? false;
+
+  return (
+    <div className="max-w-2xl w-full mx-auto p-6 space-y-4">
+      <div className="flex items-center gap-2 mb-1">
+        <Bot className="w-5 h-5 text-primary" />
+        <h2 className="text-xl font-bold text-foreground">AI Assist</h2>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Hands-free first contact and inbound replies for your messaging pipeline.
+      </p>
+
+      {/* Auto-reply toggle */}
+      <div className="bg-card border rounded-xl p-4">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 mb-1">
+              <SettingsIcon className="w-4 h-4 text-muted-foreground" />
+              <h3 className="font-semibold text-foreground">AI Auto-Reply</h3>
+              <Badge
+                variant="outline"
+                className={cn(
+                  "text-[10px]",
+                  enabled
+                    ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                    : "bg-muted text-muted-foreground",
+                )}
+              >
+                {enabled ? "ON" : "OFF"}
+              </Badge>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              When a lead replies to one of your texts, the AI sends its draft
+              automatically instead of waiting in your AI Drafts inbox.
+            </p>
+          </div>
+          <Switch
+            checked={enabled}
+            disabled={toggleMut.isPending || !profile}
+            onCheckedChange={(v) => toggleMut.mutate(v)}
+            data-testid="toggle-auto-reply"
+          />
+        </div>
+      </div>
+
+      {/* Blast first-touch */}
+      <div className="bg-card border rounded-xl p-4">
+        <div className="flex items-center gap-2 mb-1">
+          <Zap className="w-4 h-4 text-amber-500" />
+          <h3 className="font-semibold text-foreground">Blast First Text to New Leads</h3>
+        </div>
+        <p className="text-xs text-muted-foreground mb-3">
+          Generates a personalized AI opener for every lead in the
+          <span className="font-medium text-foreground"> "New Lead" </span>
+          stage you own that hasn't been texted yet, then sends them one
+          at a time (~1 per second). Texted leads automatically move to
+          <span className="font-medium text-foreground"> "Contacted"</span>.
+        </p>
+        <Button
+          onClick={() => {
+            if (
+              window.confirm(
+                "Send an AI-drafted first text to every untouched 'New Lead' you own? This can't be undone.",
+              )
+            ) {
+              blastMut.mutate();
+            }
+          }}
+          disabled={blastMut.isPending}
+          data-testid="btn-blast-new-leads"
+        >
+          <Sparkles className="w-4 h-4 mr-1.5" />
+          {blastMut.isPending ? "Sending… (this can take a moment)" : "Send first AI text to all new leads"}
+        </Button>
+        {blastMut.isPending && (
+          <p className="text-[11px] text-muted-foreground mt-2">
+            Keep this tab open until it finishes — about 1 second per lead.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function MessageBubble({
-  direction, content, createdAt, success,
+  direction, content, createdAt, success, onReplyWithAi,
 }: {
   direction: "sms_in" | "sms_out";
   content: string;
   createdAt: string;
   success: boolean;
+  onReplyWithAi?: () => void;
 }) {
   const isOut = direction === "sms_out";
   return (
-    <div className={cn("flex", isOut ? "justify-end" : "justify-start")}>
-      <div
-        className={cn(
-          "max-w-[75%] rounded-2xl px-4 py-2 text-sm whitespace-pre-wrap break-words",
-          isOut
-            ? cn("bg-primary text-primary-foreground rounded-br-sm", !success && "opacity-60")
-            : "bg-muted text-foreground rounded-bl-sm",
-        )}
-      >
-        <div>{content || <span className="opacity-60">(empty)</span>}</div>
+    <div className={cn("flex group", isOut ? "justify-end" : "justify-start")}>
+      <div className={cn("flex items-end gap-2 max-w-[75%]", isOut && "flex-row-reverse")}>
         <div
           className={cn(
-            "text-[10px] mt-1",
-            isOut ? "text-primary-foreground/70 text-right" : "text-muted-foreground",
+            "rounded-2xl px-4 py-2 text-sm whitespace-pre-wrap break-words",
+            isOut
+              ? cn("bg-primary text-primary-foreground rounded-br-sm", !success && "opacity-60")
+              : "bg-muted text-foreground rounded-bl-sm",
           )}
         >
-          {new Date(createdAt).toLocaleString([], {
-            month: "short",
-            day: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-          })}
-          {!success && isOut && " · failed"}
+          <div>{content || <span className="opacity-60">(empty)</span>}</div>
+          <div
+            className={cn(
+              "text-[10px] mt-1",
+              isOut ? "text-primary-foreground/70 text-right" : "text-muted-foreground",
+            )}
+          >
+            {new Date(createdAt).toLocaleString([], {
+              month: "short",
+              day: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+            {!success && isOut && " · failed"}
+          </div>
         </div>
+        {onReplyWithAi && (
+          <button
+            type="button"
+            onClick={onReplyWithAi}
+            title="Reply with AI"
+            data-testid="btn-reply-ai"
+            className="opacity-0 group-hover:opacity-100 transition-opacity rounded-full p-1.5 bg-card border hover:bg-muted text-muted-foreground hover:text-foreground"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
     </div>
   );

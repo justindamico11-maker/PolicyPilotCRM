@@ -146,3 +146,53 @@ LATEST REPLY FROM LEAD:
     return heuristic(params.message, params.lead);
   }
 }
+
+/**
+ * Draft the FIRST outbound text to a brand-new lead. No inbound message
+ * exists yet, so we generate from the lead's profile alone. Used by the
+ * "Reply with AI" button on the composer when the thread is empty and by
+ * the bulk "Send first AI text to new leads" action.
+ */
+export async function draftFirstTouch(params: {
+  lead: Lead;
+  agentName?: string | null;
+}): Promise<string> {
+  const firstName = (params.lead.name ?? "").split(/\s+/)[0] ?? "there";
+  const fallback = `Hi ${firstName}, this is ${params.agentName ?? "your agent"} — I help homeowners protect their mortgage if life happens (job loss, illness, death). Got 10 minutes this week for a quick call to see if it's a fit?`;
+
+  const client = openaiClient();
+  if (!client) return fallback;
+
+  const system = `You are an SMS drafting assistant for a mortgage protection insurance agent named ${params.agentName ?? "the agent"}. Write the FIRST text the agent will send to a brand-new lead who just came in.
+
+Rules:
+- 1-2 sentences, conversational, plain text, no emojis, no markdown
+- Open with the lead's first name
+- Briefly identify the agent and what mortgage protection is (covers the mortgage if life happens)
+- End with a soft ask for a quick 10-minute call
+- Do NOT include placeholders like {name} — use the actual first name
+
+Output ONLY the SMS body, nothing else.`;
+
+  const user = `LEAD:
+- Name: ${params.lead.name}
+- Mortgage company: ${params.lead.mortgageCompany || "unknown"}
+- Loan amount: ${params.lead.loanAmount || "unknown"}
+- Address: ${params.lead.address || "unknown"}`;
+
+  try {
+    const completion = await client.chat.completions.create({
+      model: "gpt-4o-mini",
+      max_completion_tokens: 200,
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: user },
+      ],
+    });
+    const text = (completion.choices[0]?.message?.content ?? "").trim();
+    return text || fallback;
+  } catch (err) {
+    logger.warn({ err }, "draftFirstTouch: OpenAI failed — falling back");
+    return fallback;
+  }
+}
