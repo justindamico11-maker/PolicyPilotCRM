@@ -358,11 +358,11 @@ router.put("/leads/:id", async (req, res) => {
     }
 
     const visibleIds = await getVisibleUserIds(userId);
-    // Read the previous status BEFORE updating so we can detect a real
-    // change and log a status_change activity row only when it actually
-    // flipped (avoids spamming the timeline on no-op writes).
+    // Read the previous status / stage / policyStatus BEFORE updating so we
+    // can detect real changes and log activity rows only when something
+    // actually flipped (avoids spamming the timeline on no-op writes).
     const [prev] = await db
-      .select({ status: leads.status })
+      .select({ status: leads.status, stage: leads.stage, policyStatus: leads.policyStatus })
       .from(leads)
       .where(and(eq(leads.id, req.params.id), inArray(leads.userId, visibleIds)));
 
@@ -386,6 +386,31 @@ router.put("/leads/:id", async (req, res) => {
         success: true,
       }).catch((e: unknown) =>
         logger.warn({ err: e, leadId: lead.id }, "Failed to log status_change activity"));
+    }
+
+    // Same idea for pipeline stage flips — surface them in the timeline so
+    // the team can see "moved to Appt Set" alongside calls/texts/notes.
+    if (body.stage !== undefined && prev && prev.stage !== lead.stage) {
+      db.insert(leadActivity).values({
+        leadId: lead.id,
+        userId,
+        type: "stage_change",
+        content: lead.stage,
+        success: true,
+      }).catch((e: unknown) =>
+        logger.warn({ err: e, leadId: lead.id }, "Failed to log stage_change activity"));
+    }
+
+    // And for the carrier-side underwriting label.
+    if (body.policyStatus !== undefined && prev && prev.policyStatus !== lead.policyStatus) {
+      db.insert(leadActivity).values({
+        leadId: lead.id,
+        userId,
+        type: "policy_status_change",
+        content: lead.policyStatus ?? "cleared",
+        success: true,
+      }).catch((e: unknown) =>
+        logger.warn({ err: e, leadId: lead.id }, "Failed to log policy_status_change activity"));
     }
 
     res.json(serializeLead(lead));

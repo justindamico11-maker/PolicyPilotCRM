@@ -8,6 +8,13 @@ export const ACTIVITY_TYPES = [
   // Logged whenever an agent flips the colored Sold/Dead/In-Progress label
   // on a lead. `content` carries the new value (e.g. "sold", "cleared").
   "status_change",
+  // Pipeline stage flip ("New Lead" → "Appt Set" etc). `content` carries
+  // the new stage label.
+  "stage_change",
+  // Carrier-side underwriting label flip (issued_paid / approved /
+  // underwriting / denied / cancelled). `content` carries the new label
+  // or "cleared" when the agent untoggles it.
+  "policy_status_change",
 ] as const;
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 
