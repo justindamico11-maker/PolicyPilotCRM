@@ -46,7 +46,7 @@ const REORDERABLE = [
   { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
 type NavItem = (typeof REORDERABLE)[number];
-const NAV_ORDER_KEY = "policypilot.nav.order.v1";
+const NAV_ORDER_KEY = "policypilot.nav.order.v2";
 
 /**
  * Global lead-profile overlay. Lives in Layout so any page (or the
