@@ -67,23 +67,12 @@ import {
 
 type Appt = AppointmentReminder;
 
-export default function AppointmentsPage({
-  mode = "all",
-}: {
-  // "all" shows every calendar event (lead-linked + free-form tasks);
-  // "appointments-only" filters down to just lead-linked appointments
-  // and disables the "Task" creation toggle. Used by the standalone
-  // /clients-only "Appointments" page.
-  mode?: "all" | "appointments-only";
-} = {}) {
+export default function AppointmentsPage() {
   const { toast } = useToast();
   const qc = useQueryClient();
-  const { data: rawAppts = [], isLoading } = useListAppointments({
+  const { data: appts = [], isLoading } = useListAppointments({
     query: { queryKey: getListAppointmentsQueryKey() },
   });
-  const appts = mode === "appointments-only"
-    ? rawAppts.filter((a) => !!a.leadId)
-    : rawAppts;
   const deleteMut = useDeleteAppointment();
   const updateMut = useUpdateAppointment();
   const createMut = useCreateAppointment();
@@ -644,7 +633,7 @@ export default function AppointmentsPage({
       <div className="mb-4 flex items-start justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2 flex-wrap">
           <div>
-            <h1 className="text-xl font-bold text-foreground">{mode === "appointments-only" ? "Appointments" : "Google Calendar"}</h1>
+            <h1 className="text-xl font-bold text-foreground">Google Calendar</h1>
             <p className="text-sm text-muted-foreground">
               {upcoming.length} upcoming
               {past.length > 0 && ` · ${past.length} past`}
@@ -1238,6 +1227,44 @@ export default function AppointmentsPage({
           )}
             </div>
           )}
+
+          {/* ─── Client appointments ────────────────────────────────
+              A focused section, below the main list, that filters out
+              free-form tasks (huddles, breaks, etc.) and shows only
+              lead-linked client appointments. Hidden when there are
+              none so the list view doesn't grow an empty footer. */}
+          {(() => {
+            const clientAppts = appts.filter((a) => !!a.leadId);
+            if (clientAppts.length === 0) return null;
+            const sorted = [...clientAppts].sort(
+              (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
+            );
+            const upcomingClients = sorted.filter((a) => new Date(a.date) >= now);
+            const pastClients = sorted
+              .filter((a) => new Date(a.date) < now)
+              .reverse();
+            return (
+              <div className="pt-2 border-t" data-testid="section-client-appts">
+                <div className="flex items-baseline justify-between mb-3 mt-4">
+                  <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
+                    Client appointments
+                  </h2>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {clientAppts.length}{" "}
+                    {clientAppts.length === 1 ? "appt" : "appts"}
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {upcomingClients.map((a) => (
+                    <ApptRow key={a.id} a={a} />
+                  ))}
+                  {pastClients.map((a) => (
+                    <ApptRow key={a.id} a={a} isPast />
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -1250,39 +1277,35 @@ export default function AppointmentsPage({
             <DialogTitle>Add to calendar</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            {/* Type toggle: client appointment vs free-form task.
-                Hidden in "appointments-only" mode — that page is
-                explicitly for client appointments only. */}
-            {mode !== "appointments-only" && (
-              <div className="inline-flex rounded-lg border bg-card p-0.5 w-full">
-                <button
-                  type="button"
-                  onClick={() => setCreateKind("appointment")}
-                  className={cn(
-                    "flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-colors",
-                    createKind === "appointment"
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                  data-testid="create-kind-appt"
-                >
-                  Client appointment
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCreateKind("task")}
-                  className={cn(
-                    "flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-colors",
-                    createKind === "task"
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                  data-testid="create-kind-task"
-                >
-                  Task
-                </button>
-              </div>
-            )}
+            {/* Type toggle: client appointment vs free-form task. */}
+            <div className="inline-flex rounded-lg border bg-card p-0.5 w-full">
+              <button
+                type="button"
+                onClick={() => setCreateKind("appointment")}
+                className={cn(
+                  "flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-colors",
+                  createKind === "appointment"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+                data-testid="create-kind-appt"
+              >
+                Client appointment
+              </button>
+              <button
+                type="button"
+                onClick={() => setCreateKind("task")}
+                className={cn(
+                  "flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-colors",
+                  createKind === "task"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+                data-testid="create-kind-task"
+              >
+                Task
+              </button>
+            </div>
 
             {createKind === "appointment" ? (
               <div>

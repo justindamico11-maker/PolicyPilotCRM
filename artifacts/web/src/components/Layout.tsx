@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
   Calendar,
-  CalendarCheck,
   Upload,
   Settings,
   BarChart3,
@@ -29,7 +28,6 @@ const NAV = [
   { href: "/", label: "Dashboard", icon: Home },
   { href: "/pipeline", label: "Pipeline", icon: BarChart3 },
   { href: "/messages", label: "Messages", icon: MessageCircle },
-  { href: "/clients-only", label: "Appointments", icon: CalendarCheck },
   { href: "/appointments", label: "Google Calendar", icon: Calendar },
   { href: "/email", label: "Gmail", icon: Mail },
   { href: "/drafts", label: "AI Drafts", icon: Bot },

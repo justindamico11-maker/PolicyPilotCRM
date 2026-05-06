@@ -173,9 +173,6 @@ function ProfileGate() {
         <Route path="/appointments">
           <AppointmentsPage />
         </Route>
-        <Route path="/clients-only">
-          <AppointmentsPage mode="appointments-only" />
-        </Route>
         <Route path="/team" component={TeamPage} />
         <Route path="/scripts" component={ScriptsPage} />
         <Route path="/drafts" component={AiDraftsPage} />
