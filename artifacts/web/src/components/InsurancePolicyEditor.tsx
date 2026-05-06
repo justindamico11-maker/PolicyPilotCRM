@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ChevronDown, Save, User, Heart, FileText, Stethoscope, ShieldCheck } from "lucide-react";
+import { ChevronDown, Save, User, Heart, FileText, Stethoscope, ShieldCheck, Plus, Pencil, Trash2, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -12,7 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   customFetch,
   getGetLeadQueryKey,
@@ -20,6 +20,31 @@ import {
 } from "@workspace/api-client-react";
 
 type AnyRecord = Record<string, unknown>;
+
+type InsurancePolicy = {
+  id: string;
+  leadId: string;
+  companyName: string;
+  policyType: string;
+  monthlyPayment: string;
+  annualPremium: string;
+  dateIssued: string;
+  expirationDate: string;
+  createdAt: string;
+};
+
+const POLICY_TYPES = [
+  "Term Life",
+  "Whole Life",
+  "Universal Life",
+  "Indexed Universal Life",
+  "Variable Life",
+  "Final Expense",
+  "Mortgage Protection",
+  "Accidental Death",
+  "Group / Employer",
+  "Other",
+] as const;
 
 const FIELDS = {
   customer: [
@@ -34,13 +59,6 @@ const FIELDS = {
     "ssnLast4",
   ],
   beneficiary: ["beneficiaryName", "beneficiaryRelationship", "beneficiaryDob"],
-  currentInsurance: [
-    "hasCurrentInsurance",
-    "currentInsuranceCarrier",
-    "currentInsuranceType",
-    "currentInsuranceMonthlyPayment",
-    "currentInsuranceAnnualPremium",
-  ],
   policy: [
     "policyNumber",
     "carrier",
@@ -69,7 +87,6 @@ const FIELDS = {
 const ALL_FIELDS = [
   ...FIELDS.customer,
   ...FIELDS.beneficiary,
-  ...FIELDS.currentInsurance,
   ...FIELDS.policy,
   ...FIELDS.health,
 ] as const;
@@ -159,6 +176,257 @@ function Section({
         />
       </button>
       {open && <div className="px-4 pb-4 border-t pt-4">{children}</div>}
+    </div>
+  );
+}
+
+/** Empty draft state for the add/edit form. */
+const EMPTY_DRAFT = {
+  companyName: "",
+  policyType: "",
+  monthlyPayment: "",
+  annualPremium: "",
+  dateIssued: "",
+  expirationDate: "",
+};
+
+type PolicyDraft = typeof EMPTY_DRAFT;
+
+/**
+ * Multi-policy current-insurance list. Fetches from
+ * /api/leads/:id/insurance-policies and lets the agent add, edit,
+ * and remove individual carrier entries.
+ */
+function InsurancePoliciesList({ leadId }: { leadId: string }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const qk = ["lead-insurance-policies", leadId];
+
+  const { data: policies = [], isLoading } = useQuery<InsurancePolicy[]>({
+    queryKey: qk,
+    queryFn: () => customFetch(`/api/leads/${leadId}/insurance-policies`),
+  });
+
+  const [addOpen, setAddOpen] = useState(false);
+  const [draft, setDraft] = useState<PolicyDraft>(EMPTY_DRAFT);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState<PolicyDraft>(EMPTY_DRAFT);
+
+  const addMut = useMutation({
+    mutationFn: (data: PolicyDraft) =>
+      customFetch(`/api/leads/${leadId}/insurance-policies`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk });
+      setDraft(EMPTY_DRAFT);
+      setAddOpen(false);
+      toast({ title: "Insurance policy added" });
+    },
+    onError: () => toast({ title: "Failed to add policy", variant: "destructive" }),
+  });
+
+  const updateMut = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: PolicyDraft }) =>
+      customFetch(`/api/leads/${leadId}/insurance-policies/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk });
+      setEditingId(null);
+      toast({ title: "Policy updated" });
+    },
+    onError: () => toast({ title: "Failed to update policy", variant: "destructive" }),
+  });
+
+  const deleteMut = useMutation({
+    mutationFn: (id: string) =>
+      customFetch(`/api/leads/${leadId}/insurance-policies/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk });
+      toast({ title: "Policy removed" });
+    },
+    onError: () => toast({ title: "Failed to remove policy", variant: "destructive" }),
+  });
+
+  const startEdit = (p: InsurancePolicy) => {
+    setEditingId(p.id);
+    setEditDraft({
+      companyName: p.companyName,
+      policyType: p.policyType,
+      monthlyPayment: p.monthlyPayment,
+      annualPremium: p.annualPremium,
+      dateIssued: p.dateIssued,
+      expirationDate: p.expirationDate,
+    });
+  };
+
+  const autoFillAnnual = (monthly: string, setter: (k: keyof PolicyDraft, v: string) => void) => {
+    setter("monthlyPayment", monthly);
+    if (monthly.trim() === "") { setter("annualPremium", ""); return; }
+    const n = parseFloat(monthly.replace(/[^\d.]/g, ""));
+    if (!Number.isNaN(n)) {
+      setter("annualPremium", "$" + (n * 12).toLocaleString("en-US", { maximumFractionDigits: 2 }));
+    }
+  };
+
+  const PolicyForm = ({
+    values,
+    onChange,
+    onSave,
+    onCancel,
+    saving,
+    saveLabel = "Save",
+  }: {
+    values: PolicyDraft;
+    onChange: (k: keyof PolicyDraft, v: string) => void;
+    onSave: () => void;
+    onCancel: () => void;
+    saving: boolean;
+    saveLabel?: string;
+  }) => (
+    <div className="space-y-3 pt-3 border-t mt-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="space-y-1">
+          <Label className="text-xs text-muted-foreground">Insurance Company</Label>
+          <Input
+            value={values.companyName}
+            onChange={(e) => onChange("companyName", e.target.value)}
+            placeholder="e.g., State Farm"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs text-muted-foreground">Policy Type</Label>
+          <Select value={values.policyType || "__none__"} onValueChange={(v) => onChange("policyType", v === "__none__" ? "" : v)}>
+            <SelectTrigger><SelectValue placeholder="Select type…" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__none__">—</SelectItem>
+              {POLICY_TYPES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs text-muted-foreground">Monthly Payment</Label>
+          <Input
+            value={values.monthlyPayment}
+            onChange={(e) => autoFillAnnual(e.target.value, onChange)}
+            placeholder="$0"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs text-muted-foreground">Annual Premium</Label>
+          <Input
+            value={values.annualPremium}
+            onChange={(e) => onChange("annualPremium", e.target.value)}
+            placeholder="$0"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs text-muted-foreground">Date Issued</Label>
+          <Input type="date" value={values.dateIssued} onChange={(e) => onChange("dateIssued", e.target.value)} />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs text-muted-foreground">Expiration Date</Label>
+          <Input type="date" value={values.expirationDate} onChange={(e) => onChange("expirationDate", e.target.value)} />
+        </div>
+      </div>
+      <div className="flex items-center gap-2 pt-1">
+        <Button size="sm" onClick={onSave} disabled={saving || !values.companyName.trim()}>
+          <Check className="w-3 h-3 mr-1" />
+          {saving ? "Saving…" : saveLabel}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onCancel} disabled={saving}>
+          <X className="w-3 h-3 mr-1" />
+          Cancel
+        </Button>
+      </div>
+    </div>
+  );
+
+  const fmtDate = (d: string) => {
+    if (!d) return "—";
+    const parsed = new Date(d + "T00:00:00");
+    return Number.isNaN(parsed.getTime()) ? d : parsed.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+  };
+
+  return (
+    <div>
+      {isLoading ? (
+        <p className="text-sm text-muted-foreground py-2">Loading…</p>
+      ) : policies.length === 0 && !addOpen ? (
+        <p className="text-sm text-muted-foreground py-2">No insurance policies on file yet.</p>
+      ) : (
+        <ul className="space-y-3">
+          {policies.map((p) =>
+            editingId === p.id ? (
+              <li key={p.id} className="rounded-lg border bg-muted/30 p-3">
+                <p className="text-xs font-semibold text-foreground mb-1">{p.companyName || "Editing policy…"}</p>
+                <PolicyForm
+                  values={editDraft}
+                  onChange={(k, v) => setEditDraft((prev) => ({ ...prev, [k]: v }))}
+                  onSave={() => updateMut.mutate({ id: p.id, data: editDraft })}
+                  onCancel={() => setEditingId(null)}
+                  saving={updateMut.isPending}
+                  saveLabel="Update"
+                />
+              </li>
+            ) : (
+              <li key={p.id} className="rounded-lg border bg-card p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-foreground truncate">
+                      {p.companyName || <span className="text-muted-foreground italic">Unnamed carrier</span>}
+                    </p>
+                    {p.policyType && (
+                      <p className="text-xs text-muted-foreground mt-0.5">{p.policyType}</p>
+                    )}
+                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+                      {p.monthlyPayment && <span><span className="font-medium text-foreground">{p.monthlyPayment}</span>/mo</span>}
+                      {p.annualPremium && <span><span className="font-medium text-foreground">{p.annualPremium}</span>/yr</span>}
+                      {p.dateIssued && <span>Issued: <span className="font-medium text-foreground">{fmtDate(p.dateIssued)}</span></span>}
+                      {p.expirationDate && <span>Expires: <span className="font-medium text-foreground">{fmtDate(p.expirationDate)}</span></span>}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => startEdit(p)} title="Edit">
+                      <Pencil className="w-3.5 h-3.5" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-7 w-7 text-destructive hover:text-destructive"
+                      onClick={() => { if (confirm("Remove this insurance policy?")) deleteMut.mutate(p.id); }}
+                      title="Remove"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              </li>
+            )
+          )}
+        </ul>
+      )}
+
+      {addOpen ? (
+        <PolicyForm
+          values={draft}
+          onChange={(k, v) => setDraft((prev) => ({ ...prev, [k]: v }))}
+          onSave={() => addMut.mutate(draft)}
+          onCancel={() => { setAddOpen(false); setDraft(EMPTY_DRAFT); }}
+          saving={addMut.isPending}
+          saveLabel="Add policy"
+        />
+      ) : (
+        <Button size="sm" variant="outline" className="mt-3" onClick={() => setAddOpen(true)}>
+          <Plus className="w-3.5 h-3.5 mr-1" />
+          Add insurance company
+        </Button>
+      )}
     </div>
   );
 }
@@ -362,89 +630,16 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
         <SaveButton keys={FIELDS.beneficiary} />
       </Section>
 
-      {/* Current Insurance — what the lead already has, separate
-          from the policy we're selling them. Carrier / monthly /
-          annual fields only render when "Has Current Insurance" is
-          set to "Yes" so the form stays compact for the common case
-          where the lead is uninsured. */}
+      {/* Current Insurance — multi-carrier list stored in its own
+          table so the agent can track every policy the lead has. */}
       <Section
         title="Current Insurance"
         icon={ShieldCheck}
-        filledCount={filledCount(FIELDS.currentInsurance)}
-        totalCount={FIELDS.currentInsurance.length}
+        filledCount={0}
+        totalCount={0}
+        defaultOpen
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="Has Current Insurance">
-            <SelectField
-              name="hasCurrentInsurance"
-              options={["Yes", "No"]}
-            />
-          </Field>
-          {get("hasCurrentInsurance") === "Yes" && (
-            <>
-              <Field label="Insurance Company">
-                <TextInput
-                  name="currentInsuranceCarrier"
-                  placeholder="e.g., State Farm"
-                />
-              </Field>
-              <Field label="Policy Type">
-                <SelectField
-                  name="currentInsuranceType"
-                  options={[
-                    "Term Life",
-                    "Whole Life",
-                    "Universal Life",
-                    "Indexed Universal Life",
-                    "Variable Life",
-                    "Final Expense",
-                    "Mortgage Protection",
-                    "Accidental Death",
-                    "Group / Employer",
-                    "Other",
-                  ]}
-                />
-              </Field>
-              <Field label="Monthly Payment">
-                <Input
-                  value={get("currentInsuranceMonthlyPayment")}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    set("currentInsuranceMonthlyPayment", v);
-                    // Auto-fill the Annual Premium (= monthly × 12)
-                    // so the agent doesn't have to math during a call.
-                    // Empty input clears annual; unparseable input is
-                    // left alone so a half-typed value (e.g. "$") doesn't
-                    // wipe a previously computed annual.
-                    if (v.trim() === "") {
-                      set("currentInsuranceAnnualPremium", "");
-                      return;
-                    }
-                    const n = parseFloat(v.replace(/[^\d.]/g, ""));
-                    if (!Number.isNaN(n)) {
-                      const annual = n * 12;
-                      set(
-                        "currentInsuranceAnnualPremium",
-                        "$" +
-                          annual.toLocaleString("en-US", {
-                            maximumFractionDigits: 2,
-                          }),
-                      );
-                    }
-                  }}
-                  placeholder="$0"
-                />
-              </Field>
-              <Field label="Annual Premium">
-                <TextInput
-                  name="currentInsuranceAnnualPremium"
-                  placeholder="$0"
-                />
-              </Field>
-            </>
-          )}
-        </div>
-        <SaveButton keys={FIELDS.currentInsurance} />
+        <InsurancePoliciesList leadId={leadId} />
       </Section>
 
       {/* Policy Info */}
