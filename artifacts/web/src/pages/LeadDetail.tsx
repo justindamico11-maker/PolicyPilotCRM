@@ -340,6 +340,9 @@ export default function LeadDetail() {
   const [saleOpen, setSaleOpen] = useState(false);
   const [saleStatus, setSaleStatus] = useState<"sold" | "cancelled">("sold");
   const [salePremium, setSalePremium] = useState("");
+  // Agents quote monthly premiums far more often than annual, so the
+  // dialog defaults to "monthly" and we multiply by 12 on submit.
+  const [premiumType, setPremiumType] = useState<"monthly" | "annual">("monthly");
   const [callPickerOpen, setCallPickerOpen] = useState(false);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [viewingSessionId, setViewingSessionId] = useState<string | null>(null);
@@ -536,7 +539,8 @@ export default function LeadDetail() {
       // button uses so the dashboard sees the sale.
       if (cur !== "sold" && cur !== "cancelled") {
         const existingCents = (lead as unknown as { annualPremiumCents?: number | null }).annualPremiumCents;
-        setSalePremium(existingCents != null ? String(existingCents / 100) : "");
+        setPremiumType("monthly");
+        setSalePremium(existingCents != null ? (existingCents / 100 / 12).toFixed(2) : "");
         setSaleStatus("sold");
         setSaleOpen(true);
         return;
@@ -1036,7 +1040,8 @@ export default function LeadDetail() {
                     return;
                   }
                   const existingCents = (lead as unknown as { annualPremiumCents?: number | null }).annualPremiumCents;
-                  setSalePremium(existingCents != null ? String(existingCents / 100) : "");
+                  setPremiumType("monthly");
+                  setSalePremium(existingCents != null ? (existingCents / 100 / 12).toFixed(2) : "");
                   setSaleStatus(s as "sold" | "cancelled");
                   setSaleOpen(true);
                 };
@@ -1731,29 +1736,59 @@ export default function LeadDetail() {
           </DialogHeader>
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              Enter the {saleStatus === "sold" ? "annual premium for the policy you just sold" : "annual premium of the cancelled policy"}.
+              Enter the premium for the policy you just {saleStatus === "sold" ? "sold" : "cancelled"}.
               This rolls up on your dashboard and your commission cut.
             </p>
-            <div>
-              <Label className="text-xs text-muted-foreground mb-1 block">
-                Annual Premium (USD) *
-              </Label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground pointer-events-none">$</span>
-                <Input
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  step="0.01"
-                  className="pl-7"
-                  placeholder="1200"
-                  value={salePremium}
-                  onChange={(e) => setSalePremium(e.target.value)}
-                  data-testid="sale-premium-input"
-                  autoFocus
-                />
+            <div className="grid grid-cols-[1fr_140px] gap-2 items-end">
+              <div>
+                <Label className="text-xs text-muted-foreground mb-1 block">
+                  {premiumType === "monthly" ? "Monthly" : "Annual"} Premium (USD) *
+                </Label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground pointer-events-none">$</span>
+                  <Input
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    step="0.01"
+                    className="pl-7"
+                    placeholder={premiumType === "monthly" ? "100" : "1200"}
+                    value={salePremium}
+                    onChange={(e) => setSalePremium(e.target.value)}
+                    data-testid="sale-premium-input"
+                    autoFocus
+                  />
+                </div>
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground mb-1 block">Type</Label>
+                <Select value={premiumType} onValueChange={(v) => setPremiumType(v as "monthly" | "annual")}>
+                  <SelectTrigger data-testid="sale-premium-type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="monthly">Monthly</SelectItem>
+                    <SelectItem value="annual">Annual</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
+            {(() => {
+              const n = Number(salePremium);
+              if (!Number.isFinite(n) || n <= 0) return null;
+              const annual = premiumType === "monthly" ? n * 12 : n;
+              const monthly = premiumType === "monthly" ? n : n / 12;
+              const fmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+              return (
+                <p className="text-xs text-muted-foreground" data-testid="sale-premium-preview">
+                  {premiumType === "monthly" ? (
+                    <>Annual premium: <span className="font-semibold text-foreground">{fmt.format(annual)}</span></>
+                  ) : (
+                    <>Monthly equivalent: <span className="font-semibold text-foreground">{fmt.format(monthly)}</span></>
+                  )}
+                </p>
+              );
+            })()}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setSaleOpen(false)} disabled={markSaleMut.isPending}>
@@ -1766,8 +1801,9 @@ export default function LeadDetail() {
                   toast({ title: "Enter a valid premium amount", variant: "destructive" });
                   return;
                 }
+                const annual = premiumType === "monthly" ? n * 12 : n;
                 markSaleMut.mutate(
-                  { id: id!, data: { status: saleStatus, annualPremium: n } },
+                  { id: id!, data: { status: saleStatus, annualPremium: annual } },
                   {
                     onSuccess: () => {
                       // Pair the outcome with the matching pipeline stage so
