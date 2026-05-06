@@ -198,52 +198,66 @@ function ScriptRow({
 
   return (
     <div className="bg-card border rounded-xl overflow-hidden">
-      {/* Header — click to expand */}
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="w-full flex items-center gap-3 px-4 py-3 hover:bg-muted/40 text-left transition-colors"
-      >
-        {open ? (
-          <ChevronDown className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-        ) : (
-          <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-        )}
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="font-semibold text-foreground truncate">{script.name}</h3>
-            <Badge
-              variant={script.scope === "team" ? "default" : "secondary"}
-              className="text-[10px]"
-            >
-              {script.scope === "team" ? (
-                <><Users className="w-3 h-3 mr-1" /> Team</>
-              ) : (
-                <><UserIcon className="w-3 h-3 mr-1" /> Personal</>
-              )}
-            </Badge>
-            {script.category && script.category !== "general" && (
-              <Badge variant="outline" className="text-[10px]">
-                {CATEGORY_LABELS[script.category] ?? script.category}
-              </Badge>
-            )}
-            <Badge
-              variant="outline"
-              className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-            >
-              <Phone className="w-2.5 h-2.5 mr-1" /> Live-call ready
-            </Badge>
-          </div>
-          {!open && (
-            <p className="text-xs text-muted-foreground mt-1 truncate">
-              {script.content?.split("\n")[0] || <em>(empty)</em>}
-            </p>
+      {/* Header — click anywhere to expand; trash button on the right deletes */}
+      <div className="w-full flex items-center gap-2 pr-2 hover:bg-muted/40 transition-colors">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          className="flex items-center gap-3 px-4 py-3 text-left flex-1 min-w-0"
+        >
+          {open ? (
+            <ChevronDown className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+          ) : (
+            <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />
           )}
-        </div>
-        <span className="text-[10px] text-muted-foreground flex-shrink-0">
-          {new Date(script.updatedAt).toLocaleDateString()}
-        </span>
-      </button>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="font-semibold text-foreground truncate">{script.name}</h3>
+              <Badge
+                variant={script.scope === "team" ? "default" : "secondary"}
+                className="text-[10px]"
+              >
+                {script.scope === "team" ? (
+                  <><Users className="w-3 h-3 mr-1" /> Team</>
+                ) : (
+                  <><UserIcon className="w-3 h-3 mr-1" /> Personal</>
+                )}
+              </Badge>
+              {script.category && script.category !== "general" && (
+                <Badge variant="outline" className="text-[10px]">
+                  {CATEGORY_LABELS[script.category] ?? script.category}
+                </Badge>
+              )}
+              <Badge
+                variant="outline"
+                className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+              >
+                <Phone className="w-2.5 h-2.5 mr-1" /> Live-call ready
+              </Badge>
+            </div>
+            {!open && (
+              <p className="text-xs text-muted-foreground mt-1 truncate">
+                {script.content?.split("\n")[0] || <em>(empty)</em>}
+              </p>
+            )}
+          </div>
+          <span className="text-[10px] text-muted-foreground flex-shrink-0">
+            {new Date(script.updatedAt).toLocaleDateString()}
+          </span>
+        </button>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete();
+          }}
+          title="Delete script"
+          className="flex-shrink-0"
+        >
+          <Trash2 className="w-4 h-4 text-destructive" />
+        </Button>
+      </div>
 
       {/* Inline editor — shown when expanded */}
       {open && (
