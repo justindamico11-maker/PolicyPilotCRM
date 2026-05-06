@@ -101,6 +101,56 @@ const STATUS_META: Record<LeadStatus, {
   },
 };
 
+/** Inline edit/delete controls for a status_change activity row. Lets the
+ *  agent fix a mis-tagged "Marked as In Progress" by switching it to a
+ *  different status (or clearing it) and remove stray entries from the
+ *  audit log. Only edits the historical row — does not change the lead's
+ *  current status. */
+function StatusActivityActions({
+  activityId,
+  current,
+  onEdit,
+  onDelete,
+}: {
+  activityId: number;
+  current: LeadStatus | null;
+  onEdit: (status: LeadStatus | null) => void;
+  onDelete: () => void;
+}) {
+  const value = current ?? "cleared";
+  return (
+    <div className="flex items-center gap-1 self-center shrink-0" data-testid={`status-activity-actions-${activityId}`}>
+      <Select
+        value={value}
+        onValueChange={(v) => onEdit(v === "cleared" ? null : (v as LeadStatus))}
+      >
+        <SelectTrigger className="h-7 w-[120px] text-xs px-2" aria-label="Change status entry">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="sold">Sold</SelectItem>
+          <SelectItem value="in_progress">In Progress</SelectItem>
+          <SelectItem value="dead">Dead</SelectItem>
+          <SelectItem value="cleared">Cleared</SelectItem>
+        </SelectContent>
+      </Select>
+      <button
+        type="button"
+        onClick={() => {
+          if (window.confirm("Delete this status entry from the activity log?")) {
+            onDelete();
+          }
+        }}
+        className="text-muted-foreground hover:text-destructive p-1 rounded transition-colors"
+        aria-label="Delete status entry"
+        data-testid={`button-delete-status-activity-${activityId}`}
+      >
+        <Trash2 className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+}
+
 type NoteMention = { userId: string; displayName: string };
 
 type NoteEntry = {
@@ -246,6 +296,28 @@ export default function LeadDetail() {
   // its draft buffer so we can save/cancel without a modal.
   const [editingNoteId, setEditingNoteId] = useState<number | null>(null);
   const [editingNoteDraft, setEditingNoteDraft] = useState("");
+  // Edit/delete for status_change activity rows (e.g. "Marked as
+   // In Progress"). Editing rewrites the row's content; deleting
+   // removes it from the audit log. Neither touches the lead's live
+   // status — that stays with the dedicated status picker.
+  const activityKey = ["lead-activity", id] as const;
+  const editStatusActivity = useMutation({
+    mutationFn: ({ activityId, status }: { activityId: number; status: LeadStatus | null }) =>
+      customFetch(`/api/leads/${id}/activity/${activityId}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: activityKey }),
+    onError: () => toast({ title: "Failed to update status entry", variant: "destructive" }),
+  });
+  const deleteStatusActivity = useMutation({
+    mutationFn: (activityId: number) =>
+      customFetch(`/api/leads/${id}/activity/${activityId}`, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: activityKey }),
+    onError: () => toast({ title: "Failed to delete entry", variant: "destructive" }),
+  });
+
   const editNote = useMutation({
     mutationFn: ({ noteId, content }: { noteId: number; content: string }) =>
       customFetch(`/api/leads/${id}/notes/${noteId}`, {
@@ -729,6 +801,12 @@ export default function LeadDetail() {
                   {new Date(pinnedOutcome.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                 </p>
               </div>
+              <StatusActivityActions
+                activityId={pinnedOutcome.id}
+                current={raw === "sold" || raw === "in_progress" || raw === "dead" ? raw : null}
+                onEdit={(status) => editStatusActivity.mutate({ activityId: pinnedOutcome.id, status })}
+                onDelete={() => deleteStatusActivity.mutate(pinnedOutcome.id)}
+              />
             </div>
           );
         })()}
@@ -911,6 +989,12 @@ export default function LeadDetail() {
                         {new Date(entry.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                       </p>
                     </div>
+                    <StatusActivityActions
+                      activityId={entry.id}
+                      current={raw === "sold" || raw === "in_progress" || raw === "dead" ? raw : null}
+                      onEdit={(status) => editStatusActivity.mutate({ activityId: entry.id, status })}
+                      onDelete={() => deleteStatusActivity.mutate(entry.id)}
+                    />
                   </div>
                 );
               }

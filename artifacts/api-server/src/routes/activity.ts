@@ -128,4 +128,122 @@ router.patch("/leads/:id/activity/:activityId/outcome", async (req, res) => {
   }
 });
 
+/**
+ * PATCH /api/leads/:id/activity/:activityId/status
+ *
+ * Edit a logged status_change row (e.g. fix a "Marked as In Progress"
+ * that should have been "Marked as Sold"). Body:
+ *   { status: "sold" | "in_progress" | "dead" | null }
+ * `null` writes an empty content string ("Status cleared").
+ *
+ * Note: this only rewrites the historical activity row's content — it
+ * does NOT change the lead's current `status` field. Use the lead
+ * status endpoint for that. This is intentional so the agent can
+ * correct a typo in the audit log without retroactively flipping the
+ * lead's live state.
+ */
+const STATUS_VALUES = ["sold", "in_progress", "dead"] as const;
+type StatusValue = (typeof STATUS_VALUES)[number];
+
+router.patch("/leads/:id/activity/:activityId/status", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    const leadId = req.params.id;
+    const activityId = Number(req.params.activityId);
+    if (!Number.isFinite(activityId)) {
+      res.status(400).json({ error: "Invalid activity id" });
+      return;
+    }
+    const raw = (req.body as { status?: unknown })?.status ?? null;
+    let nextContent = "";
+    if (raw !== null && raw !== undefined && raw !== "") {
+      if (!STATUS_VALUES.includes(raw as StatusValue)) {
+        res.status(400).json({
+          error: `Invalid status. Must be one of: ${STATUS_VALUES.join(", ")}`,
+        });
+        return;
+      }
+      nextContent = raw as StatusValue;
+    }
+
+    const visibleIds = await getVisibleUserIds(userId);
+    const [row] = await db
+      .select({ id: leadActivity.id, type: leadActivity.type })
+      .from(leadActivity)
+      .innerJoin(leads, eq(leads.id, leadActivity.leadId))
+      .where(
+        and(
+          eq(leadActivity.id, activityId),
+          eq(leadActivity.leadId, leadId),
+          inArray(leads.userId, visibleIds),
+        ),
+      );
+    if (!row) {
+      res.status(404).json({ error: "Activity not found" });
+      return;
+    }
+    if (row.type !== "status_change") {
+      res.status(400).json({ error: "Only status_change rows can be edited here" });
+      return;
+    }
+
+    const [updated] = await db
+      .update(leadActivity)
+      .set({ content: nextContent })
+      .where(eq(leadActivity.id, activityId))
+      .returning();
+
+    res.json({ ...updated, createdAt: updated.createdAt.toISOString() });
+  } catch (err) {
+    req.log.error({ err }, "Failed to edit status activity");
+    res.status(500).json({ error: "Failed to edit status activity" });
+  }
+});
+
+/**
+ * DELETE /api/leads/:id/activity/:activityId
+ *
+ * Remove a status_change row from the activity log. Restricted to
+ * status_change rows so we don't accidentally let the UI delete call
+ * or SMS history (those are immutable communication records).
+ */
+router.delete("/leads/:id/activity/:activityId", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    const leadId = req.params.id;
+    const activityId = Number(req.params.activityId);
+    if (!Number.isFinite(activityId)) {
+      res.status(400).json({ error: "Invalid activity id" });
+      return;
+    }
+
+    const visibleIds = await getVisibleUserIds(userId);
+    const [row] = await db
+      .select({ id: leadActivity.id, type: leadActivity.type })
+      .from(leadActivity)
+      .innerJoin(leads, eq(leads.id, leadActivity.leadId))
+      .where(
+        and(
+          eq(leadActivity.id, activityId),
+          eq(leadActivity.leadId, leadId),
+          inArray(leads.userId, visibleIds),
+        ),
+      );
+    if (!row) {
+      res.status(404).json({ error: "Activity not found" });
+      return;
+    }
+    if (row.type !== "status_change") {
+      res.status(400).json({ error: "Only status_change rows can be deleted" });
+      return;
+    }
+
+    await db.delete(leadActivity).where(eq(leadActivity.id, activityId));
+    res.json({ ok: true });
+  } catch (err) {
+    req.log.error({ err }, "Failed to delete status activity");
+    res.status(500).json({ error: "Failed to delete status activity" });
+  }
+});
+
 export default router;
