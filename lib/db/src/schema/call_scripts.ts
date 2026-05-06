@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, index } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, index, boolean } from "drizzle-orm/pg-core";
 
 export const SCRIPT_CATEGORIES = [
   "general",
@@ -17,6 +17,11 @@ export const callScripts = pgTable(
     name: text("name").notNull(),
     content: text("content").default("").notNull(),
     category: text("category").$type<ScriptCategory>().default("general").notNull(),
+    // When true, this script is the agent's chosen "primary" script for its
+    // category — surfaced as the default in the live-call coach picker. Only
+    // one row per (owner_user_id, category) should be primary at a time;
+    // enforced at the route layer rather than via a partial unique index.
+    isPrimary: boolean("is_primary").default(false).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

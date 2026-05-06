@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Phone, Sparkles, Users, User as UserIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,8 @@ type Script = {
   id: string;
   name: string;
   scope: "personal" | "team";
+  category?: string;
+  isPrimary?: boolean;
 };
 
 const NO_SCRIPT = "__none__";
@@ -46,6 +48,19 @@ export default function CallScriptPicker({
     queryFn: () => customFetch<Script[]>(`/api/scripts`),
     enabled: open,
   });
+
+  // Auto-select the agent's primary Fresh Call script when the picker opens
+  // — that's the script they marked as "main" on the Scripts page. Falls
+  // back to any other primary if there's no fresh primary. Agent can still
+  // change it before starting the call.
+  useEffect(() => {
+    if (!open || scripts.length === 0) return;
+    if (selectedId !== NO_SCRIPT) return;
+    const freshPrimary = scripts.find((s) => s.isPrimary && s.category === "fresh_outreach");
+    const anyPrimary = scripts.find((s) => s.isPrimary);
+    const pick = freshPrimary ?? anyPrimary;
+    if (pick) setSelectedId(pick.id);
+  }, [open, scripts, selectedId]);
 
   const startCall = useMutation({
     mutationFn: () =>

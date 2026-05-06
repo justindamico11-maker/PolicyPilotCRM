@@ -138,6 +138,56 @@ router.put("/scripts/:id", async (req, res) => {
   }
 });
 
+/**
+ * Mark a script as the agent's "primary" script for its category.
+ * Enforces a single primary per (owner_user_id, category) by clearing the
+ * flag on every other script in the same category first.
+ *
+ * Pass `{ primary: false }` to clear the flag without picking a new one.
+ */
+router.post("/scripts/:id/primary", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    const id = req.params.id;
+    const desired = req.body?.primary === false ? false : true;
+    const existing = await loadVisibleScript(userId, id);
+    if (!existing) {
+      res.status(404).json({ error: "Script not found" });
+      return;
+    }
+    if (existing.ownerUserId !== userId) {
+      res.status(403).json({ error: "Only the script owner can change this" });
+      return;
+    }
+    // Run the clear + set as a single transaction so two concurrent
+    // "set primary" requests can't end up with zero or two primaries
+    // for the same (owner, category).
+    const updated = await db.transaction(async (tx) => {
+      if (desired) {
+        await tx
+          .update(callScripts)
+          .set({ isPrimary: false, updatedAt: new Date() })
+          .where(
+            and(
+              eq(callScripts.ownerUserId, userId),
+              eq(callScripts.category, existing.category),
+            ),
+          );
+      }
+      const [row] = await tx
+        .update(callScripts)
+        .set({ isPrimary: desired, updatedAt: new Date() })
+        .where(eq(callScripts.id, id))
+        .returning();
+      return row!;
+    });
+    res.json({ ...updated, scope: updated.teamId ? "team" : "personal" });
+  } catch (err) {
+    req.log.error({ err }, "Failed to set primary script");
+    res.status(500).json({ error: "Failed to set primary script" });
+  }
+});
+
 router.delete("/scripts/:id", async (req, res) => {
   try {
     const userId = req.userId!;

@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { customFetch } from "@workspace/api-client-react";
-import { Plus, Trash2, Upload, Users, User as UserIcon, FileText, Sparkles, Trash, ChevronDown, ChevronRight, Phone, Save, Copy, Check } from "lucide-react";
+import { Plus, Trash2, Upload, Users, User as UserIcon, FileText, Sparkles, Trash, ChevronDown, ChevronRight, Phone, Save, Copy, Check, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,6 +22,7 @@ type Script = {
   ownerUserId: string;
   scope: "personal" | "team";
   category?: string;
+  isPrimary?: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -133,6 +134,7 @@ export default function ScriptsPage() {
               subtitle: string;
               items: Script[];
               defaultOpen?: boolean;
+              primaryPicker?: ReactNode;
             }> = [
               {
                 key: "fresh",
@@ -140,12 +142,26 @@ export default function ScriptsPage() {
                 subtitle: "For brand-new leads who haven't been contacted yet.",
                 items: buckets.fresh!,
                 defaultOpen: true,
+                primaryPicker: (
+                  <PrimaryPicker
+                    items={buckets.fresh!}
+                    label="Main fresh script"
+                    onChanged={refresh}
+                  />
+                ),
               },
               {
                 key: "aged",
                 title: "Aged Lead Scripts",
                 subtitle: "Re-engagement for older leads.",
                 items: buckets.aged!,
+                primaryPicker: (
+                  <PrimaryPicker
+                    items={buckets.aged!}
+                    label="Main aged script"
+                    onChanged={refresh}
+                  />
+                ),
               },
               {
                 key: "objections",
@@ -177,6 +193,7 @@ export default function ScriptsPage() {
                       subtitle={g.subtitle}
                       count={g.items.length}
                       defaultOpen={g.defaultOpen}
+                      primaryPicker={g.primaryPicker}
                     >
                       {g.items.map(renderRow)}
                     </CategoryGroup>
@@ -221,48 +238,123 @@ function CategoryGroup({
   subtitle,
   count,
   defaultOpen,
+  primaryPicker,
   children,
 }: {
   title: string;
   subtitle: string;
   count: number;
   defaultOpen?: boolean;
+  /** Optional dropdown rendered in the header that lets the agent pick the
+   *  "main" script for this category — used for Fresh Call & Aged Mortgage. */
+  primaryPicker?: ReactNode;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(!!defaultOpen);
   return (
     <div className="bg-card border rounded-xl overflow-hidden">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="w-full flex items-center gap-3 px-4 py-3 hover:bg-muted/40 text-left transition-colors"
-      >
-        {open ? (
-          <ChevronDown className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-        ) : (
-          <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-        )}
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="font-semibold text-foreground">{title}</h3>
-            <Badge variant="secondary" className="text-[10px]">{count}</Badge>
-            <Badge
-              variant="outline"
-              className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-            >
-              <Phone className="w-2.5 h-2.5 mr-1" /> Live-call ready
-            </Badge>
-          </div>
-          {!open && (
-            <p className="text-xs text-muted-foreground mt-1">{subtitle}</p>
+      <div className="w-full flex items-center gap-2 hover:bg-muted/40 transition-colors">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          className="flex items-center gap-3 px-4 py-3 text-left flex-1 min-w-0"
+        >
+          {open ? (
+            <ChevronDown className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+          ) : (
+            <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />
           )}
-        </div>
-      </button>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="font-semibold text-foreground">{title}</h3>
+              <Badge variant="secondary" className="text-[10px]">{count}</Badge>
+              <Badge
+                variant="outline"
+                className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+              >
+                <Phone className="w-2.5 h-2.5 mr-1" /> Live-call ready
+              </Badge>
+            </div>
+            {!open && (
+              <p className="text-xs text-muted-foreground mt-1">{subtitle}</p>
+            )}
+          </div>
+        </button>
+        {primaryPicker && (
+          <div className="pr-3 py-2 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+            {primaryPicker}
+          </div>
+        )}
+      </div>
       {open && (
         <div className="border-t bg-muted/10 p-2 space-y-2">
           {children}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Header-mounted dropdown that lets the agent pick which script in a given
+ * category is the "primary" / default — the one auto-selected when starting
+ * an AI-coached call. Persists to /api/scripts/:id/primary which atomically
+ * unsets the flag on every other script in the same category.
+ */
+function PrimaryPicker({
+  items,
+  label,
+  onChanged,
+}: {
+  items: Script[];
+  label: string;
+  onChanged: () => void;
+}) {
+  const { toast } = useToast();
+  const current = items.find((s) => s.isPrimary);
+  const setPrimary = useMutation({
+    mutationFn: (id: string) =>
+      customFetch(`/api/scripts/${id}/primary`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ primary: true }),
+      }),
+    onSuccess: () => {
+      toast({ title: "Primary script updated" });
+      onChanged();
+    },
+    onError: (e: unknown) => {
+      const msg = e instanceof Error ? e.message : "Failed to set primary";
+      toast({ title: msg, variant: "destructive" });
+    },
+  });
+  return (
+    <div className="flex items-center gap-2">
+      <Label className="text-[10px] text-muted-foreground hidden sm:inline">
+        {label}
+      </Label>
+      <Select
+        value={current?.id ?? ""}
+        onValueChange={(v) => setPrimary.mutate(v)}
+        disabled={setPrimary.isPending || items.length === 0}
+      >
+        <SelectTrigger className="h-8 text-xs min-w-[180px] max-w-[260px]">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Star className={cn(
+              "w-3 h-3 flex-shrink-0",
+              current ? "text-amber-500 fill-amber-400" : "text-muted-foreground",
+            )} />
+            <SelectValue placeholder="Choose primary…" />
+          </div>
+        </SelectTrigger>
+        <SelectContent>
+          {items.map((s) => (
+            <SelectItem key={s.id} value={s.id}>
+              <span className="truncate">{s.name}</span>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   );
 }
@@ -369,6 +461,14 @@ function ScriptRow({
               >
                 <Phone className="w-2.5 h-2.5 mr-1" /> Live-call ready
               </Badge>
+              {script.isPrimary && (
+                <Badge
+                  variant="outline"
+                  className="text-[10px] bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
+                >
+                  <Star className="w-2.5 h-2.5 mr-1 fill-current" /> Primary
+                </Badge>
+              )}
             </div>
             {!open && (
               <p className="text-xs text-muted-foreground mt-1 truncate">
