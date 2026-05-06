@@ -509,6 +509,216 @@ function InsurancePoliciesList({ leadId }: { leadId: string }) {
   );
 }
 
+type MedCondition = {
+  id: string;
+  leadId: string;
+  conditionName: string;
+  diagnosisDate: string;
+  notes: string;
+  createdAt: string;
+};
+
+const EMPTY_COND = { conditionName: "", diagnosisDate: "", notes: "" };
+type CondDraft = typeof EMPTY_COND;
+
+function MedicalConditionsList({ leadId }: { leadId: string }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const qk = ["lead-medical-conditions", leadId];
+
+  const { data: conditions = [], isLoading } = useQuery<MedCondition[]>({
+    queryKey: qk,
+    queryFn: () => customFetch(`/api/leads/${leadId}/medical-conditions`),
+  });
+
+  const [addOpen, setAddOpen] = useState(false);
+  const [draft, setDraft] = useState<CondDraft>(EMPTY_COND);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState<CondDraft>(EMPTY_COND);
+
+  const addMut = useMutation({
+    mutationFn: (data: CondDraft) =>
+      customFetch(`/api/leads/${leadId}/medical-conditions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk });
+      setDraft(EMPTY_COND);
+      setAddOpen(false);
+      toast({ title: "Condition added" });
+    },
+    onError: () => toast({ title: "Failed to add condition", variant: "destructive" }),
+  });
+
+  const updateMut = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: CondDraft }) =>
+      customFetch(`/api/leads/${leadId}/medical-conditions/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk });
+      setEditingId(null);
+      toast({ title: "Condition updated" });
+    },
+    onError: () => toast({ title: "Failed to update condition", variant: "destructive" }),
+  });
+
+  const deleteMut = useMutation({
+    mutationFn: (id: string) =>
+      customFetch(`/api/leads/${leadId}/medical-conditions/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk });
+      toast({ title: "Condition removed" });
+    },
+    onError: () => toast({ title: "Failed to remove condition", variant: "destructive" }),
+  });
+
+  const startEdit = (c: MedCondition) => {
+    setEditingId(c.id);
+    setEditDraft({ conditionName: c.conditionName, diagnosisDate: c.diagnosisDate, notes: c.notes });
+  };
+
+  const fmtDate = (d: string) => {
+    if (!d) return "";
+    const parsed = new Date(d + "T00:00:00");
+    return Number.isNaN(parsed.getTime()) ? d : parsed.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+  };
+
+  const CondForm = ({
+    values,
+    onChange,
+    onSave,
+    onCancel,
+    saving,
+    saveLabel = "Save",
+  }: {
+    values: CondDraft;
+    onChange: (k: keyof CondDraft, v: string) => void;
+    onSave: () => void;
+    onCancel: () => void;
+    saving: boolean;
+    saveLabel?: string;
+  }) => (
+    <div className="space-y-3 pt-3 border-t mt-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="space-y-1">
+          <Label className="text-xs text-muted-foreground">Condition Name</Label>
+          <Input
+            value={values.conditionName}
+            onChange={(e) => onChange("conditionName", e.target.value)}
+            placeholder="e.g., Type 2 Diabetes"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs text-muted-foreground">Date Diagnosed</Label>
+          <Input
+            type="date"
+            value={values.diagnosisDate}
+            onChange={(e) => onChange("diagnosisDate", e.target.value)}
+          />
+        </div>
+        <div className="space-y-1 sm:col-span-2">
+          <Label className="text-xs text-muted-foreground">Notes (optional)</Label>
+          <Textarea
+            value={values.notes}
+            onChange={(e) => onChange("notes", e.target.value)}
+            placeholder="Treatment, medications, severity, etc."
+            rows={2}
+          />
+        </div>
+      </div>
+      <div className="flex items-center gap-2 pt-1">
+        <Button size="sm" onClick={onSave} disabled={saving || !values.conditionName.trim()}>
+          <Check className="w-3 h-3 mr-1" />
+          {saving ? "Saving…" : saveLabel}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onCancel} disabled={saving}>
+          <X className="w-3 h-3 mr-1" />
+          Cancel
+        </Button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div>
+      {isLoading ? (
+        <p className="text-sm text-muted-foreground py-2">Loading…</p>
+      ) : conditions.length === 0 && !addOpen ? (
+        <p className="text-sm text-muted-foreground py-2">No conditions recorded yet.</p>
+      ) : (
+        <ul className="space-y-3">
+          {conditions.map((c) =>
+            editingId === c.id ? (
+              <li key={c.id} className="rounded-lg border bg-muted/30 p-3">
+                <p className="text-xs font-semibold text-foreground mb-1">{c.conditionName || "Editing…"}</p>
+                <CondForm
+                  values={editDraft}
+                  onChange={(k, v) => setEditDraft((prev) => ({ ...prev, [k]: v }))}
+                  onSave={() => updateMut.mutate({ id: c.id, data: editDraft })}
+                  onCancel={() => setEditingId(null)}
+                  saving={updateMut.isPending}
+                  saveLabel="Update"
+                />
+              </li>
+            ) : (
+              <li key={c.id} className="rounded-lg border bg-card p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-foreground truncate">{c.conditionName || <span className="italic text-muted-foreground">Unnamed</span>}</p>
+                    {c.diagnosisDate && (
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Diagnosed: <span className="font-medium text-foreground">{fmtDate(c.diagnosisDate)}</span>
+                      </p>
+                    )}
+                    {c.notes && (
+                      <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{c.notes}</p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => startEdit(c)} title="Edit">
+                      <Pencil className="w-3.5 h-3.5" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-7 w-7 text-destructive hover:text-destructive"
+                      onClick={() => { if (confirm("Remove this condition?")) deleteMut.mutate(c.id); }}
+                      title="Remove"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              </li>
+            )
+          )}
+        </ul>
+      )}
+
+      {addOpen ? (
+        <CondForm
+          values={draft}
+          onChange={(k, v) => setDraft((prev) => ({ ...prev, [k]: v }))}
+          onSave={() => addMut.mutate(draft)}
+          onCancel={() => { setAddOpen(false); setDraft(EMPTY_COND); }}
+          saving={addMut.isPending}
+          saveLabel="Add condition"
+        />
+      ) : (
+        <Button size="sm" variant="outline" className="mt-3" onClick={() => setAddOpen(true)}>
+          <Plus className="w-3.5 h-3.5 mr-1" />
+          Add condition
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -825,9 +1035,13 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
           <Field label="Doctor Name"><TextInput name="doctorName" /></Field>
           <Field label="Doctor Phone"><TextInput name="doctorPhone" placeholder="+1 555 000 0000" /></Field>
         </div>
-        <div className="grid grid-cols-1 gap-3 mt-3">
-          <Field label="Medical Conditions">
-            <TextArea name="medicalConditions" placeholder="Diabetes, high blood pressure, etc." />
+        <div className="mt-4">
+          <Label className="text-xs text-muted-foreground mb-2 block">Diagnosed Conditions</Label>
+          <MedicalConditionsList leadId={leadId} />
+        </div>
+        <div className="grid grid-cols-1 gap-3 mt-4">
+          <Field label="Additional Medical Notes">
+            <TextArea name="medicalConditions" placeholder="Any other relevant health details…" />
           </Field>
           <Field label="Current Medications">
             <TextArea name="medications" placeholder="Name, dosage, frequency" />

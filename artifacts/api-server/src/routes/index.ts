@@ -25,6 +25,7 @@ import dashboardRouter from "./dashboard";
 import leadSpendRouter from "./lead_spend";
 import gmailRouter, { publicGmailRouter } from "./gmail";
 import leadInsuranceRouter from "./lead_insurance";
+import leadMedicalConditionsRouter from "./lead_medical_conditions";
 
 declare global {
   namespace Express {
@@ -81,5 +82,6 @@ router.use(dashboardRouter);
 router.use(leadSpendRouter);
 router.use(gmailRouter);
 router.use(leadInsuranceRouter);
+router.use(leadMedicalConditionsRouter);
 
 export default router;
