@@ -1009,26 +1009,14 @@ export default function LeadDetail({
 
       {/* Action buttons */}
       <div className="flex gap-2 mb-3">
-        <button
-          type="button"
-          onClick={doCall}
-          disabled={!!draft}
-          className="flex-1 inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground shadow-md ring-1 ring-primary/40 hover:bg-primary/90 hover:shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-          data-testid="button-call"
-        >
-          <Phone className="w-5 h-5" />
+        <Button onClick={doCall} className="flex-1" disabled={!!draft}>
+          <Phone className="w-4 h-4 mr-2" />
           Call
-        </button>
-        <button
-          type="button"
-          onClick={() => setSmsOpen(true)}
-          disabled={!!draft}
-          className="flex-1 inline-flex items-center justify-center gap-2 rounded-md border border-primary/40 bg-primary/10 px-4 py-2.5 text-sm font-bold text-primary hover:bg-primary/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          data-testid="button-sms"
-        >
-          <MessageSquare className="w-5 h-5" />
+        </Button>
+        <Button variant="outline" onClick={() => setSmsOpen(true)} className="flex-1" disabled={!!draft}>
+          <MessageSquare className="w-4 h-4 mr-2" />
           SMS
-        </button>
+        </Button>
         <Button variant="outline" onClick={() => setApptOpen(true)} className="flex-1" disabled={!!draft}>
           <Calendar className="w-4 h-4 mr-2" />
           Schedule
