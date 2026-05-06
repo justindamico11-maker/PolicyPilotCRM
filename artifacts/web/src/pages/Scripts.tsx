@@ -1,17 +1,19 @@
 import { useState, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { customFetch } from "@workspace/api-client-react";
-import { Plus, Edit2, Trash2, Upload, Users, User as UserIcon, FileText } from "lucide-react";
+import { Plus, Edit2, Trash2, Upload, Users, User as UserIcon, FileText, Sparkles, Trash } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
 
 type Script = {
   id: string;
@@ -39,6 +41,7 @@ export default function ScriptsPage() {
 
   const [editing, setEditing] = useState<Script | null>(null);
   const [creating, setCreating] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   const refresh = () => qc.invalidateQueries({ queryKey: SCRIPTS_KEY });
 
@@ -58,9 +61,14 @@ export default function ScriptsPage() {
             Scripts your AI coach uses to suggest responses during live calls.
           </p>
         </div>
-        <Button onClick={() => setCreating(true)}>
-          <Plus className="w-4 h-4 mr-2" /> New Script
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setImporting(true)}>
+            <Sparkles className="w-4 h-4 mr-2" /> Upload Doc (AI Split)
+          </Button>
+          <Button onClick={() => setCreating(true)}>
+            <Plus className="w-4 h-4 mr-2" /> New Script
+          </Button>
+        </div>
       </div>
 
       {isLoading ? (
@@ -119,7 +127,253 @@ export default function ScriptsPage() {
           onSaved={() => { refresh(); setCreating(false); setEditing(null); }}
         />
       )}
+
+      {importing && (
+        <BulkImportDialog
+          onClose={() => setImporting(false)}
+          onSaved={(n) => {
+            refresh();
+            setImporting(false);
+            toast({ title: `Imported ${n} script${n === 1 ? "" : "s"}` });
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+type ParsedScript = {
+  name: string;
+  content: string;
+  category: string;
+  selected: boolean;
+  scope: "personal" | "team";
+};
+
+const CATEGORY_LABELS: Record<string, string> = {
+  general: "General",
+  fresh_outreach: "Fresh Outreach",
+  aged_outreach: "Aged Outreach",
+  auto_reply_system: "Auto-Reply System",
+};
+
+/**
+ * Two-step flow:
+ *   1. Pick a Google Doc export (.docx/.pdf/.txt). Backend extracts text
+ *      and asks GPT to split it into named scripts.
+ *   2. Review the proposed list — uncheck anything you don't want, edit
+ *      names, and save them all at once.
+ */
+function BulkImportDialog({
+  onClose,
+  onSaved,
+}: {
+  onClose: () => void;
+  onSaved: (count: number) => void;
+}) {
+  const { toast } = useToast();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [parsing, setParsing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [parsed, setParsed] = useState<ParsedScript[] | null>(null);
+  const [aiUsed, setAiUsed] = useState(true);
+
+  async function handleFile(file: File) {
+    setParsing(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const result = await customFetch<{
+        scripts: Array<{ name: string; content: string; category: string }>;
+        aiUsed: boolean;
+      }>(`/api/scripts/parse-doc`, { method: "POST", body: fd });
+      setAiUsed(result.aiUsed);
+      setParsed(
+        result.scripts.map((s) => ({ ...s, selected: true, scope: "personal" })),
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to parse";
+      toast({ title: msg, variant: "destructive" });
+    } finally {
+      setParsing(false);
+    }
+  }
+
+  async function handleSaveAll() {
+    if (!parsed) return;
+    const toSave = parsed.filter((p) => p.selected && p.name.trim() && p.content.trim());
+    if (toSave.length === 0) {
+      toast({ title: "Nothing selected", variant: "destructive" });
+      return;
+    }
+    setSaving(true);
+    let ok = 0;
+    let failed = 0;
+    for (const s of toSave) {
+      try {
+        await customFetch(`/api/scripts`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: s.name.trim(),
+            content: s.content,
+            scope: s.scope,
+            category: s.category,
+          }),
+        });
+        ok++;
+      } catch {
+        failed++;
+      }
+    }
+    setSaving(false);
+    if (failed > 0) {
+      toast({
+        title: `Saved ${ok}, ${failed} failed`,
+        variant: failed === toSave.length ? "destructive" : "default",
+      });
+    }
+    if (ok > 0) onSaved(ok);
+  }
+
+  function updateScript(idx: number, patch: Partial<ParsedScript>) {
+    setParsed((prev) => prev?.map((s, i) => (i === idx ? { ...s, ...patch } : s)) ?? null);
+  }
+
+  function removeScript(idx: number) {
+    setParsed((prev) => prev?.filter((_, i) => i !== idx) ?? null);
+  }
+
+  const selectedCount = parsed?.filter((p) => p.selected).length ?? 0;
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col">
+        <DialogHeader>
+          <DialogTitle>Upload Script Document</DialogTitle>
+          <DialogDescription>
+            Upload a Google Doc (export as <strong>.docx</strong>, <strong>.pdf</strong>, or <strong>.txt</strong>).
+            The AI will split it into individual scripts you can review and save.
+          </DialogDescription>
+        </DialogHeader>
+
+        {!parsed ? (
+          <div className="py-10 text-center space-y-4">
+            <div
+              onClick={() => !parsing && fileRef.current?.click()}
+              className="border-2 border-dashed rounded-xl p-10 cursor-pointer hover:bg-muted/30 transition-colors"
+            >
+              <Upload className="w-10 h-10 mx-auto text-muted-foreground/60 mb-3" />
+              <p className="text-sm font-medium text-foreground">
+                {parsing ? "Reading your document…" : "Click to choose a file"}
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">
+                .docx, .pdf, .txt · Up to 10 MB
+              </p>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Tip: in Google Docs, choose <strong>File → Download → Microsoft Word (.docx)</strong>.
+            </p>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".txt,.pdf,.docx,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleFile(f);
+                e.target.value = "";
+              }}
+            />
+          </div>
+        ) : (
+          <div className="flex-1 overflow-y-auto -mx-6 px-6 space-y-3">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>
+                Found <span className="font-semibold text-foreground">{parsed.length}</span> script
+                {parsed.length === 1 ? "" : "s"}
+                {!aiUsed && " (AI unavailable — saved as one script)"}
+              </span>
+              <span>
+                <span className="font-semibold text-foreground">{selectedCount}</span> selected
+              </span>
+            </div>
+
+            {parsed.map((s, i) => (
+              <div
+                key={i}
+                className={cn(
+                  "border rounded-lg p-3 space-y-2 transition-opacity",
+                  !s.selected && "opacity-50",
+                )}
+              >
+                <div className="flex items-start gap-2">
+                  <Checkbox
+                    checked={s.selected}
+                    onCheckedChange={(v) => updateScript(i, { selected: !!v })}
+                    className="mt-2"
+                  />
+                  <Input
+                    value={s.name}
+                    onChange={(e) => updateScript(i, { name: e.target.value })}
+                    className="flex-1 font-medium"
+                    placeholder="Script name"
+                  />
+                  <Select
+                    value={s.category}
+                    onValueChange={(v) => updateScript(i, { category: v })}
+                  >
+                    <SelectTrigger className="w-[150px] flex-shrink-0">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
+                        <SelectItem key={k} value={k}>{label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select
+                    value={s.scope}
+                    onValueChange={(v) => updateScript(i, { scope: v as "personal" | "team" })}
+                  >
+                    <SelectTrigger className="w-[110px] flex-shrink-0">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="personal">Personal</SelectItem>
+                      <SelectItem value="team">Team</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => removeScript(i)}
+                    title="Remove"
+                  >
+                    <Trash className="w-3.5 h-3.5 text-destructive" />
+                  </Button>
+                </div>
+                <Textarea
+                  value={s.content}
+                  onChange={(e) => updateScript(i, { content: e.target.value })}
+                  rows={5}
+                  className="text-xs font-mono"
+                />
+              </div>
+            ))}
+          </div>
+        )}
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
+          {parsed && (
+            <Button onClick={handleSaveAll} disabled={saving || selectedCount === 0}>
+              {saving ? "Saving…" : `Save ${selectedCount} Script${selectedCount === 1 ? "" : "s"}`}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

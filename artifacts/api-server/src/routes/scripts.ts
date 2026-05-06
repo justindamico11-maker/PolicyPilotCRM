@@ -7,6 +7,7 @@ import multer from "multer";
 import mammoth from "mammoth";
 import { getUserTeamIds } from "../lib/team";
 import { seedDefaultScripts } from "../lib/seedScripts";
+import { openaiClient } from "../lib/aiSms";
 
 const router = Router();
 const upload = multer({
@@ -196,6 +197,115 @@ router.post("/scripts/upload", upload.single("file"), async (req, res) => {
   } catch (err) {
     req.log.error({ err }, "Failed to extract script text");
     res.status(500).json({ error: "Failed to extract text from file" });
+  }
+});
+
+/**
+ * Extract raw text from an uploaded doc and ask GPT to split it into a
+ * list of named scripts. Returns the proposed scripts WITHOUT saving so
+ * the agent can review/uncheck/edit names before committing them.
+ *
+ * Best for Google Docs exported as .docx/.pdf that contain multiple
+ * sections (Opening, Discovery, Objection responses, Closing, etc.)
+ * — each becomes its own script row.
+ */
+router.post("/scripts/parse-doc", upload.single("file"), async (req, res) => {
+  try {
+    const file = req.file;
+    if (!file) { res.status(400).json({ error: "No file uploaded" }); return; }
+
+    // 1) Extract raw text using the same logic as /scripts/upload.
+    const lower = file.originalname.toLowerCase();
+    let text = "";
+    if (lower.endsWith(".txt") || file.mimetype.startsWith("text/")) {
+      text = file.buffer.toString("utf8");
+    } else if (lower.endsWith(".docx") || file.mimetype.includes("officedocument")) {
+      const result = await mammoth.extractRawText({ buffer: file.buffer });
+      text = result.value;
+    } else if (lower.endsWith(".pdf") || file.mimetype === "application/pdf") {
+      // @ts-expect-error pdf-parse has no @types package
+      const mod = await import("pdf-parse");
+      const pdfParse: (b: Buffer) => Promise<{ text: string }> = mod?.default ?? mod;
+      const result = await pdfParse(file.buffer);
+      text = result.text;
+    } else {
+      res.status(400).json({ error: "Unsupported file type. Export your Google Doc as .docx, .pdf, or .txt." });
+      return;
+    }
+    text = text.trim();
+    if (!text) { res.status(400).json({ error: "The document appears to be empty." }); return; }
+
+    // 2) Ask GPT to split into named scripts. Hard-cap text length to keep
+    //    the prompt cheap; the first ~24k chars covers a long Google Doc.
+    const truncated = text.length > 24000 ? text.slice(0, 24000) : text;
+    const client = openaiClient();
+    if (!client) {
+      // No AI available — return the whole doc as a single script so the
+      // agent can still import something useful.
+      res.json({
+        scripts: [{
+          name: file.originalname.replace(/\.[^.]+$/, ""),
+          content: text,
+          category: "general",
+        }],
+        aiUsed: false,
+      });
+      return;
+    }
+
+    const sysPrompt = `You convert a sales-script document into a JSON list of distinct, ready-to-use call scripts.
+Rules:
+- Identify each separate script, section, or objection response as its own item.
+- A "script" is a chunk an agent would read or follow during one call/text scenario (Opening, Discovery, Objection: "I already have coverage", Closing, Voicemail, Follow-up text, etc.).
+- Give every item a short, specific name (Title Case, max ~60 chars). Don't reuse names.
+- Preserve the original wording inside content. Keep formatting (line breaks, bullets) when present.
+- Pick a category for each from this list: general, fresh_outreach, aged_outreach, auto_reply_system. Use "general" if unsure.
+- Output ONLY valid JSON of the form: {"scripts":[{"name":"...","content":"...","category":"general"}]}.
+- Aim for 1-15 items. If the document is one cohesive script, return a single item.`;
+
+    type ParsedScript = { name: string; content: string; category?: string };
+    let scripts: ParsedScript[] = [];
+    try {
+      const completion = await client.chat.completions.create({
+        model: "gpt-4o-mini",
+        temperature: 0.2,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: sysPrompt },
+          { role: "user", content: truncated },
+        ],
+      });
+      const raw = completion.choices[0]?.message?.content ?? "{}";
+      const parsed = JSON.parse(raw) as { scripts?: ParsedScript[] };
+      scripts = Array.isArray(parsed.scripts) ? parsed.scripts : [];
+    } catch (err) {
+      req.log.warn({ err }, "AI script split failed — returning single script");
+    }
+
+    // Sanitize and provide a fallback if the model returned nothing usable.
+    const cleaned = scripts
+      .map((s) => ({
+        name: String(s.name ?? "").trim().slice(0, 120),
+        content: String(s.content ?? "").trim(),
+        category:
+          s.category && (SCRIPT_CATEGORIES as readonly string[]).includes(s.category)
+            ? s.category
+            : "general",
+      }))
+      .filter((s) => s.name && s.content);
+
+    if (cleaned.length === 0) {
+      cleaned.push({
+        name: file.originalname.replace(/\.[^.]+$/, ""),
+        content: text,
+        category: "general",
+      });
+    }
+
+    res.json({ scripts: cleaned, aiUsed: true });
+  } catch (err) {
+    req.log.error({ err }, "Failed to parse script doc");
+    res.status(500).json({ error: "Failed to parse document" });
   }
 });
 
