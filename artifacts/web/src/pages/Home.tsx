@@ -350,7 +350,7 @@ export default function HomePage() {
           listing the contributing leads with profile + source info. */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Tile
-          label="Leads Sold"
+          label="Policies Delivered"
           sub={`${fmtMoney(summary.soldPremium)} premium ${windowSubLabel}`}
           value={String(summary.soldCount)}
           accent="emerald"
