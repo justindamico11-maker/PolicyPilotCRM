@@ -523,6 +523,30 @@ export default function LeadDetail({
     onError: () => toast({ title: "Failed to save note", variant: "destructive" }),
   });
 
+  // Plain bridged phone call — no AI coaching, no recording disclosure.
+  // Twilio rings the agent's phone first, then connects to the lead.
+  // Must be declared before the early returns below so React sees the
+  // same number of hooks on every render (Rules of Hooks).
+  const plainCallMut = useMutation({
+    mutationFn: () =>
+      customFetch<{ success: boolean; callSid: string; activityId?: number | null }>(
+        `/api/call`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ to: lead?.phone, leadId: id, coach: false }),
+        },
+      ),
+    onSuccess: () => {
+      toast({ title: "Calling your phone — answer to connect to the lead." });
+      qc.invalidateQueries({ queryKey: ["lead-activity", id] });
+    },
+    onError: (err: unknown) => {
+      const msg = err instanceof Error ? err.message : "Call failed";
+      toast({ title: msg, variant: "destructive" });
+    },
+  });
+
   if (isLoading) return <div className="flex items-center justify-center h-64 text-muted-foreground text-sm">Loading...</div>;
   if (!lead) return <div className="flex items-center justify-center h-64 text-muted-foreground text-sm">Lead not found</div>;
 
@@ -708,27 +732,6 @@ export default function LeadDetail({
     );
   };
 
-  // Plain bridged phone call — no AI coaching, no recording disclosure.
-  // Twilio rings the agent's phone first, then connects to the lead.
-  const plainCallMut = useMutation({
-    mutationFn: () =>
-      customFetch<{ success: boolean; callSid: string; activityId?: number | null }>(
-        `/api/call`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ to: lead?.phone, leadId: id, coach: false }),
-        },
-      ),
-    onSuccess: () => {
-      toast({ title: "Calling your phone — answer to connect to the lead." });
-      qc.invalidateQueries({ queryKey: ["lead-activity", id] });
-    },
-    onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : "Call failed";
-      toast({ title: msg, variant: "destructive" });
-    },
-  });
   const doCall = () => {
     if (!lead?.phone) return;
     plainCallMut.mutate();
