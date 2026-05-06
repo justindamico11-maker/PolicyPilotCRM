@@ -636,7 +636,7 @@ export default function AppointmentsPage() {
   // ─── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6">
       <div className="mb-4 flex items-start justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2 flex-wrap">
           <div>
