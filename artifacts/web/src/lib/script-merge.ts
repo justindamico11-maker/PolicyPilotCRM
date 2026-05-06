@@ -95,7 +95,13 @@ export function buildScriptMergeMap(
     policy_number: lead.policyNumber ?? "",
 
     beneficiary_name: lead.beneficiaryName ?? "",
+    beneficiary: lead.beneficiaryName ?? "",
     beneficiary_relationship: lead.beneficiaryRelationship ?? "",
+    // AI-friendly short aliases — these match the suggestions our
+    // script-splitter prompt gives authors and the camelCase tokens
+    // baked into the seed scripts.
+    coverage: lead.coverageAmount ?? "",
+    premium: lead.premiumAmount ?? "",
 
     occupation: lead.occupation ?? "",
     employer: lead.employer ?? "",
@@ -116,8 +122,22 @@ export function buildScriptMergeMap(
 
 const TOKEN_RE = /\{\{?\s*([a-zA-Z][a-zA-Z0-9 _-]*)\s*\}?\}|\[\s*([a-zA-Z][a-zA-Z0-9 _-]*)\s*\]/g;
 
+/**
+ * Normalize a token to the snake_case key used in the merge map.
+ * Handles three common author styles:
+ *   - snake_case      (`first_name`)
+ *   - camelCase       (`firstName`, `mortgageCompany`)  ← seed-script style
+ *   - "Title Case"    (`First Name`, `Mortgage Company`)
+ *   - kebab-case      (`first-name`)
+ */
 function normalizeKey(raw: string): string {
-  return raw.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return raw
+    .trim()
+    // Insert an underscore at every camelCase boundary so `firstName`
+    // becomes `first_Name` before we lowercase.
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
 }
 
 /**
