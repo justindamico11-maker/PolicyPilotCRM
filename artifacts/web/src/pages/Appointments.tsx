@@ -656,6 +656,61 @@ export default function AppointmentsPage() {
         >
           <Plus className="w-4 h-4 mr-1" /> Add to calendar
         </Button>
+        {/* Jump-to-appointment dropdown — every appointment on the calendar
+            in one flat list (upcoming first, then past), regardless of
+            which date it sits on. Picking one opens the detail dialog so
+            the agent can act on it without hunting through Day/Week/Month
+            views. Tasks are filtered out — this is appointments only. */}
+        {(() => {
+          const apptsOnly = appts.filter((a) => !isTask(a));
+          const sorted = [...apptsOnly].sort((a, b) => {
+            const ta = new Date(a.date).getTime();
+            const tb = new Date(b.date).getTime();
+            const nowT = now.getTime();
+            const aPast = ta < nowT;
+            const bPast = tb < nowT;
+            if (aPast !== bPast) return aPast ? 1 : -1; // upcoming first
+            return aPast ? tb - ta : ta - tb;
+          });
+          if (sorted.length === 0) return null;
+          return (
+            <Select
+              value=""
+              onValueChange={(id) => {
+                const a = appts.find((x) => x.id === id);
+                if (a) setViewing(a);
+              }}
+            >
+              <SelectTrigger
+                className="h-8 w-[220px] text-xs"
+                data-testid="appt-jump-select"
+              >
+                <SelectValue placeholder={`All appointments (${sorted.length})`} />
+              </SelectTrigger>
+              <SelectContent className="max-h-[360px]">
+                {sorted.map((a) => {
+                  const d = new Date(a.date);
+                  const past = d.getTime() < now.getTime();
+                  return (
+                    <SelectItem key={a.id} value={a.id}>
+                      <span className="flex items-center gap-2">
+                        <span className="truncate font-medium">
+                          {a.leadName || "Unnamed lead"}
+                        </span>
+                        <span className={cn("text-[11px] tabular-nums", past ? "text-muted-foreground" : "text-foreground/70")}>
+                          {format(d, "MMM d · h:mm a")}
+                        </span>
+                        {a.completedAt && (
+                          <span className="text-[10px] bg-emerald-100 text-emerald-700 px-1 rounded">Done</span>
+                        )}
+                      </span>
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          );
+        })()}
         {/* View toggle — Day / Week / Month / List, like Google Calendar. */}
         <div className="inline-flex rounded-lg border bg-card p-0.5">
           {(["day","week","month","list"] as const).map((v) => (
