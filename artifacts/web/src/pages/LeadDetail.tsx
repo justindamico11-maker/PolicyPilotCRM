@@ -733,6 +733,43 @@ export default function LeadDetail() {
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-2xl font-bold text-foreground">{lead.name}</h1>
               <CopyButton value={lead.name} label="Name" testId="copy-lead-name" />
+              {/* Lead Label dropdown — Fresh / Aged. Lives inline with the
+                  name so the agent can flip the label without scrolling. */}
+              {(() => {
+                const cur = (lead.freshness ?? "fresh") as "fresh" | "aged";
+                const isFresh = cur === "fresh";
+                const triggerClass = isFresh
+                  ? "border-emerald-400 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                  : "border-amber-400 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800";
+                return (
+                  <Select
+                    value={cur}
+                    onValueChange={(v) => changeFreshness(v as "fresh" | "aged")}
+                  >
+                    <SelectTrigger
+                      className={`h-7 w-[110px] text-xs font-semibold px-2 ${triggerClass}`}
+                      aria-label="Lead label"
+                      data-testid="lead-label-select"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="fresh">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                          Fresh
+                        </span>
+                      </SelectItem>
+                      <SelectItem value="aged">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 text-amber-600" />
+                          Aged
+                        </span>
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                );
+              })()}
               {/* Header status pill — same color/icon as the toggle buttons
                   below so the agent always sees the current outcome at a
                   glance, even if they scroll past the controls. */}
@@ -1457,47 +1494,6 @@ export default function LeadDetail() {
             })}
           </div>
         )}
-      </div>
-
-      {/* Lead Label (Fresh / Aged) lives in its own thin card. Pipeline
-          stage, outcome, and policy status moved into the Activity card
-          above so every lifecycle change sits next to the timeline. */}
-      <div className="bg-card border rounded-xl p-4 mb-4">
-        <div>
-          <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-2 block">Lead Label</Label>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => changeFreshness("fresh")}
-              disabled={updateMut.isPending}
-              className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left transition-colors disabled:opacity-60 ${
-                (lead.freshness ?? "fresh") === "fresh"
-                  ? "border-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 ring-1 ring-emerald-200 dark:ring-emerald-800"
-                  : "border-border bg-card hover:bg-muted/30"
-              }`}
-            >
-              <Sparkles className={`w-4 h-4 ${(lead.freshness ?? "fresh") === "fresh" ? "text-emerald-600" : "text-muted-foreground"}`} />
-              <span className={`text-sm font-medium ${(lead.freshness ?? "fresh") === "fresh" ? "text-emerald-700" : "text-foreground"}`}>
-                Fresh
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => changeFreshness("aged")}
-              disabled={updateMut.isPending}
-              className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left transition-colors disabled:opacity-60 ${
-                lead.freshness === "aged"
-                  ? "border-amber-400 bg-amber-50 dark:bg-amber-950/40 ring-1 ring-amber-200 dark:ring-amber-800"
-                  : "border-border bg-card hover:bg-muted/30"
-              }`}
-            >
-              <Clock className={`w-4 h-4 ${lead.freshness === "aged" ? "text-amber-600" : "text-muted-foreground"}`} />
-              <span className={`text-sm font-medium ${lead.freshness === "aged" ? "text-amber-700" : "text-foreground"}`}>
-                Aged
-              </span>
-            </button>
-          </div>
-        </div>
       </div>
 
       {/* Lead info */}
