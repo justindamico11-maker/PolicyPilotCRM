@@ -318,8 +318,8 @@ router.post("/scripts/parse-doc", upload.single("file"), async (req, res) => {
 Rules:
 - Identify each separate script, section, or objection response as its own item.
 - A "script" is a chunk an agent would read or follow during one call/text scenario (Opening, Discovery, Objection: "I already have coverage", Closing, Voicemail, Follow-up text, etc.).
-- Give every item a short, specific name (Title Case, max ~60 chars). Don't reuse names.
-- Preserve the original wording inside content VERBATIM. Do NOT summarize, paraphrase, condense, shorten, or omit anything. Every line of the source must end up inside exactly one script's content. Keep formatting (line breaks, bullets) intact.
+- USE THE DOCUMENT'S OWN SECTION HEADERS as the script names whenever possible. If the doc says "OPENING SCRIPT" or "Objection: Already Have Insurance" or "Voicemail #2", use that exact wording (cleaned up to Title Case, ≤80 chars) as the script name. Only invent a name if the section truly has no header. Don't reuse names — append " (cont.)" if a header repeats.
+- Preserve the ENTIRE original wording inside content VERBATIM. Do NOT summarize, paraphrase, condense, shorten, or omit anything. Every line of the source between one header and the next must end up inside that script's content, in original order, with original line breaks and bullets. Do not include the header line itself inside content (the header becomes the name).
 - IMPORTANT — to make the script work with our live AI call coach, REWRITE any literal lead names or details into placeholders the coach will substitute at call time. Use these exact tokens:
     {first_name}, {last_name}, {name}, {phone}, {email}, {address},
     {mortgage_company}, {loan_amount}, {beneficiary}, {beneficiary_relationship},

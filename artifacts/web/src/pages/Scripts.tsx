@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { customFetch } from "@workspace/api-client-react";
-import { Plus, Trash2, Upload, Users, User as UserIcon, FileText, Sparkles, Trash, ChevronDown, ChevronRight, Phone, Save } from "lucide-react";
+import { Plus, Trash2, Upload, Users, User as UserIcon, FileText, Sparkles, Trash, ChevronDown, ChevronRight, Phone, Save, Copy, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -160,6 +160,7 @@ function ScriptRow({
 }) {
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [name, setName] = useState(script.name);
   const [content, setContent] = useState(script.content);
   const [scope, setScope] = useState<"personal" | "team">(script.scope);
@@ -245,6 +246,29 @@ function ScriptRow({
             {new Date(script.updatedAt).toLocaleDateString()}
           </span>
         </button>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={async (e) => {
+            e.stopPropagation();
+            try {
+              await navigator.clipboard.writeText(script.content ?? "");
+              setCopied(true);
+              toast({ title: "Script copied to clipboard" });
+              setTimeout(() => setCopied(false), 1500);
+            } catch {
+              toast({ title: "Couldn't copy", variant: "destructive" });
+            }
+          }}
+          title="Copy full script"
+          className="flex-shrink-0"
+        >
+          {copied ? (
+            <Check className="w-4 h-4 text-emerald-600" />
+          ) : (
+            <Copy className="w-4 h-4 text-muted-foreground" />
+          )}
+        </Button>
         <Button
           size="sm"
           variant="ghost"
