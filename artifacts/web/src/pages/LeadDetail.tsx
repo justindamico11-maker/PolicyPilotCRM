@@ -875,6 +875,14 @@ export default function LeadDetail({
                 {lead.phone}
               </a>
               <CopyButton value={lead.phone} label="Phone" testId="copy-lead-phone" />
+              <a
+                href={`sms:${lead.phone.replace(/[^\d+]/g, "")}`}
+                className="ml-1 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline underline-offset-2"
+                data-testid="lead-phone-sms-link"
+              >
+                <MessageSquare className="w-3 h-3" />
+                Text
+              </a>
               {(lead as { email?: string | null }).email ? (
                 <>
                   <span className="ml-2">{(lead as { email?: string }).email}</span>
