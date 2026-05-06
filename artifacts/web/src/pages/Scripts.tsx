@@ -74,6 +74,22 @@ export default function ScriptsPage() {
           <Button variant="outline" onClick={() => setImporting(true)}>
             <Sparkles className="w-4 h-4 mr-2" /> Upload Doc (AI Split)
           </Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              const raw = window.prompt(
+                "Name your new script category (e.g. \"Final Expense\", \"Voicemail\"):",
+              );
+              const name = raw?.trim();
+              if (!name) return;
+              // Open the editor pre-tagged with the new custom category.
+              // The category becomes "real" once the first script in it is
+              // saved — there's no separate "category" table.
+              setCreating({ defaultCategory: name });
+            }}
+          >
+            <Plus className="w-4 h-4 mr-2" /> New Category
+          </Button>
           <Button onClick={() => setCreating({ defaultCategory: "fresh_outreach" })}>
             <Plus className="w-4 h-4 mr-2" /> New Script
           </Button>
@@ -114,12 +130,19 @@ export default function ScriptsPage() {
             // matters — objections (by name prefix) win over the script's
             // stored category so a "OBJECTION:" script tagged "general"
             // still lands in Objections.
+            // Built-in "main script" tabs that always show, plus any
+            // custom categories the agent created. Groups are computed
+            // every render from the script list — there's no separate
+            // category table. A custom category exists as long as it has
+            // at least one script in it.
             const buckets: Record<string, Script[]> = {
               fresh: [],
               aged: [],
               objections: [],
               auto_reply: [],
             };
+            // Custom-category bucket, keyed by raw category string.
+            const customBuckets = new Map<string, Script[]>();
             // For uncategorized ("general") scripts, infer the bucket from
             // the script name so imports show up in the right group instead
             // of a catch-all "Other" pile. Falls back to Fresh because
@@ -130,12 +153,29 @@ export default function ScriptsPage() {
               if (/\b(aged|equity|old\s*lead)/.test(n)) return "aged";
               return "fresh";
             };
+            const BUILT_IN_CATEGORIES = new Set([
+              "fresh_outreach",
+              "aged_outreach",
+              "auto_reply_system",
+              "general",
+            ]);
             for (const s of scripts) {
-              if (/^\s*objection\b/i.test(s.name)) buckets.objections!.push(s);
-              else if (s.category === "fresh_outreach") buckets.fresh!.push(s);
-              else if (s.category === "aged_outreach") buckets.aged!.push(s);
-              else if (s.category === "auto_reply_system") buckets.auto_reply!.push(s);
-              else buckets[guessBucket(s)]!.push(s);
+              if (/^\s*objection\b/i.test(s.name)) {
+                buckets.objections!.push(s);
+              } else if (s.category === "fresh_outreach") {
+                buckets.fresh!.push(s);
+              } else if (s.category === "aged_outreach") {
+                buckets.aged!.push(s);
+              } else if (s.category === "auto_reply_system") {
+                buckets.auto_reply!.push(s);
+              } else if (s.category && !BUILT_IN_CATEGORIES.has(s.category)) {
+                // Agent-defined custom category — gets its own group.
+                const arr = customBuckets.get(s.category) ?? [];
+                arr.push(s);
+                customBuckets.set(s.category, arr);
+              } else {
+                buckets[guessBucket(s)]!.push(s);
+              }
             }
             const groups: Array<{
               key: string;
@@ -189,6 +229,23 @@ export default function ScriptsPage() {
                 items: buckets.auto_reply!,
                 addCategory: "auto_reply_system",
               },
+              // Custom categories appear after the built-ins, alphabetised.
+              ...Array.from(customBuckets.entries())
+                .sort(([a], [b]) => a.localeCompare(b))
+                .map(([cat, items]) => ({
+                  key: `custom:${cat}`,
+                  title: cat,
+                  subtitle: "Custom category — your own script group.",
+                  items,
+                  addCategory: cat,
+                  primaryPicker: (
+                    <PrimaryPicker
+                      items={items}
+                      label="Main script"
+                      onChanged={refresh}
+                    />
+                  ),
+                })),
             ];
             return (
               <>
@@ -1040,17 +1097,65 @@ function ScriptEditor({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label className="text-xs text-muted-foreground">Category</Label>
-              <Select value={category} onValueChange={setCategory}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="fresh_outreach">Fresh Call</SelectItem>
-                  <SelectItem value="aged_outreach">Aged Lead</SelectItem>
-                  <SelectItem value="auto_reply_system">Auto-Reply System</SelectItem>
-                  <SelectItem value="general">General / Objection</SelectItem>
-                </SelectContent>
-              </Select>
+              {(() => {
+                const builtIn = new Set([
+                  "fresh_outreach",
+                  "aged_outreach",
+                  "auto_reply_system",
+                  "general",
+                ]);
+                const isCustom = !!category && !builtIn.has(category);
+                if (isCustom) {
+                  // Show a free-text input for custom categories so the
+                  // agent can rename them, plus a quick "back to built-in"
+                  // shortcut.
+                  return (
+                    <div className="flex gap-1">
+                      <Input
+                        value={category}
+                        onChange={(e) => setCategory(e.target.value)}
+                        placeholder="Custom category name"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setCategory("general")}
+                        title="Switch back to built-in categories"
+                      >
+                        ×
+                      </Button>
+                    </div>
+                  );
+                }
+                return (
+                  <Select
+                    value={category}
+                    onValueChange={(v) => {
+                      if (v === "__new__") {
+                        const raw = window.prompt(
+                          "Name your new script category:",
+                        );
+                        const next = raw?.trim();
+                        if (next) setCategory(next);
+                        return;
+                      }
+                      setCategory(v);
+                    }}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="fresh_outreach">Fresh Call</SelectItem>
+                      <SelectItem value="aged_outreach">Aged Lead</SelectItem>
+                      <SelectItem value="auto_reply_system">Auto-Reply System</SelectItem>
+                      <SelectItem value="general">General / Objection</SelectItem>
+                      <SelectItem value="__new__">+ New custom category…</SelectItem>
+                    </SelectContent>
+                  </Select>
+                );
+              })()}
             </div>
             <div>
               <Label className="text-xs text-muted-foreground">Visibility</Label>

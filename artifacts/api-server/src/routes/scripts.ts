@@ -16,6 +16,19 @@ const upload = multer({
 
 type Scope = "personal" | "team";
 
+/**
+ * Normalize a user-supplied category. Trims whitespace, caps length at 64,
+ * collapses runs of internal whitespace, and falls back to "general" for
+ * empty input. Allows any string so agents can define their own "main
+ * script" tabs in addition to the built-in fresh / aged / objection /
+ * auto-reply categories.
+ */
+function sanitizeCategory(raw: unknown): ScriptCategory {
+  if (typeof raw !== "string") return "general";
+  const cleaned = raw.trim().replace(/\s+/g, " ").slice(0, 64);
+  return (cleaned || "general") as ScriptCategory;
+}
+
 async function loadVisibleScript(userId: string, scriptId: string) {
   const teamIds = await getUserTeamIds(userId);
   const conditions = [eq(callScripts.ownerUserId, userId)];
@@ -71,10 +84,11 @@ router.post("/scripts", async (req, res) => {
       }
       teamId = teamIds[0]!;
     }
-    const cat: ScriptCategory =
-      category && (SCRIPT_CATEGORIES as readonly string[]).includes(category)
-        ? (category as ScriptCategory)
-        : "general";
+    // Categories are agent-defined ("main scripts" in product terms): the
+    // built-in 4 plus any custom string the agent creates. We just sanitize
+    // the input — strip leading/trailing whitespace, cap length, and fall
+    // back to "general" when blank — instead of restricting to the enum.
+    const cat = sanitizeCategory(category);
     const id = randomUUID();
     const [created] = await db
       .insert(callScripts)
@@ -114,8 +128,8 @@ router.put("/scripts/:id", async (req, res) => {
     const update: Partial<typeof callScripts.$inferInsert> = { updatedAt: new Date() };
     if (typeof name === "string") update.name = name.trim();
     if (typeof content === "string") update.content = content;
-    if (typeof category === "string" && (SCRIPT_CATEGORIES as readonly string[]).includes(category)) {
-      update.category = category as ScriptCategory;
+    if (typeof category === "string") {
+      update.category = sanitizeCategory(category);
     }
     if (scope === "personal") update.teamId = null;
     if (scope === "team") {
