@@ -17,6 +17,7 @@ import CopyButton from "@/components/CopyButton";
 import { AtSign } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchMyProfile, type UserProfile } from "@/lib/api-users";
+import { buildScriptMergeMap, applyScriptMerge } from "@/lib/script-merge";
 import {
   useGetLead,
   getGetLeadQueryKey,
@@ -332,6 +333,11 @@ export default function LeadDetail({
     content: string;
     category?: string | null;
   } | null>(null);
+  // When a script is open we auto-fill its merge tags (e.g. {name},
+  // {coverage_amount}) with this lead's info. The agent can flip
+  // back to the original wording with this toggle if they want to
+  // see what fields would normally be substituted.
+  const [showRawScript, setShowRawScript] = useState(false);
   // All scripts the agent has access to. Filtered by lead freshness so
   // Fresh leads see Fresh-Call scripts at the top, and Aged leads see
   // Aged-Lead scripts at the top.
@@ -2024,7 +2030,12 @@ export default function LeadDetail({
           breaks in the original script display correctly. */}
       <Dialog
         open={!!viewingScript}
-        onOpenChange={(o) => !o && setViewingScript(null)}
+        onOpenChange={(o) => {
+          if (!o) {
+            setViewingScript(null);
+            setShowRawScript(false);
+          }
+        }}
       >
         <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col">
           <DialogHeader>
@@ -2033,25 +2044,73 @@ export default function LeadDetail({
               <span className="truncate">{viewingScript?.name}</span>
             </DialogTitle>
           </DialogHeader>
-          <div className="overflow-y-auto flex-1 -mx-6 px-6">
-            <pre className="whitespace-pre-wrap font-sans text-base leading-relaxed text-foreground">
-              {viewingScript?.content || "(This script has no content yet.)"}
-            </pre>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                if (viewingScript?.content) {
-                  void navigator.clipboard.writeText(viewingScript.content);
-                  toast({ title: "Script copied to clipboard" });
-                }
-              }}
-            >
-              Copy
-            </Button>
-            <Button onClick={() => setViewingScript(null)}>Close</Button>
-          </DialogFooter>
+          {(() => {
+            // Auto-fill merge tags ({name}, {coverage_amount}, etc.)
+            // with this lead's data so the agent can read the script
+            // verbatim. Falls back gracefully when fields are blank —
+            // unfilled tokens are left in place so it's obvious which
+            // info we're missing.
+            const raw = viewingScript?.content ?? "";
+            const map = lead ? buildScriptMergeMap(lead, profile) : {};
+            const { merged, replaced, missing } = applyScriptMerge(raw, map);
+            const display = showRawScript ? raw : merged;
+            const canMerge = replaced > 0 || missing.length > 0;
+            return (
+              <>
+                {canMerge && (
+                  <div className="flex items-center justify-between gap-3 -mt-1 mb-1 px-3 py-2 rounded-md bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200/70 dark:border-indigo-800/50 text-xs">
+                    <div className="flex items-center gap-2 flex-wrap text-indigo-900 dark:text-indigo-200">
+                      <Sparkles className="w-3.5 h-3.5 flex-shrink-0" />
+                      {showRawScript ? (
+                        <span>Showing original script with placeholders.</span>
+                      ) : (
+                        <span>
+                          Auto-filled with <span className="font-semibold">{lead?.name}</span>'s info
+                          {replaced > 0 && <> ({replaced} field{replaced === 1 ? "" : "s"})</>}
+                          {missing.length > 0 && (
+                            <span className="text-amber-700 dark:text-amber-300 ml-1">
+                              · {missing.length} missing: {missing.slice(0, 4).join(", ")}{missing.length > 4 ? "…" : ""}
+                            </span>
+                          )}
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowRawScript((v) => !v)}
+                      className="flex-shrink-0 text-[11px] font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 hover:underline"
+                      data-testid="script-toggle-raw"
+                    >
+                      {showRawScript ? "Show filled" : "Show raw"}
+                    </button>
+                  </div>
+                )}
+                <div className="overflow-y-auto flex-1 -mx-6 px-6">
+                  <pre className="whitespace-pre-wrap font-sans text-base leading-relaxed text-foreground">
+                    {display || "(This script has no content yet.)"}
+                  </pre>
+                </div>
+                <DialogFooter>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      if (display) {
+                        void navigator.clipboard.writeText(display);
+                        toast({
+                          title: showRawScript
+                            ? "Script copied to clipboard"
+                            : "Script copied with lead's info filled in",
+                        });
+                      }
+                    }}
+                  >
+                    Copy
+                  </Button>
+                  <Button onClick={() => { setViewingScript(null); setShowRawScript(false); }}>Close</Button>
+                </DialogFooter>
+              </>
+            );
+          })()}
         </DialogContent>
       </Dialog>
     </div>
