@@ -867,7 +867,13 @@ export default function LeadDetail({
               })()}
             </div>
             <p className="text-muted-foreground inline-flex items-center gap-1 flex-wrap">
-              <span>{lead.phone}</span>
+              <a
+                href={`tel:${lead.phone.replace(/[^\d+]/g, "")}`}
+                className="hover:text-primary hover:underline underline-offset-2"
+                data-testid="lead-phone-link"
+              >
+                {lead.phone}
+              </a>
               <CopyButton value={lead.phone} label="Phone" testId="copy-lead-phone" />
               {(lead as { email?: string | null }).email ? (
                 <>
