@@ -216,9 +216,15 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        {/* Stat tile */}
+        {/* Stat tile — clicking the tile jumps to the Pipeline page
+            so the agent can drill in from the at-a-glance summary. */}
         {stats && (
-          <div className="mx-3 mt-1 p-3 rounded-lg bg-sidebar-accent/60 border border-sidebar-border">
+          <Link
+            href="/pipeline"
+            className="block mx-3 mt-1 p-3 rounded-lg bg-sidebar-accent/60 border border-sidebar-border hover:bg-sidebar-accent hover:border-sidebar-primary/40 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-primary/50"
+            data-testid="stat-total-leads"
+            aria-label={`Total leads: ${stats.total}. Open Pipeline.`}
+          >
             <div className="flex items-baseline justify-between mb-2">
               <span className="text-xs text-sidebar-foreground/55">Total leads</span>
               <span className="font-display text-2xl text-sidebar-foreground leading-none">
@@ -243,7 +249,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 <span className="text-sidebar-foreground/60">{taskCount} tasks</span>
               </div>
             </div>
-          </div>
+          </Link>
         )}
 
         {/* Selected-day tile — mirrors the calendar's day cursor and
