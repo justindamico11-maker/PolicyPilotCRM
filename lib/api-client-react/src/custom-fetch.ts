@@ -360,7 +360,22 @@ export async function customFetch<T = unknown>(
 
   const requestInfo = { method, url: resolveUrl(input) };
 
-  const response = await fetch(input, { ...init, method, headers });
+  // We sometimes hit the Replit dev-proxy splash page ("Run this app to see
+  // the results here") when the API server is mid-restart. The proxy returns
+  // a 404 with an HTML body. Detect it, wait a moment, and retry once before
+  // bubbling up a clean error.
+  let response = await fetch(input, { ...init, method, headers });
+  if (await isProxySplash(response)) {
+    await new Promise((r) => setTimeout(r, 1500));
+    response = await fetch(input, { ...init, method, headers });
+    if (await isProxySplash(response)) {
+      throw new ApiError(
+        response,
+        "Server is still restarting — please try again in a moment.",
+        requestInfo,
+      );
+    }
+  }
 
   if (!response.ok) {
     const errorData = await parseErrorBody(response, method);
@@ -368,4 +383,21 @@ export async function customFetch<T = unknown>(
   }
 
   return (await parseSuccessBody(response, responseType, requestInfo)) as T;
+}
+
+/**
+ * Returns true (and consumes the body) if `response` looks like the Replit
+ * dev-proxy "no service listening" splash. Safe to call even on success
+ * responses — it only inspects HTML 404s.
+ */
+async function isProxySplash(response: Response): Promise<boolean> {
+  if (response.status !== 404) return false;
+  const ct = response.headers.get("content-type") ?? "";
+  if (!ct.includes("text/html")) return false;
+  try {
+    const body = await response.clone().text();
+    return body.includes("Run this app to see the results here");
+  } catch {
+    return false;
+  }
 }
