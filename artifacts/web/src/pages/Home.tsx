@@ -54,6 +54,7 @@ import {
 } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { useActivityPeriod, setActivityPeriod } from "@/lib/calendar-shared";
 import {
   fetchMyProfile,
   updateCommission,
@@ -890,7 +891,10 @@ function useActivityState() {
   const qc = useQueryClient();
   // Independent period from the sales section above so the agent can,
   // e.g., look at this month's sales but today's outreach activity.
-  const [period, setPeriod] = useState<Period>("day");
+  // Backed by a shared store so the sidebar's task count tracks this
+  // same window without prop drilling.
+  const period = useActivityPeriod();
+  const setPeriod = (p: Period) => setActivityPeriod(p);
   const queryInput = useMemo(() => ({ period }), [period]);
   const { data, isLoading } = useGetActivityDashboard(queryInput, {
     query: {

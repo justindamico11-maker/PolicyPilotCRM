@@ -19,9 +19,9 @@ import {
   Check,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { format, isSameDay, isToday } from "date-fns";
+import { format, isSameDay, isToday, startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
 import { cn } from "@/lib/utils";
-import { CATEGORY_STYLES, categorize, useSelectedDay } from "@/lib/calendar-shared";
+import { CATEGORY_STYLES, categorize, useSelectedDay, useActivityPeriod } from "@/lib/calendar-shared";
 import { customFetch, useGetPipelineStats, useListAppointments, getListAppointmentsQueryKey } from "@workspace/api-client-react";
 import { useUser, useClerk } from "@clerk/react";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -81,13 +81,44 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     },
   });
   const selectedDay = useSelectedDay();
+  // The Total leads tile's "tasks" count tracks the same window the
+  // user picked in the dashboard's Outreach Activity dropdown
+  // (Today / This Week / This Month). The label updates to match.
+  const period = useActivityPeriod();
+  const { taskWindow, taskWindowLabel } = useMemo(() => {
+    const now = new Date();
+    if (period === "week") {
+      return {
+        taskWindow: { start: startOfWeek(now, { weekStartsOn: 1 }), end: endOfWeek(now, { weekStartsOn: 1 }) },
+        taskWindowLabel: "this week",
+      };
+    }
+    if (period === "month") {
+      return {
+        taskWindow: { start: startOfMonth(now), end: endOfMonth(now) },
+        taskWindowLabel: "this month",
+      };
+    }
+    return {
+      taskWindow: { start: startOfDay(now), end: endOfDay(now) },
+      taskWindowLabel: "today",
+    };
+  }, [period]);
   const { apptCount, taskCount, dayAppts } = useMemo(() => {
     let apptCount = 0;
     let taskCount = 0;
     const dayAppts: typeof allAppts = [];
+    const winStart = taskWindow.start.getTime();
+    const winEnd = taskWindow.end.getTime();
     for (const a of allAppts) {
-      if (a.leadId) apptCount++;
-      else taskCount++;
+      const t = new Date(a.date).getTime();
+      if (a.leadId) {
+        apptCount++;
+      } else if (t >= winStart && t <= winEnd) {
+        // Tasks (leadless events) only count when they fall inside
+        // the window selected in the Outreach Activity dropdown.
+        taskCount++;
+      }
       // The sidebar "Selected day" tile mirrors whichever day is
       // currently focused on the calendar page (defaults to today).
       // It shows every event for that day — appointments and tasks —
@@ -100,7 +131,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
     );
     return { apptCount, taskCount, dayAppts };
-  }, [allAppts, selectedDay]);
+  }, [allAppts, selectedDay, taskWindow]);
 
   // ─── Reorderable nav ──────────────────────────────────────────
   // Persist the user's preferred order. We store hrefs (stable IDs)
@@ -203,7 +234,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 <span className="w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
                 <span className="text-sidebar-foreground/60">{apptCount} appts</span>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div
+                className="flex items-center gap-1.5"
+                title={`Tasks scheduled ${taskWindowLabel} (matches Outreach Activity window)`}
+                data-testid="stat-tasks"
+              >
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
                 <span className="text-sidebar-foreground/60">{taskCount} tasks</span>
               </div>

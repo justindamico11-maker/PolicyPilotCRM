@@ -72,3 +72,26 @@ export function useSelectedDay(): Date {
   const iso = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   return new Date(iso);
 }
+
+// ─── Shared "outreach activity period" store ──────────────────────
+// The dashboard's Outreach Activity dropdown (day / week / month)
+// also drives the "tasks" count in the sidebar's Total leads tile,
+// so both surfaces share one source of truth.
+export type ActivityPeriod = "day" | "week" | "month";
+let periodValue: ActivityPeriod = "day";
+const periodSubs = new Set<() => void>();
+const subscribePeriod = (cb: () => void) => {
+  periodSubs.add(cb);
+  return () => { periodSubs.delete(cb); };
+};
+const getPeriodSnapshot = () => periodValue;
+
+export function setActivityPeriod(p: ActivityPeriod) {
+  if (p === periodValue) return;
+  periodValue = p;
+  periodSubs.forEach((cb) => cb());
+}
+
+export function useActivityPeriod(): ActivityPeriod {
+  return useSyncExternalStore(subscribePeriod, getPeriodSnapshot, getPeriodSnapshot);
+}
