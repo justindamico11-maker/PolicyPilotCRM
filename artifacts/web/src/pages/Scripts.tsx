@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { customFetch } from "@workspace/api-client-react";
-import { Plus, Trash2, Upload, Users, User as UserIcon, FileText, Sparkles, Trash, ChevronDown, ChevronRight, Phone, Save, Copy, Check, Star } from "lucide-react";
+import { Plus, Trash2, Upload, Users, User as UserIcon, FileText, Sparkles, Trash, ChevronDown, ChevronRight, Phone, Save, Copy, Check, Star, GripVertical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -60,6 +60,41 @@ export default function ScriptsPage() {
     onSuccess: () => { refresh(); toast({ title: "Script deleted" }); },
     onError: () => toast({ title: "Failed to delete", variant: "destructive" }),
   });
+
+  // Drag-and-drop reorder. We track which row is being dragged and which
+  // group it started in so we can reject cross-group drops (the API
+  // requires the reordered ids to all share a category).
+  const [drag, setDrag] = useState<{ id: string; groupKey: string } | null>(null);
+  const reorderMut = useMutation({
+    mutationFn: (ids: string[]) =>
+      customFetch(`/api/scripts/reorder`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids }),
+      }),
+    onSuccess: () => refresh(),
+    onError: (e: unknown) => {
+      const msg = e instanceof Error ? e.message : "Reorder failed";
+      toast({ title: msg, variant: "destructive" });
+      refresh();
+    },
+  });
+  function reorderWithinGroup(
+    groupKey: string,
+    items: Script[],
+    fromId: string,
+    toId: string,
+  ) {
+    if (fromId === toId) return;
+    const fromIdx = items.findIndex((s) => s.id === fromId);
+    const toIdx = items.findIndex((s) => s.id === toId);
+    if (fromIdx < 0 || toIdx < 0) return;
+    const next = items.slice();
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved!);
+    reorderMut.mutate(next.map((s) => s.id));
+    void groupKey;
+  }
 
   return (
     <div className="p-6 max-w-5xl mx-auto">
@@ -133,11 +168,37 @@ export default function ScriptsPage() {
                   .filter((c): c is string => !!c && !BUILT_IN.has(c)),
               ),
             ).sort((a, b) => a.localeCompare(b));
-            const renderRow = (s: Script) => (
+            // A group is reorderable when every script in it shares the
+            // same category (the API requires this). Objection scripts
+            // are gathered by name prefix across categories, so they're
+            // not reorderable today.
+            const renderRow = (
+              s: Script,
+              groupKey: string,
+              groupItems: Script[],
+              reorderable: boolean,
+            ) => (
               <ScriptRow
                 key={s.id}
                 script={s}
                 knownCustomCategories={knownCustomCategories}
+                draggable={reorderable}
+                isDragging={drag?.id === s.id}
+                onDragStartRow={() => setDrag({ id: s.id, groupKey })}
+                onDragEndRow={() => setDrag(null)}
+                onDropOnRow={() => {
+                  if (!drag) return;
+                  if (drag.groupKey !== groupKey) {
+                    toast({
+                      title: "Drag scripts within the same category only",
+                      variant: "destructive",
+                    });
+                    setDrag(null);
+                    return;
+                  }
+                  reorderWithinGroup(groupKey, groupItems, drag.id, s.id);
+                  setDrag(null);
+                }}
                 onDelete={() => {
                   if (confirm(`Delete "${s.name}"?`)) del.mutate(s.id);
                 }}
@@ -284,7 +345,19 @@ export default function ScriptsPage() {
                         No scripts in this category yet — click + to add one.
                       </div>
                     ) : (
-                      g.items.map(renderRow)
+                      (() => {
+                        // Reorderable when every row in the group shares a
+                        // single category (e.g. fresh, aged, custom). The
+                        // Objections bucket mixes categories so it's
+                        // intentionally drag-disabled.
+                        const cats = new Set(
+                          g.items.map((s) => s.category ?? "general"),
+                        );
+                        const reorderable = cats.size === 1;
+                        return g.items.map((s) =>
+                          renderRow(s, g.key, g.items, reorderable),
+                        );
+                      })()
                     )}
                   </CategoryGroup>
                 ))}
@@ -505,6 +578,11 @@ type ParsedScript = {
 function ScriptRow({
   script,
   knownCustomCategories,
+  draggable = false,
+  isDragging = false,
+  onDragStartRow,
+  onDragEndRow,
+  onDropOnRow,
   onDelete,
   onSaved,
 }: {
@@ -512,6 +590,13 @@ function ScriptRow({
   /** Custom categories already used elsewhere — surfaced as picker
    *  options so the user doesn't have to re-type the name. */
   knownCustomCategories: string[];
+  /** When true, render a drag handle and wire HTML5 DnD events so the
+   *  parent can reorder rows within the group. */
+  draggable?: boolean;
+  isDragging?: boolean;
+  onDragStartRow?: () => void;
+  onDragEndRow?: () => void;
+  onDropOnRow?: () => void;
   onDelete: () => void;
   onSaved: () => void;
 }) {
@@ -555,9 +640,48 @@ function ScriptRow({
   });
 
   return (
-    <div className="bg-card border rounded-xl overflow-hidden">
+    <div
+      className={`bg-card border rounded-xl overflow-hidden transition-opacity ${
+        isDragging ? "opacity-40" : ""
+      }`}
+      // Row-level drop target: the user can drop on the header *or* on
+      // the expanded body and it'll insert before this row.
+      onDragOver={(e) => {
+        if (!draggable) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+      }}
+      onDrop={(e) => {
+        if (!draggable) return;
+        e.preventDefault();
+        onDropOnRow?.();
+      }}
+    >
       {/* Header — click anywhere to expand; trash button on the right deletes */}
       <div className="w-full flex items-center gap-2 pr-2 hover:bg-muted/40 transition-colors">
+        {draggable && (
+          <button
+            type="button"
+            // The handle is the only draggable element so the rest of the
+            // row stays clickable for expand/collapse without surprise
+            // drags. We stop propagation so clicking the grip doesn't
+            // also toggle the row open.
+            draggable
+            onDragStart={(e) => {
+              // Required for Firefox to actually start the drag.
+              e.dataTransfer.effectAllowed = "move";
+              e.dataTransfer.setData("text/plain", script.id);
+              onDragStartRow?.();
+            }}
+            onDragEnd={() => onDragEndRow?.()}
+            onClick={(e) => e.stopPropagation()}
+            className="pl-2 pr-1 py-3 text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing"
+            title="Drag to reorder"
+            aria-label="Drag to reorder"
+          >
+            <GripVertical className="w-4 h-4" />
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}

@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { eq, and, or, isNull, asc, inArray } from "drizzle-orm";
+import { eq, and, or, isNull, asc, inArray, sql } from "drizzle-orm";
 import { db, callScripts, SCRIPT_CATEGORIES } from "@workspace/db";
 import type { ScriptCategory } from "@workspace/db";
 import { randomUUID } from "crypto";
@@ -52,7 +52,10 @@ router.get("/scripts", async (req, res) => {
       .select()
       .from(callScripts)
       .where(or(...conditions))
-      .orderBy(asc(callScripts.createdAt));
+      // Manual ordering first, then createdAt as a stable tiebreaker so
+      // existing scripts (sortOrder=0 default) keep their original order
+      // until the user explicitly drags them.
+      .orderBy(asc(callScripts.sortOrder), asc(callScripts.createdAt));
     res.json(rows.map((r) => ({
       ...r,
       scope: r.teamId ? "team" : "personal",
@@ -90,6 +93,14 @@ router.post("/scripts", async (req, res) => {
     // back to "general" when blank — instead of restricting to the enum.
     const cat = sanitizeCategory(category);
     const id = randomUUID();
+    // Append to the end of the category so newly-created scripts don't
+    // jump to the top of the list. Other agents on the same team can race
+    // here, but worst case two scripts share an order int and fall back
+    // to createdAt for tiebreaking — harmless.
+    const [{ next: nextOrder } = { next: 0 }] = await db
+      .select({ next: sql<number>`COALESCE(MAX(${callScripts.sortOrder}), -1) + 1` })
+      .from(callScripts)
+      .where(and(eq(callScripts.ownerUserId, userId), eq(callScripts.category, cat)));
     const [created] = await db
       .insert(callScripts)
       .values({
@@ -99,6 +110,7 @@ router.post("/scripts", async (req, res) => {
         name: name.trim(),
         content: content ?? "",
         category: cat,
+        sortOrder: nextOrder ?? 0,
       })
       .returning();
     res.json({ ...created, scope: created!.teamId ? "team" : "personal" });
@@ -199,6 +211,57 @@ router.post("/scripts/:id/primary", async (req, res) => {
   } catch (err) {
     req.log.error({ err }, "Failed to set primary script");
     res.status(500).json({ error: "Failed to set primary script" });
+  }
+});
+
+/**
+ * Reorder scripts within a single (owner, category) group. Body:
+ *   { ids: string[] }   // the new order, top-to-bottom
+ *
+ * Every id must belong to the calling user and share the same category;
+ * otherwise the request is rejected. Other scripts in the category are
+ * left alone (their positions are preserved relative to each other but
+ * pushed below the supplied list, since we assign 0..n-1 to the listed
+ * ids in a transaction).
+ */
+router.post("/scripts/reorder", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    const ids = Array.isArray(req.body?.ids) ? (req.body.ids as unknown[]) : [];
+    if (ids.length === 0 || !ids.every((x) => typeof x === "string")) {
+      res.status(400).json({ error: "ids must be a non-empty string[]" });
+      return;
+    }
+    const stringIds = ids as string[];
+    const rows = await db
+      .select()
+      .from(callScripts)
+      .where(inArray(callScripts.id, stringIds));
+    if (rows.length !== stringIds.length) {
+      res.status(404).json({ error: "One or more scripts not found" });
+      return;
+    }
+    if (rows.some((r) => r.ownerUserId !== userId)) {
+      res.status(403).json({ error: "You can only reorder scripts you own" });
+      return;
+    }
+    const cats = new Set(rows.map((r) => r.category));
+    if (cats.size !== 1) {
+      res.status(400).json({ error: "All scripts must be in the same category" });
+      return;
+    }
+    await db.transaction(async (tx) => {
+      for (let i = 0; i < stringIds.length; i++) {
+        await tx
+          .update(callScripts)
+          .set({ sortOrder: i, updatedAt: new Date() })
+          .where(eq(callScripts.id, stringIds[i]!));
+      }
+    });
+    res.json({ success: true });
+  } catch (err) {
+    req.log.error({ err }, "Failed to reorder scripts");
+    res.status(500).json({ error: "Failed to reorder scripts" });
   }
 });
 

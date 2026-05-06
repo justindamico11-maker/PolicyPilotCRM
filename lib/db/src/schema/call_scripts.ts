@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, index, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, index, boolean, integer } from "drizzle-orm/pg-core";
 
 export const SCRIPT_CATEGORIES = [
   "general",
@@ -22,6 +22,10 @@ export const callScripts = pgTable(
     // one row per (owner_user_id, category) should be primary at a time;
     // enforced at the route layer rather than via a partial unique index.
     isPrimary: boolean("is_primary").default(false).notNull(),
+    // Manual ordering within a (owner, category) group. Lower values
+    // render first; ties fall back to createdAt. Set automatically when
+    // a script is created (max+1) and updated by the reorder endpoint.
+    sortOrder: integer("sort_order").default(0).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
