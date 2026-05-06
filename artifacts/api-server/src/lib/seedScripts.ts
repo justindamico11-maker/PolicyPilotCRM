@@ -3,7 +3,7 @@
  * to send the moment they bulk-text leads. Idempotent: only inserts a script
  * for a given category if the user doesn't already own one.
  */
-import { eq, and } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db, callScripts } from "@workspace/db";
 import { randomUUID } from "crypto";
 
@@ -25,20 +25,21 @@ const DEFAULTS = [
   },
 ] as const;
 
-/** Ensure the user has one default script per category that doesn't yet exist. */
+/**
+ * Seed the default scripts ONLY for a brand-new agent who has zero scripts at
+ * all. Once the agent has at least one script (default, imported, or
+ * hand-written), we never re-seed — otherwise deleting a default would just
+ * make it reappear on the next page load.
+ */
 export async function seedDefaultScripts(userId: string): Promise<void> {
+  const [anyExisting] = await db
+    .select({ id: callScripts.id })
+    .from(callScripts)
+    .where(eq(callScripts.ownerUserId, userId))
+    .limit(1);
+  if (anyExisting) return;
+
   for (const def of DEFAULTS) {
-    const [existing] = await db
-      .select({ id: callScripts.id })
-      .from(callScripts)
-      .where(
-        and(
-          eq(callScripts.ownerUserId, userId),
-          eq(callScripts.category, def.category),
-        ),
-      )
-      .limit(1);
-    if (existing) continue;
     await db.insert(callScripts).values({
       id: randomUUID(),
       ownerUserId: userId,
