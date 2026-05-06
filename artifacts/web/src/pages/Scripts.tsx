@@ -173,20 +173,20 @@ function BulkImportDialog({
 }) {
   const { toast } = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
+  const [mode, setMode] = useState<"file" | "link">("file");
+  const [link, setLink] = useState("");
   const [parsing, setParsing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [parsed, setParsed] = useState<ParsedScript[] | null>(null);
   const [aiUsed, setAiUsed] = useState(true);
 
-  async function handleFile(file: File) {
+  async function runParse(body: FormData) {
     setParsing(true);
     try {
-      const fd = new FormData();
-      fd.append("file", file);
       const result = await customFetch<{
         scripts: Array<{ name: string; content: string; category: string }>;
         aiUsed: boolean;
-      }>(`/api/scripts/parse-doc`, { method: "POST", body: fd });
+      }>(`/api/scripts/parse-doc`, { method: "POST", body });
       setAiUsed(result.aiUsed);
       setParsed(
         result.scripts.map((s) => ({ ...s, selected: true, scope: "personal" })),
@@ -197,6 +197,20 @@ function BulkImportDialog({
     } finally {
       setParsing(false);
     }
+  }
+
+  async function handleFile(file: File) {
+    const fd = new FormData();
+    fd.append("file", file);
+    await runParse(fd);
+  }
+
+  async function handleLink() {
+    const trimmed = link.trim();
+    if (!trimmed) return;
+    const fd = new FormData();
+    fd.append("url", trimmed);
+    await runParse(fd);
   }
 
   async function handleSaveAll() {
@@ -258,33 +272,96 @@ function BulkImportDialog({
         </DialogHeader>
 
         {!parsed ? (
-          <div className="py-10 text-center space-y-4">
-            <div
-              onClick={() => !parsing && fileRef.current?.click()}
-              className="border-2 border-dashed rounded-xl p-10 cursor-pointer hover:bg-muted/30 transition-colors"
-            >
-              <Upload className="w-10 h-10 mx-auto text-muted-foreground/60 mb-3" />
-              <p className="text-sm font-medium text-foreground">
-                {parsing ? "Reading your document…" : "Click to choose a file"}
-              </p>
-              <p className="text-xs text-muted-foreground mt-1">
-                .docx, .pdf, .txt · Up to 10 MB
-              </p>
+          <div className="py-6 space-y-4">
+            {/* Pick between uploading a file and pasting a Google Doc link. */}
+            <div className="flex items-center gap-1 rounded-lg bg-muted p-1 text-xs w-fit mx-auto">
+              <button
+                type="button"
+                onClick={() => setMode("file")}
+                className={cn(
+                  "px-3 py-1.5 rounded-md transition-colors",
+                  mode === "file"
+                    ? "bg-background text-foreground shadow-sm font-medium"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                Upload file
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode("link")}
+                className={cn(
+                  "px-3 py-1.5 rounded-md transition-colors",
+                  mode === "link"
+                    ? "bg-background text-foreground shadow-sm font-medium"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                Paste Google Doc link
+              </button>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Tip: in Google Docs, choose <strong>File → Download → Microsoft Word (.docx)</strong>.
-            </p>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".txt,.pdf,.docx,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) handleFile(f);
-                e.target.value = "";
-              }}
-            />
+
+            {mode === "file" ? (
+              <div className="text-center space-y-3">
+                <div
+                  onClick={() => !parsing && fileRef.current?.click()}
+                  className="border-2 border-dashed rounded-xl p-10 cursor-pointer hover:bg-muted/30 transition-colors"
+                >
+                  <Upload className="w-10 h-10 mx-auto text-muted-foreground/60 mb-3" />
+                  <p className="text-sm font-medium text-foreground">
+                    {parsing ? "Reading your document…" : "Click to choose a file"}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    .docx, .pdf, .txt · Up to 10 MB
+                  </p>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Tip: in Google Docs, choose <strong>File → Download → Microsoft Word (.docx)</strong>.
+                </p>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept=".txt,.pdf,.docx,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleFile(f);
+                    e.target.value = "";
+                  }}
+                />
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div>
+                  <Label className="text-xs text-muted-foreground">Google Doc URL</Label>
+                  <Input
+                    value={link}
+                    onChange={(e) => setLink(e.target.value)}
+                    placeholder="https://docs.google.com/document/d/…/edit"
+                    disabled={parsing}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && link.trim() && !parsing) handleLink();
+                    }}
+                  />
+                </div>
+                <div className="rounded-lg bg-muted/40 border p-3 text-xs text-muted-foreground space-y-1">
+                  <p className="font-medium text-foreground">The doc must be set to "Anyone with the link can view".</p>
+                  <p>
+                    In Google Docs: <strong>Share</strong> → under <strong>General access</strong> change
+                    "Restricted" to <strong>"Anyone with the link"</strong> → Viewer.
+                  </p>
+                  <p>For private docs, use the Upload tab instead and download as .docx.</p>
+                </div>
+                <div className="flex justify-end">
+                  <Button
+                    onClick={handleLink}
+                    disabled={parsing || !link.trim()}
+                  >
+                    {parsing ? "Reading…" : "Import from link"}
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <div className="flex-1 overflow-y-auto -mx-6 px-6 space-y-3">

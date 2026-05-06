@@ -209,28 +209,69 @@ router.post("/scripts/upload", upload.single("file"), async (req, res) => {
  * sections (Opening, Discovery, Objection responses, Closing, etc.)
  * — each becomes its own script row.
  */
+/**
+ * Pull text from a publicly-shared Google Doc URL.
+ * Requires the doc to be set to "Anyone with the link can view" — we fetch
+ * the public plain-text export endpoint (no OAuth needed in that case).
+ * Returns null if the URL doesn't look like a Google Doc we can read.
+ */
+async function fetchGoogleDocText(rawUrl: string): Promise<{ text: string; filename: string } | null> {
+  // Pull the doc ID out of the typical URL forms:
+  //   https://docs.google.com/document/d/<ID>/edit
+  //   https://docs.google.com/document/d/<ID>/edit?usp=sharing
+  //   https://docs.google.com/document/u/0/d/<ID>/...
+  const match = rawUrl.match(/\/document\/(?:u\/\d+\/)?d\/([a-zA-Z0-9_-]+)/);
+  if (!match) return null;
+  const docId = match[1]!;
+  const exportUrl = `https://docs.google.com/document/d/${docId}/export?format=txt`;
+  const r = await fetch(exportUrl, { redirect: "follow" });
+  if (!r.ok) return null;
+  // Google returns HTML (a sign-in page) when the doc isn't public.
+  const ct = r.headers.get("content-type") ?? "";
+  if (ct.includes("text/html")) return null;
+  const text = await r.text();
+  return { text, filename: `Google Doc ${docId.slice(0, 8)}` };
+}
+
 router.post("/scripts/parse-doc", upload.single("file"), async (req, res) => {
   try {
     const file = req.file;
-    if (!file) { res.status(400).json({ error: "No file uploaded" }); return; }
+    const url = typeof req.body?.url === "string" ? req.body.url.trim() : "";
+    if (!file && !url) { res.status(400).json({ error: "Provide a file or a URL." }); return; }
 
-    // 1) Extract raw text using the same logic as /scripts/upload.
-    const lower = file.originalname.toLowerCase();
+    // 1) Extract raw text — either from the uploaded file or by fetching
+    //    a publicly-shared Google Doc URL.
     let text = "";
-    if (lower.endsWith(".txt") || file.mimetype.startsWith("text/")) {
-      text = file.buffer.toString("utf8");
-    } else if (lower.endsWith(".docx") || file.mimetype.includes("officedocument")) {
-      const result = await mammoth.extractRawText({ buffer: file.buffer });
-      text = result.value;
-    } else if (lower.endsWith(".pdf") || file.mimetype === "application/pdf") {
-      // @ts-expect-error pdf-parse has no @types package
-      const mod = await import("pdf-parse");
-      const pdfParse: (b: Buffer) => Promise<{ text: string }> = mod?.default ?? mod;
-      const result = await pdfParse(file.buffer);
-      text = result.text;
+    let originalName = "Imported scripts";
+    if (file) {
+      originalName = file.originalname;
+      const lower = file.originalname.toLowerCase();
+      if (lower.endsWith(".txt") || file.mimetype.startsWith("text/")) {
+        text = file.buffer.toString("utf8");
+      } else if (lower.endsWith(".docx") || file.mimetype.includes("officedocument")) {
+        const result = await mammoth.extractRawText({ buffer: file.buffer });
+        text = result.value;
+      } else if (lower.endsWith(".pdf") || file.mimetype === "application/pdf") {
+        // @ts-expect-error pdf-parse has no @types package
+        const mod = await import("pdf-parse");
+        const pdfParse: (b: Buffer) => Promise<{ text: string }> = mod?.default ?? mod;
+        const result = await pdfParse(file.buffer);
+        text = result.text;
+      } else {
+        res.status(400).json({ error: "Unsupported file type. Export your Google Doc as .docx, .pdf, or .txt." });
+        return;
+      }
     } else {
-      res.status(400).json({ error: "Unsupported file type. Export your Google Doc as .docx, .pdf, or .txt." });
-      return;
+      const fetched = await fetchGoogleDocText(url);
+      if (!fetched) {
+        res.status(400).json({
+          error:
+            "Couldn't read that link. Make sure it's a Google Doc URL set to 'Anyone with the link can view' (Share → General access).",
+        });
+        return;
+      }
+      text = fetched.text;
+      originalName = fetched.filename;
     }
     text = text.trim();
     if (!text) { res.status(400).json({ error: "The document appears to be empty." }); return; }
@@ -244,7 +285,7 @@ router.post("/scripts/parse-doc", upload.single("file"), async (req, res) => {
       // agent can still import something useful.
       res.json({
         scripts: [{
-          name: file.originalname.replace(/\.[^.]+$/, ""),
+          name: originalName.replace(/\.[^.]+$/, ""),
           content: text,
           category: "general",
         }],
@@ -296,7 +337,7 @@ Rules:
 
     if (cleaned.length === 0) {
       cleaned.push({
-        name: file.originalname.replace(/\.[^.]+$/, ""),
+        name: originalName.replace(/\.[^.]+$/, ""),
         content: text,
         category: "general",
       });
