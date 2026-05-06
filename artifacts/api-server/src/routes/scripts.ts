@@ -269,9 +269,29 @@ router.post("/scripts/parse-doc", upload.single("file"), async (req, res) => {
     text = text.trim();
     if (!text) { res.status(400).json({ error: "The document appears to be empty." }); return; }
 
-    // 2) Ask GPT to split into named scripts. Hard-cap text length to keep
-    //    the prompt cheap; the first ~24k chars covers a long Google Doc.
-    const truncated = text.length > 24000 ? text.slice(0, 24000) : text;
+    // 2) Ask GPT to split into named scripts. We chunk long documents so the
+    //    bottom of a long Google Doc isn't lost. ~40k chars per chunk
+    //    (~10k tokens) keeps each request comfortably under model limits and
+    //    leaves plenty of room for the JSON output.
+    const CHUNK = 40000;
+    const chunks: string[] = [];
+    if (text.length <= CHUNK) {
+      chunks.push(text);
+    } else {
+      // Try to split on blank lines so we don't cut a script in half.
+      let remaining = text;
+      while (remaining.length > 0) {
+        if (remaining.length <= CHUNK) { chunks.push(remaining); break; }
+        const slice = remaining.slice(0, CHUNK);
+        const breakAt = Math.max(
+          slice.lastIndexOf("\n\n"),
+          slice.lastIndexOf("\n"),
+        );
+        const cut = breakAt > CHUNK * 0.5 ? breakAt : CHUNK;
+        chunks.push(remaining.slice(0, cut));
+        remaining = remaining.slice(cut).replace(/^\s+/, "");
+      }
+    }
     const client = openaiClient();
     if (!client) {
       // No AI available — return the whole doc as a single script so the
@@ -292,7 +312,7 @@ Rules:
 - Identify each separate script, section, or objection response as its own item.
 - A "script" is a chunk an agent would read or follow during one call/text scenario (Opening, Discovery, Objection: "I already have coverage", Closing, Voicemail, Follow-up text, etc.).
 - Give every item a short, specific name (Title Case, max ~60 chars). Don't reuse names.
-- Preserve the original wording inside content. Keep formatting (line breaks, bullets) when present.
+- Preserve the original wording inside content VERBATIM. Do NOT summarize, paraphrase, condense, shorten, or omit anything. Every line of the source must end up inside exactly one script's content. Keep formatting (line breaks, bullets) intact.
 - IMPORTANT — to make the script work with our live AI call coach, REWRITE any literal lead names or details into placeholders the coach will substitute at call time. Use these exact tokens:
     {first_name}, {last_name}, {name}, {phone}, {email}, {address},
     {mortgage_company}, {loan_amount}, {beneficiary}, {beneficiary_relationship},
@@ -305,18 +325,26 @@ Rules:
     type ParsedScript = { name: string; content: string; category?: string };
     let scripts: ParsedScript[] = [];
     try {
-      const completion = await client.chat.completions.create({
-        model: "gpt-4o-mini",
-        temperature: 0.2,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: sysPrompt },
-          { role: "user", content: truncated },
-        ],
-      });
-      const raw = completion.choices[0]?.message?.content ?? "{}";
-      const parsed = JSON.parse(raw) as { scripts?: ParsedScript[] };
-      scripts = Array.isArray(parsed.scripts) ? parsed.scripts : [];
+      // Run each chunk through the splitter and concatenate results so we
+      // never lose the tail of a long doc.
+      for (let i = 0; i < chunks.length; i++) {
+        const partNote = chunks.length > 1
+          ? `\n\n(This is part ${i + 1} of ${chunks.length} of the document. Split only what's in this part.)`
+          : "";
+        const completion = await client.chat.completions.create({
+          model: "gpt-4o-mini",
+          temperature: 0.2,
+          max_tokens: 16000,
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: sysPrompt + partNote },
+            { role: "user", content: chunks[i]! },
+          ],
+        });
+        const raw = completion.choices[0]?.message?.content ?? "{}";
+        const parsed = JSON.parse(raw) as { scripts?: ParsedScript[] };
+        if (Array.isArray(parsed.scripts)) scripts.push(...parsed.scripts);
+      }
     } catch (err) {
       req.log.warn({ err }, "AI script split failed — returning single script");
     }
