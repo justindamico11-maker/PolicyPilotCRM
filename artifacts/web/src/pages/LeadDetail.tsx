@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useLocation } from "wouter";
-import { ArrowLeft, Phone, MessageSquare, Calendar, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles, Clock, Pencil, Check, CheckCircle2, XCircle, Loader2, Tag } from "lucide-react";
+import { ArrowLeft, Phone, MessageSquare, Calendar, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles, Clock, Pencil, Check, CheckCircle2, XCircle, Loader2, Tag, FileText, Maximize2, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -307,6 +307,29 @@ export default function LeadDetail() {
 
   const [newNote, setNewNote] = useState("");
   const [newNoteMentionIds, setNewNoteMentionIds] = useState<string[]>([]);
+  // Script reader: when a script is open, show its full content in a
+  // big modal so the agent can read it comfortably while on a call.
+  const [viewingScript, setViewingScript] = useState<{
+    id: string;
+    name: string;
+    content: string;
+    category?: string | null;
+  } | null>(null);
+  // All scripts the agent has access to. Filtered by lead freshness so
+  // Fresh leads see Fresh-Call scripts at the top, and Aged leads see
+  // Aged-Lead scripts at the top.
+  const { data: allScripts = [] } = useQuery({
+    queryKey: ["scripts"],
+    queryFn: () =>
+      customFetch<Array<{
+        id: string;
+        name: string;
+        content: string;
+        category?: string | null;
+        scope: "personal" | "team";
+      }>>(`/api/scripts`),
+  });
+
   const [smsMsg, setSmsMsg] = useState("");
   const [smsOpen, setSmsOpen] = useState(false);
   // Per-message channel override; defaults to the user's saved preference
@@ -948,6 +971,133 @@ export default function LeadDetail() {
           <Phone className="w-4 h-4 text-violet-600 dark:text-violet-300 group-hover:translate-x-0.5 transition-transform" />
         </div>
       </button>
+
+      {/* Call Scripts — quick-access reading panel tailored to this lead.
+          The lead's freshness label (Fresh / Aged) selects which group
+          appears expanded by default. Tapping any script opens it in a
+          big readable modal so the agent can follow along on a call. */}
+      {(() => {
+        const isAged = (lead.freshness ?? "fresh") === "aged";
+        // Bucket the scripts the same way the Scripts page does: fresh,
+        // aged, objections (by name prefix), auto-reply, then customs.
+        const fresh: typeof allScripts = [];
+        const aged: typeof allScripts = [];
+        const objections: typeof allScripts = [];
+        const autoReply: typeof allScripts = [];
+        const others: typeof allScripts = [];
+        for (const s of allScripts) {
+          if (/^\s*objection\b/i.test(s.name)) objections.push(s);
+          else if (s.category === "fresh_outreach") fresh.push(s);
+          else if (s.category === "aged_outreach") aged.push(s);
+          else if (s.category === "auto_reply_system") autoReply.push(s);
+          else others.push(s);
+        }
+        const primaryGroup = isAged
+          ? { label: "Aged Lead Scripts", items: aged, accent: "amber" as const }
+          : { label: "Fresh Call Scripts", items: fresh, accent: "emerald" as const };
+        const secondary = isAged
+          ? { label: "Fresh Call Scripts", items: fresh }
+          : { label: "Aged Lead Scripts", items: aged };
+        const totalRelevant =
+          primaryGroup.items.length + secondary.items.length + objections.length + autoReply.length + others.length;
+        if (totalRelevant === 0) return null;
+        const accentClass =
+          primaryGroup.accent === "emerald"
+            ? "border-emerald-300 bg-emerald-50/60 dark:bg-emerald-950/20 dark:border-emerald-900"
+            : "border-amber-300 bg-amber-50/60 dark:bg-amber-950/20 dark:border-amber-900";
+        const ScriptButton = (s: (typeof allScripts)[number]) => (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => setViewingScript(s)}
+            className="w-full flex items-center gap-2 px-3 py-2 text-left rounded-lg border bg-card hover:bg-muted/60 transition-colors group"
+            data-testid={`open-script-${s.id}`}
+            title="Open script in a bigger reader"
+          >
+            <FileText className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+            <span className="text-sm text-foreground truncate flex-1">{s.name}</span>
+            <Maximize2 className="w-3.5 h-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
+          </button>
+        );
+        return (
+          <div className={`rounded-xl border p-4 mb-4 ${accentClass}`}>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <FileText className="w-4 h-4" />
+                Call Scripts for this lead
+                <span className="text-[10px] font-medium uppercase tracking-wider px-1.5 py-0.5 rounded bg-background/70 border text-muted-foreground">
+                  {isAged ? "Aged" : "Fresh"}
+                </span>
+              </h3>
+            </div>
+            <p className="text-xs text-muted-foreground mb-3">
+              Recommended for {isAged ? "an aged lead" : "a fresh lead"}. Tap any script to open it in a big, easy-to-read window.
+            </p>
+            {/* Primary group — matches the lead's freshness. */}
+            <div className="mb-3">
+              <Label className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1.5 block">
+                {primaryGroup.label} ({primaryGroup.items.length})
+              </Label>
+              {primaryGroup.items.length === 0 ? (
+                <p className="text-xs italic text-muted-foreground px-1">
+                  No {primaryGroup.label.toLowerCase()} yet — add some on the Scripts page.
+                </p>
+              ) : (
+                <div className="space-y-1.5">{primaryGroup.items.map(ScriptButton)}</div>
+              )}
+            </div>
+            {/* Other relevant scripts collapsed into a details element so
+                the panel stays compact. */}
+            {(secondary.items.length > 0 ||
+              objections.length > 0 ||
+              autoReply.length > 0 ||
+              others.length > 0) && (
+              <details className="group">
+                <summary className="cursor-pointer list-none text-xs font-medium text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
+                  <ChevronRight className="w-3.5 h-3.5 transition-transform group-open:rotate-90" />
+                  Show other scripts (
+                  {secondary.items.length + objections.length + autoReply.length + others.length}
+                  )
+                </summary>
+                <div className="mt-2 space-y-3">
+                  {secondary.items.length > 0 && (
+                    <div>
+                      <Label className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1.5 block">
+                        {secondary.label} ({secondary.items.length})
+                      </Label>
+                      <div className="space-y-1.5">{secondary.items.map(ScriptButton)}</div>
+                    </div>
+                  )}
+                  {objections.length > 0 && (
+                    <div>
+                      <Label className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1.5 block">
+                        Objection Rebuttals ({objections.length})
+                      </Label>
+                      <div className="space-y-1.5">{objections.map(ScriptButton)}</div>
+                    </div>
+                  )}
+                  {autoReply.length > 0 && (
+                    <div>
+                      <Label className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1.5 block">
+                        Auto-Reply Prompts ({autoReply.length})
+                      </Label>
+                      <div className="space-y-1.5">{autoReply.map(ScriptButton)}</div>
+                    </div>
+                  )}
+                  {others.length > 0 && (
+                    <div>
+                      <Label className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1.5 block">
+                        Other ({others.length})
+                      </Label>
+                      <div className="space-y-1.5">{others.map(ScriptButton)}</div>
+                    </div>
+                  )}
+                </div>
+              </details>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Status toggles — color-coded outcome the agent sets the moment they
           know how the lead landed. Tap the active one again to clear. Each
@@ -1832,6 +1982,43 @@ export default function LeadDetail() {
             >
               {markSaleMut.isPending ? "Saving..." : saleStatus === "sold" ? "Mark Sold" : "Mark Cancelled"}
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Script reader — opens any chosen script in a roomy modal so the
+          agent can read it comfortably mid-call without squinting at a
+          row in the side panel. Whitespace is preserved so paragraph
+          breaks in the original script display correctly. */}
+      <Dialog
+        open={!!viewingScript}
+        onOpenChange={(o) => !o && setViewingScript(null)}
+      >
+        <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 pr-8">
+              <FileText className="w-5 h-5 text-muted-foreground flex-shrink-0" />
+              <span className="truncate">{viewingScript?.name}</span>
+            </DialogTitle>
+          </DialogHeader>
+          <div className="overflow-y-auto flex-1 -mx-6 px-6">
+            <pre className="whitespace-pre-wrap font-sans text-base leading-relaxed text-foreground">
+              {viewingScript?.content || "(This script has no content yet.)"}
+            </pre>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (viewingScript?.content) {
+                  void navigator.clipboard.writeText(viewingScript.content);
+                  toast({ title: "Script copied to clipboard" });
+                }
+              }}
+            >
+              Copy
+            </Button>
+            <Button onClick={() => setViewingScript(null)}>Close</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
