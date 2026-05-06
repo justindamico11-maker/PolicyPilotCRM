@@ -387,10 +387,37 @@ export default function LeadDetail() {
     qc.invalidateQueries({ queryKey: getGetPipelineStatsQueryKey() });
   };
 
+  /** Stage and Outcome are paired — picking a stage that implies an outcome
+   *  (Closed Won → Sold, Not Interested → Dead) flips the outcome too, and
+   *  moving back to a working stage clears any terminal outcome. */
   const changeStage = (stage: string) => {
+    const cur = ((lead as unknown as { status?: LeadStatus | null }).status ?? null) as LeadStatus | null;
+    if (stage === "Closed Won") {
+      // Need a premium amount — route through the same dialog the Outcome
+      // button uses so the dashboard sees the sale.
+      if (cur !== "sold" && cur !== "cancelled") {
+        const existingCents = (lead as unknown as { annualPremiumCents?: number | null }).annualPremiumCents;
+        setSalePremium(existingCents != null ? String(existingCents / 100) : "");
+        setSaleStatus("sold");
+        setSaleOpen(true);
+        return;
+      }
+    }
+    let nextStatus: LeadStatus | null | undefined;
+    if (stage === "Not Interested" && cur !== "dead") {
+      nextStatus = "dead";
+    } else if (stage !== "Closed Won" && stage !== "Not Interested" &&
+               (cur === "sold" || cur === "dead" || cur === "cancelled")) {
+      nextStatus = null;
+    }
     updateMut.mutate(
-      { id: id!, data: { stage: stage as any } },
-      { onSuccess: invalidate }
+      { id: id!, data: { stage: stage as any, ...(nextStatus !== undefined ? { status: nextStatus } : {}) } as any },
+      {
+        onSuccess: () => {
+          invalidate();
+          qc.invalidateQueries({ queryKey: ["lead-activity", id] });
+        },
+      },
     );
   };
 
@@ -407,10 +434,15 @@ export default function LeadDetail() {
   const currentStatus = ((lead as unknown as { status?: LeadStatus | null }).status ?? null) as LeadStatus | null;
   const setStatus = (next: LeadStatus) => {
     const value = currentStatus === next ? null : next;
+    // Keep pipeline stage in sync with the outcome the user just picked.
+    let nextStage: string | undefined;
+    if (value === "dead" && lead.stage !== "Not Interested") nextStage = "Not Interested";
+    else if (value === "in_progress" && (lead.stage === "Closed Won" || lead.stage === "Not Interested")) nextStage = "Contacted";
+    else if (value === null && (lead.stage === "Closed Won" || lead.stage === "Not Interested")) nextStage = "Contacted";
     updateMut.mutate(
       // `null` is meaningful here (toggle off) — the API treats undefined
       // as "don't touch" and null as "clear it".
-      { id: id!, data: { status: value } as any },
+      { id: id!, data: { status: value, ...(nextStage ? { stage: nextStage as any } : {}) } as any },
       {
         onSuccess: () => {
           invalidate();
@@ -1070,7 +1102,10 @@ export default function LeadDetail() {
         )}
       </div>
 
-      {/* Stage selector + Fresh/Aged label */}
+      {/* Stage + Outcome live together — they're two views of the same
+          journey. Picking Closed Won/Not Interested as a stage flips the
+          outcome (and vice-versa); the helper text at the bottom spells
+          out the rule so users aren't surprised. */}
       <div className="bg-card border rounded-xl p-4 mb-4 space-y-4">
         <div>
           <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-2 block">Pipeline Stage</Label>
@@ -1082,6 +1117,78 @@ export default function LeadDetail() {
               {STAGES.map(s => <SelectItem key={s} value={s}>{stageLabel(s)}</SelectItem>)}
             </SelectContent>
           </Select>
+        </div>
+        <div>
+          <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-2 block">Outcome</Label>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {(["sold", "in_progress", "dead", "cancelled"] as LeadStatus[]).map((s) => {
+              const meta = STATUS_META[s];
+              const active = currentStatus === s;
+              const Icon = meta.icon;
+              const isSale = s === "sold" || s === "cancelled";
+              const onClick = () => {
+                if (!isSale) {
+                  setStatus(s);
+                  return;
+                }
+                if (active) {
+                  markSaleMut.mutate(
+                    { id: id!, data: { status: null } },
+                    {
+                      onSuccess: () => {
+                        if (lead.stage === "Closed Won" || lead.stage === "Not Interested") {
+                          updateMut.mutate(
+                            { id: id!, data: { stage: "Contacted" as any } },
+                            { onSuccess: invalidate },
+                          );
+                        } else {
+                          invalidate();
+                        }
+                        qc.invalidateQueries({ queryKey: ["lead-activity", id] });
+                        qc.invalidateQueries({ queryKey: ["/api/dashboard/sales"] });
+                        toast({ title: "Status cleared" });
+                      },
+                      onError: () => toast({ title: "Failed to update", variant: "destructive" }),
+                    },
+                  );
+                  return;
+                }
+                const existingCents = (lead as unknown as { annualPremiumCents?: number | null }).annualPremiumCents;
+                setSalePremium(existingCents != null ? String(existingCents / 100) : "");
+                setSaleStatus(s as "sold" | "cancelled");
+                setSaleOpen(true);
+              };
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={onClick}
+                  disabled={updateMut.isPending || markSaleMut.isPending}
+                  aria-pressed={active}
+                  data-testid={`status-toggle-${s}`}
+                  className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition-all disabled:opacity-60 ${active ? meta.buttonOn : meta.buttonOff}`}
+                >
+                  <Icon className={`w-4 h-4 ${active && s === "in_progress" ? "animate-spin" : ""}`} />
+                  {meta.label}
+                </button>
+              );
+            })}
+          </div>
+          {(() => {
+            const cents = (lead as unknown as { annualPremiumCents?: number | null }).annualPremiumCents;
+            if (cents == null || (currentStatus !== "sold" && currentStatus !== "cancelled")) return null;
+            const dollars = cents / 100;
+            const fmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: dollars % 1 === 0 ? 0 : 2 });
+            return (
+              <p className="mt-3 text-xs text-muted-foreground" data-testid="sale-premium-display">
+                Annual premium recorded:{" "}
+                <span className="font-semibold text-foreground">{fmt.format(dollars)}</span>
+              </p>
+            );
+          })()}
+          <p className="mt-2 text-[11px] text-muted-foreground/80">
+            Pipeline stage and outcome stay in sync — Closed Won ↔ Sold, Not Interested ↔ Dead.
+          </p>
         </div>
         <div>
           <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-2 block">Lead Label</Label>
@@ -1118,78 +1225,6 @@ export default function LeadDetail() {
             </button>
           </div>
         </div>
-      </div>
-
-      <div className="bg-card border rounded-xl p-4 mb-4">
-        <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-2 block">Outcome</Label>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {(["sold", "in_progress", "dead", "cancelled"] as LeadStatus[]).map((s) => {
-            const meta = STATUS_META[s];
-            const active = currentStatus === s;
-            const Icon = meta.icon;
-            const isSale = s === "sold" || s === "cancelled";
-            const onClick = () => {
-              if (!isSale) {
-                setStatus(s);
-                return;
-              }
-              if (active) {
-                // Tapping the active Sold/Cancelled clears it (and zeros the
-                // premium) without prompting — same toggle UX as the others.
-                markSaleMut.mutate(
-                  { id: id!, data: { status: null } },
-                  {
-                    onSuccess: () => {
-                      invalidate();
-                      qc.invalidateQueries({ queryKey: ["lead-activity", id] });
-                      qc.invalidateQueries({ queryKey: ["/api/dashboard/sales"] });
-                      toast({ title: "Status cleared" });
-                    },
-                    onError: () => toast({ title: "Failed to update", variant: "destructive" }),
-                  },
-                );
-                return;
-              }
-              // Seed the dialog with whatever premium is already on the lead
-              // (if any) so re-confirming a value is one click.
-              const existingCents = (lead as unknown as { annualPremiumCents?: number | null }).annualPremiumCents;
-              setSalePremium(existingCents != null ? String(existingCents / 100) : "");
-              setSaleStatus(s as "sold" | "cancelled");
-              setSaleOpen(true);
-            };
-            return (
-              <button
-                key={s}
-                type="button"
-                onClick={onClick}
-                disabled={updateMut.isPending || markSaleMut.isPending}
-                aria-pressed={active}
-                data-testid={`status-toggle-${s}`}
-                className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition-all disabled:opacity-60 ${active ? meta.buttonOn : meta.buttonOff}`}
-              >
-                <Icon className={`w-4 h-4 ${active && s === "in_progress" ? "animate-spin" : ""}`} />
-                {meta.label}
-              </button>
-            );
-          })}
-        </div>
-        {/* Show the recorded premium when present so the agent has visible
-            confirmation that the dashboard will pick up this lead. */}
-        {(() => {
-          const cents = (lead as unknown as { annualPremiumCents?: number | null }).annualPremiumCents;
-          if (cents == null || (currentStatus !== "sold" && currentStatus !== "cancelled")) return null;
-          const dollars = cents / 100;
-          const fmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: dollars % 1 === 0 ? 0 : 2 });
-          return (
-            <p className="mt-3 text-xs text-muted-foreground" data-testid="sale-premium-display">
-              Annual premium recorded:{" "}
-              <span className="font-semibold text-foreground">{fmt.format(dollars)}</span>
-            </p>
-          );
-        })()}
-        <p className="mt-2 text-[11px] text-muted-foreground/80">
-          Tap the active label again to clear it. Sold &amp; Cancelled prompt for an annual premium so totals roll up on your dashboard.
-        </p>
       </div>
 
       {/* Lead info */}
@@ -1466,7 +1501,16 @@ export default function LeadDetail() {
                   { id: id!, data: { status: saleStatus, annualPremium: n } },
                   {
                     onSuccess: () => {
-                      invalidate();
+                      // Pair the outcome with the matching pipeline stage so
+                      // the kanban board and the lead detail tell the same story.
+                      if (lead.stage !== "Closed Won") {
+                        updateMut.mutate(
+                          { id: id!, data: { stage: "Closed Won" as any } },
+                          { onSuccess: invalidate },
+                        );
+                      } else {
+                        invalidate();
+                      }
                       qc.invalidateQueries({ queryKey: ["lead-activity", id] });
                       qc.invalidateQueries({ queryKey: ["/api/dashboard/sales"] });
                       setSaleOpen(false);
