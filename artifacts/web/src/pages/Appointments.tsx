@@ -324,7 +324,7 @@ export default function AppointmentsPage() {
 
   // Calendar view modes mirror Google Calendar's: Day (hourly grid),
   // Week (7-column overview), Month (full grid), List (grouped feed).
-  const [view, setView] = useState<"day" | "week" | "month" | "list">("month");
+  const [view, setView] = useState<"day" | "week" | "month" | "list" | "all">("month");
   const [cursor, setCursor] = useState<Date>(() => startOfMonth(new Date()));
   // Selected day is shared with the sidebar via a tiny external store
   // so the "Selected day" tile in Layout stays in sync with the
@@ -656,64 +656,12 @@ export default function AppointmentsPage() {
         >
           <Plus className="w-4 h-4 mr-1" /> Add to calendar
         </Button>
-        {/* Jump-to-appointment dropdown — every appointment on the calendar
-            in one flat list (upcoming first, then past), regardless of
-            which date it sits on. Picking one opens the detail dialog so
-            the agent can act on it without hunting through Day/Week/Month
-            views. Tasks are filtered out — this is appointments only. */}
-        {(() => {
-          const apptsOnly = appts.filter((a) => !isTask(a));
-          const sorted = [...apptsOnly].sort((a, b) => {
-            const ta = new Date(a.date).getTime();
-            const tb = new Date(b.date).getTime();
-            const nowT = now.getTime();
-            const aPast = ta < nowT;
-            const bPast = tb < nowT;
-            if (aPast !== bPast) return aPast ? 1 : -1; // upcoming first
-            return aPast ? tb - ta : ta - tb;
-          });
-          if (sorted.length === 0) return null;
-          return (
-            <Select
-              value=""
-              onValueChange={(id) => {
-                const a = appts.find((x) => x.id === id);
-                if (a) setViewing(a);
-              }}
-            >
-              <SelectTrigger
-                className="h-8 w-[220px] text-xs"
-                data-testid="appt-jump-select"
-              >
-                <SelectValue placeholder={`All appointments (${sorted.length})`} />
-              </SelectTrigger>
-              <SelectContent className="max-h-[360px]">
-                {sorted.map((a) => {
-                  const d = new Date(a.date);
-                  const past = d.getTime() < now.getTime();
-                  return (
-                    <SelectItem key={a.id} value={a.id}>
-                      <span className="flex items-center gap-2">
-                        <span className="truncate font-medium">
-                          {a.leadName || "Unnamed lead"}
-                        </span>
-                        <span className={cn("text-[11px] tabular-nums", past ? "text-muted-foreground" : "text-foreground/70")}>
-                          {format(d, "MMM d · h:mm a")}
-                        </span>
-                        {a.completedAt && (
-                          <span className="text-[10px] bg-emerald-100 text-emerald-700 px-1 rounded">Done</span>
-                        )}
-                      </span>
-                    </SelectItem>
-                  );
-                })}
-              </SelectContent>
-            </Select>
-          );
-        })()}
-        {/* View toggle — Day / Week / Month / List, like Google Calendar. */}
+        {/* View toggle — Day / Week / Month / List + "All". The "All" tab
+            shows every client appointment in one flat list regardless of
+            date, so the agent can find any appointment without paging
+            through the calendar. */}
         <div className="inline-flex rounded-lg border bg-card p-0.5">
-          {(["day","week","month","list"] as const).map((v) => (
+          {(["day","week","month","list","all"] as const).map((v) => (
             <button
               key={v}
               type="button"
@@ -1151,7 +1099,7 @@ export default function AppointmentsPage() {
             )}
           </div>
         </div>
-      ) : (
+      ) : view === "list" ? (
         // List view — a horizontal strip of day chips at the top lets
         // the agent jump to a single day; "All" falls back to the
         // full grouped view (Upcoming / Past sections).
@@ -1324,6 +1272,55 @@ export default function AppointmentsPage() {
             );
           })()}
         </div>
+      ) : (
+        // ─── All view — every client appointment in one flat list,
+        // upcoming first (soonest at top) then past (most recent first),
+        // ignoring the current calendar cursor. Tasks are excluded so
+        // this stays focused on real appointments.
+        (() => {
+          const apptsOnly = appts.filter((a) => !isTask(a));
+          const upcomingAll = apptsOnly
+            .filter((a) => new Date(a.date) >= now)
+            .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+          const pastAll = apptsOnly
+            .filter((a) => new Date(a.date) < now)
+            .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+          if (apptsOnly.length === 0) {
+            return (
+              <div className="text-center py-12 text-sm text-muted-foreground" data-testid="all-empty">
+                No appointments scheduled yet.
+              </div>
+            );
+          }
+          return (
+            <div className="space-y-6" data-testid="all-appointments-view">
+              {upcomingAll.length > 0 && (
+                <section>
+                  <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
+                    Upcoming · {upcomingAll.length}
+                  </h2>
+                  <div className="space-y-2">
+                    {upcomingAll.map((a) => (
+                      <ApptRow key={a.id} a={a} />
+                    ))}
+                  </div>
+                </section>
+              )}
+              {pastAll.length > 0 && (
+                <section>
+                  <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
+                    Past · {pastAll.length}
+                  </h2>
+                  <div className="space-y-2">
+                    {pastAll.map((a) => (
+                      <ApptRow key={a.id} a={a} isPast />
+                    ))}
+                  </div>
+                </section>
+              )}
+            </div>
+          );
+        })()
       )}
 
       {/* Create dialog — single entry point for both lead-linked
