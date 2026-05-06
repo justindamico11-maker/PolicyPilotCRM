@@ -59,12 +59,11 @@ export default function ScriptsPage() {
   const [editing, setEditing] = useState<Script | null>(null);
   const [creating, setCreating] = useState<false | { defaultCategory: string }>(false);
   const [importing, setImporting] = useState(false);
-  // Two independent rearrange modes — split so the user can choose to
-  // reorder scripts within a category WITHOUT also enabling tab-level
-  // drags (or vice versa). Both default to off so drag handles never
-  // appear during normal use.
-  const [rearrangingScripts, setRearrangingScripts] = useState(false);
-  const [rearrangingCategories, setRearrangingCategories] = useState(false);
+  // Single rearrange mode — toggling it on reveals drag handles for
+  // BOTH the scripts inside a category and the category tabs
+  // themselves. Off by default so drag handles never appear during
+  // normal use.
+  const [rearranging, setRearranging] = useState(false);
 
   const refresh = () => qc.invalidateQueries({ queryKey: SCRIPTS_KEY });
   const refreshCategoryOrder = () =>
@@ -159,33 +158,18 @@ export default function ScriptsPage() {
             <Plus className="w-4 h-4 mr-2" /> New Category
           </Button>
           <Button
-            variant={rearrangingScripts ? "default" : "outline"}
-            onClick={() => setRearrangingScripts((r) => !r)}
+            variant={rearranging ? "default" : "outline"}
+            onClick={() => setRearranging((r) => !r)}
             title={
-              rearrangingScripts
-                ? "Click to lock — script drag handles will hide"
-                : "Click to unlock drag handles for reordering scripts within a category"
+              rearranging
+                ? "Click to lock — drag handles will hide"
+                : "Click to unlock drag handles for reordering scripts and categories"
             }
           >
-            {rearrangingScripts ? (
-              <><XIcon className="w-4 h-4 mr-2" /> Done</>
+            {rearranging ? (
+              <><XIcon className="w-4 h-4 mr-2" /> Done Rearranging</>
             ) : (
-              <><Move className="w-4 h-4 mr-2" /> Rearrange Scripts</>
-            )}
-          </Button>
-          <Button
-            variant={rearrangingCategories ? "default" : "outline"}
-            onClick={() => setRearrangingCategories((r) => !r)}
-            title={
-              rearrangingCategories
-                ? "Click to lock — category drag handles will hide"
-                : "Click to unlock drag handles for reordering category tabs"
-            }
-          >
-            {rearrangingCategories ? (
-              <><XIcon className="w-4 h-4 mr-2" /> Done</>
-            ) : (
-              <><Move className="w-4 h-4 mr-2" /> Rearrange Categories</>
+              <><Move className="w-4 h-4 mr-2" /> Rearrange</>
             )}
           </Button>
           <Button onClick={() => setCreating({ defaultCategory: "fresh_outreach" })}>
@@ -193,16 +177,12 @@ export default function ScriptsPage() {
           </Button>
         </div>
       </div>
-      {(rearrangingScripts || rearrangingCategories) && (
+      {rearranging && (
         <div className="mb-3 px-3 py-2 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200">
-          {rearrangingScripts && rearrangingCategories ? (
-            <>Rearrange mode is on for both. Drag the grip on a script to reorder it within its group, or the grip on a category header to move the whole tab.</>
-          ) : rearrangingScripts ? (
-            <>Script rearrange mode is on. Drag the grip on a script to reorder it within its group.</>
-          ) : (
-            <>Category rearrange mode is on. Drag the grip on a category header to move the whole tab.</>
-          )}{" "}
-          Click <strong>Done</strong> when you're finished.
+          Rearrange mode is on. Drag the grip on a script to reorder it
+          within its group, or the grip on a category header to move the
+          whole tab. Click <strong>Done Rearranging</strong> when
+          you're finished.
         </div>
       )}
 
@@ -259,7 +239,7 @@ export default function ScriptsPage() {
                 key={s.id}
                 script={s}
                 knownCustomCategories={knownCustomCategories}
-                draggable={rearrangingScripts && reorderable}
+                draggable={rearranging && reorderable}
                 isDragging={drag?.id === s.id}
                 onDragStartRow={() => setDrag({ id: s.id, groupKey })}
                 onDragEndRow={() => setDrag(null)}
@@ -425,7 +405,7 @@ export default function ScriptsPage() {
                     onAdd={() =>
                       setCreating({ defaultCategory: g.addCategory })
                     }
-                    draggable={rearrangingCategories}
+                    draggable={rearranging}
                     isDragging={groupDrag === g.addCategory}
                     onDragStartGroup={() => setGroupDrag(g.addCategory)}
                     onDragEndGroup={() => setGroupDrag(null)}
