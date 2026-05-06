@@ -116,10 +116,28 @@ export default function ScriptsPage() {
             </span>
           </div>
           {(() => {
+            // All custom (non-built-in) categories currently in use. Passed
+            // to the editors so the Category dropdown remembers them
+            // instead of forcing the user to re-type the name every time
+            // they add another script to the same group.
+            const BUILT_IN = new Set([
+              "fresh_outreach",
+              "aged_outreach",
+              "auto_reply_system",
+              "general",
+            ]);
+            const knownCustomCategories = Array.from(
+              new Set(
+                scripts
+                  .map((s) => s.category)
+                  .filter((c): c is string => !!c && !BUILT_IN.has(c)),
+              ),
+            ).sort((a, b) => a.localeCompare(b));
             const renderRow = (s: Script) => (
               <ScriptRow
                 key={s.id}
                 script={s}
+                knownCustomCategories={knownCustomCategories}
                 onDelete={() => {
                   if (confirm(`Delete "${s.name}"?`)) del.mutate(s.id);
                 }}
@@ -280,6 +298,22 @@ export default function ScriptsPage() {
         <ScriptEditor
           script={editing}
           defaultCategory={creating ? creating.defaultCategory : undefined}
+          knownCustomCategories={Array.from(
+            new Set(
+              scripts
+                .map((s) => s.category)
+                .filter(
+                  (c): c is string =>
+                    !!c &&
+                    ![
+                      "fresh_outreach",
+                      "aged_outreach",
+                      "auto_reply_system",
+                      "general",
+                    ].includes(c),
+                ),
+            ),
+          ).sort((a, b) => a.localeCompare(b))}
           onClose={() => { setCreating(false); setEditing(null); }}
           onSaved={() => { refresh(); setCreating(false); setEditing(null); }}
         />
@@ -470,10 +504,14 @@ type ParsedScript = {
  */
 function ScriptRow({
   script,
+  knownCustomCategories,
   onDelete,
   onSaved,
 }: {
   script: Script;
+  /** Custom categories already used elsewhere — surfaced as picker
+   *  options so the user doesn't have to re-type the name. */
+  knownCustomCategories: string[];
   onDelete: () => void;
   onSaved: () => void;
 }) {
@@ -631,14 +669,11 @@ function ScriptRow({
           </div>
           <div>
             <Label className="text-xs text-muted-foreground">Category</Label>
-            <Select value={category} onValueChange={setCategory}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
-                  <SelectItem key={k} value={k}>{label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <CategoryPicker
+              value={category}
+              knownCustomCategories={knownCustomCategories}
+              onChange={setCategory}
+            />
           </div>
           <div>
             <div className="flex items-center justify-between mb-1">
@@ -1015,9 +1050,94 @@ function BulkImportDialog({
   );
 }
 
+/**
+ * Single source of truth for the Category picker used in both the inline
+ * row editor and the modal ScriptEditor. Lists the four built-in
+ * categories, plus every custom category currently in use, plus a "+ New
+ * custom category…" action that prompts for a name. If the current value
+ * is a custom category that's NOT in the known list (e.g. the user just
+ * typed it), it's still rendered as a selected option and editable via
+ * the rename text box that appears beside the dropdown.
+ */
+function CategoryPicker({
+  value,
+  knownCustomCategories,
+  onChange,
+}: {
+  value: string;
+  knownCustomCategories: string[];
+  onChange: (v: string) => void;
+}) {
+  const builtIn = ["fresh_outreach", "aged_outreach", "auto_reply_system", "general"];
+  const isCustomValue = !!value && !builtIn.includes(value);
+  // Make sure the current value is always selectable so the Select doesn't
+  // show as empty when the value is a brand-new custom category.
+  const customOptions = Array.from(
+    new Set([...(isCustomValue ? [value] : []), ...knownCustomCategories]),
+  ).sort((a, b) => a.localeCompare(b));
+  return (
+    <div className="space-y-1">
+      <Select
+        value={value}
+        onValueChange={(v) => {
+          if (v === "__new__") {
+            const raw = window.prompt("Name your new script category:");
+            const next = raw?.trim();
+            if (next) onChange(next);
+            return;
+          }
+          onChange(v);
+        }}
+      >
+        <SelectTrigger>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="fresh_outreach">Fresh Call</SelectItem>
+          <SelectItem value="aged_outreach">Aged Lead</SelectItem>
+          <SelectItem value="auto_reply_system">Auto-Reply System</SelectItem>
+          <SelectItem value="general">General / Objection</SelectItem>
+          {customOptions.length > 0 && (
+            <div className="px-2 py-1 text-[10px] uppercase tracking-wide text-muted-foreground">
+              Your categories
+            </div>
+          )}
+          {customOptions.map((c) => (
+            <SelectItem key={c} value={c}>
+              {c}
+            </SelectItem>
+          ))}
+          <SelectItem value="__new__">+ New custom category…</SelectItem>
+        </SelectContent>
+      </Select>
+      {isCustomValue && (
+        <div className="flex gap-1">
+          <Input
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder="Custom category name"
+            className="h-8 text-xs"
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8"
+            onClick={() => onChange("general")}
+            title="Switch back to a built-in category"
+          >
+            ×
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ScriptEditor({
   script,
   defaultCategory,
+  knownCustomCategories,
   onClose,
   onSaved,
 }: {
@@ -1026,6 +1146,9 @@ function ScriptEditor({
    *  script lands in the group the user clicked "+ Add" on. Ignored when
    *  editing an existing script. */
   defaultCategory?: string;
+  /** Custom categories already used elsewhere — added to the picker so
+   *  the user doesn't have to retype the name on every new script. */
+  knownCustomCategories: string[];
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -1097,65 +1220,11 @@ function ScriptEditor({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label className="text-xs text-muted-foreground">Category</Label>
-              {(() => {
-                const builtIn = new Set([
-                  "fresh_outreach",
-                  "aged_outreach",
-                  "auto_reply_system",
-                  "general",
-                ]);
-                const isCustom = !!category && !builtIn.has(category);
-                if (isCustom) {
-                  // Show a free-text input for custom categories so the
-                  // agent can rename them, plus a quick "back to built-in"
-                  // shortcut.
-                  return (
-                    <div className="flex gap-1">
-                      <Input
-                        value={category}
-                        onChange={(e) => setCategory(e.target.value)}
-                        placeholder="Custom category name"
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setCategory("general")}
-                        title="Switch back to built-in categories"
-                      >
-                        ×
-                      </Button>
-                    </div>
-                  );
-                }
-                return (
-                  <Select
-                    value={category}
-                    onValueChange={(v) => {
-                      if (v === "__new__") {
-                        const raw = window.prompt(
-                          "Name your new script category:",
-                        );
-                        const next = raw?.trim();
-                        if (next) setCategory(next);
-                        return;
-                      }
-                      setCategory(v);
-                    }}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="fresh_outreach">Fresh Call</SelectItem>
-                      <SelectItem value="aged_outreach">Aged Lead</SelectItem>
-                      <SelectItem value="auto_reply_system">Auto-Reply System</SelectItem>
-                      <SelectItem value="general">General / Objection</SelectItem>
-                      <SelectItem value="__new__">+ New custom category…</SelectItem>
-                    </SelectContent>
-                  </Select>
-                );
-              })()}
+              <CategoryPicker
+                value={category}
+                knownCustomCategories={knownCustomCategories}
+                onChange={setCategory}
+              />
             </div>
             <div>
               <Label className="text-xs text-muted-foreground">Visibility</Label>
