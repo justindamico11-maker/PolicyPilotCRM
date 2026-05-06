@@ -5,6 +5,13 @@ import { randomUUID } from "crypto";
 
 const router = Router();
 
+const VALID_CATEGORIES = ["general", "carrier"] as const;
+type Category = (typeof VALID_CATEGORIES)[number];
+
+function validCategory(raw: unknown): Category {
+  return VALID_CATEGORIES.includes(raw as Category) ? (raw as Category) : "general";
+}
+
 function serialize(r: typeof savedLinks.$inferSelect) {
   return { ...r, createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt.toISOString() };
 }
@@ -24,18 +31,21 @@ router.get("/links", async (req, res) => {
   }
 });
 
-/** POST /api/links — create a new saved link appended at the end */
+/** POST /api/links — create a new saved link appended at the end of its category */
 router.post("/links", async (req, res) => {
   try {
-    const { title, url, description = "" } = req.body ?? {};
+    const { title, url, description = "", category: rawCat } = req.body ?? {};
     if (!title || !url) {
       res.status(400).json({ error: "title and url are required" });
       return;
     }
+    const category = validCategory(rawCat);
+
+    // Position within the category bucket
     const [{ maxPos }] = await db
       .select({ maxPos: max(savedLinks.position) })
       .from(savedLinks)
-      .where(eq(savedLinks.clerkUserId, req.userId!));
+      .where(and(eq(savedLinks.clerkUserId, req.userId!), eq(savedLinks.category, category)));
     const position = (maxPos ?? -1) + 1;
 
     const [row] = await db
@@ -46,6 +56,7 @@ router.post("/links", async (req, res) => {
         title: String(title).trim().slice(0, 200),
         url: String(url).trim().slice(0, 2000),
         description: String(description).trim().slice(0, 500),
+        category,
         position,
       })
       .returning();
@@ -56,14 +67,15 @@ router.post("/links", async (req, res) => {
   }
 });
 
-/** PATCH /api/links/:id — update title, url, or description */
+/** PATCH /api/links/:id — update fields including category */
 router.patch("/links/:id", async (req, res) => {
   try {
-    const { title, url, description } = req.body ?? {};
+    const { title, url, description, category: rawCat } = req.body ?? {};
     const patch: Record<string, unknown> = { updatedAt: new Date() };
     if (title !== undefined) patch.title = String(title).trim().slice(0, 200);
     if (url !== undefined) patch.url = String(url).trim().slice(0, 2000);
     if (description !== undefined) patch.description = String(description).trim().slice(0, 500);
+    if (rawCat !== undefined) patch.category = validCategory(rawCat);
 
     const [row] = await db
       .update(savedLinks)
@@ -80,22 +92,29 @@ router.patch("/links/:id", async (req, res) => {
 });
 
 /**
- * PUT /api/links/reorder — reorder all links.
- * Body: { ids: string[] } — full ordered list of link IDs belonging to the user.
+ * PUT /api/links/reorder — reorder links within a category.
+ * Body: { ids: string[], category: "general" | "carrier" }
  */
 router.put("/links/reorder", async (req, res) => {
   try {
-    const { ids } = req.body ?? {};
+    const { ids, category: rawCat } = req.body ?? {};
     if (!Array.isArray(ids)) {
       res.status(400).json({ error: "ids must be an array" });
       return;
     }
+    const category = validCategory(rawCat);
     await Promise.all(
       (ids as string[]).map((id, i) =>
         db
           .update(savedLinks)
           .set({ position: i, updatedAt: new Date() })
-          .where(and(eq(savedLinks.id, id), eq(savedLinks.clerkUserId, req.userId!))),
+          .where(
+            and(
+              eq(savedLinks.id, id),
+              eq(savedLinks.clerkUserId, req.userId!),
+              eq(savedLinks.category, category),
+            ),
+          ),
       ),
     );
     res.json({ ok: true });

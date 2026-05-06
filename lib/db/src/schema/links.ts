@@ -9,6 +9,8 @@ export const savedLinks = pgTable(
     title: text("title").notNull(),
     url: text("url").notNull(),
     description: text("description").default("").notNull(),
+    /** "general" (default) or "carrier" — used to group links into sections. */
+    category: text("category").default("general").notNull(),
     position: integer("position").default(0).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
