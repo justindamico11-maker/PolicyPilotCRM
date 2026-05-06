@@ -409,6 +409,9 @@ export const GetActivityDashboardResponse = zod
       untagged: zod
         .number()
         .describe("Calls in the period that have no outcome yet."),
+      textsSent: zod
+        .number()
+        .describe("Outbound SMS messages sent in the period."),
     }),
     leadsAdded: zod.number().describe("Leads created within the period."),
     spend: zod

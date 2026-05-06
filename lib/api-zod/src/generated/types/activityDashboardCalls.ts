@@ -15,4 +15,6 @@ export type ActivityDashboardCalls = {
   wrongNumber: number;
   /** Calls in the period that have no outcome yet. */
   untagged: number;
+  /** Outbound SMS messages sent in the period. */
+  textsSent: number;
 };

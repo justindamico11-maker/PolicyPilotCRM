@@ -18,6 +18,7 @@ import {
   Voicemail,
   PhoneMissed,
   PhoneOff,
+  MessageSquare,
   CalendarCheck,
   Banknote,
 } from "lucide-react";
@@ -942,7 +943,7 @@ function useActivityState() {
 
   const calls = data?.calls ?? {
     total: 0, contacted: 0, voicemail: 0, noAnswer: 0,
-    appointmentSet: 0, wrongNumber: 0, untagged: 0,
+    appointmentSet: 0, wrongNumber: 0, untagged: 0, textsSent: 0,
   };
   // Spend metrics follow the active period. The backend prorates the
   // weekly spend record by the overlap fraction (1/7 for a single day,
@@ -1086,7 +1087,7 @@ function OutreachCallsCard() {
             <CallChip icon={CalendarCheck} label="Appt set"     value={calls.appointmentSet} tone="amber"   testId="calls-appt"       outcome="appointment_set" period={period} />
             <CallChip icon={Voicemail}     label="Voicemail"    value={calls.voicemail}      tone="indigo"  testId="calls-voicemail"  outcome="voicemail"       period={period} />
             <CallChip icon={PhoneMissed}   label="No answer"    value={calls.noAnswer}       tone="slate"   testId="calls-no-answer"  outcome="no_answer"       period={period} />
-            <CallChip icon={PhoneOff}      label="Wrong number" value={calls.wrongNumber}    tone="rose"    testId="calls-wrong"      outcome="wrong_number"    period={period} />
+            <CallChip icon={MessageSquare} label="Texts sent"   value={calls.textsSent}      tone="sky"     testId="calls-texts" />
           </div>
         </div>
     </div>
@@ -1349,7 +1350,7 @@ function LeadSpendCard() {
   );
 }
 
-type CallTone = "emerald" | "indigo" | "amber" | "slate" | "rose" | "muted";
+type CallTone = "emerald" | "indigo" | "amber" | "slate" | "rose" | "sky" | "muted";
 
 // Dual-mode tones: light-mode keeps the soft pastel chips; dark-mode
 // switches to dim translucent fills with brighter foreground icons so
@@ -1360,6 +1361,7 @@ const CALL_TONE: Record<CallTone, { text: string; bg: string }> = {
   amber:   { text: "text-amber-700 dark:text-amber-300",     bg: "bg-amber-50 dark:bg-amber-500/15"     },
   slate:   { text: "text-slate-600 dark:text-slate-300",     bg: "bg-slate-50 dark:bg-slate-500/15"     },
   rose:    { text: "text-rose-700 dark:text-rose-300",       bg: "bg-rose-50 dark:bg-rose-500/15"       },
+  sky:     { text: "text-sky-700 dark:text-sky-300",         bg: "bg-sky-50 dark:bg-sky-500/15"         },
   muted:   { text: "text-muted-foreground", bg: "bg-muted/40" },
 };
 

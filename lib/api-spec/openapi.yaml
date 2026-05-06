@@ -1203,7 +1203,8 @@ components:
             appointmentSet: { type: integer }
             wrongNumber: { type: integer }
             untagged: { type: integer, description: "Calls in the period that have no outcome yet." }
-          required: [total, contacted, voicemail, noAnswer, appointmentSet, wrongNumber, untagged]
+            textsSent: { type: integer, description: "Outbound SMS messages sent in the period." }
+          required: [total, contacted, voicemail, noAnswer, appointmentSet, wrongNumber, untagged, textsSent]
         leadsAdded:
           type: integer
           description: Leads created within the period.

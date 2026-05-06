@@ -131,6 +131,7 @@ router.get("/dashboard/activity", async (req, res) => {
       appointmentSet: 0,
       wrongNumber: 0,
       untagged: 0,
+      textsSent: 0,
     };
     for (const r of callRows) {
       switch (r.outcome) {
@@ -142,6 +143,24 @@ router.get("/dashboard/activity", async (req, res) => {
         default: calls.untagged += 1;
       }
     }
+
+    // Outbound SMS volume in the same window. Surfaced alongside the
+    // call breakdown on the dashboard so the agent can see calls and
+    // texts side-by-side without a separate query.
+    const [textsSentRow] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(leadActivity)
+      .innerJoin(leads, eq(leads.id, leadActivity.leadId))
+      .where(
+        and(
+          isNotNull(leads.userId),
+          inArray(leads.userId, visibleIds),
+          eq(leadActivity.type, "sms_out"),
+          gte(leadActivity.createdAt, start),
+          lt(leadActivity.createdAt, end),
+        ),
+      );
+    calls.textsSent = Number(textsSentRow?.count ?? 0);
 
     // Leads added (created) in the window — fallback when the agent
     // hasn't recorded a manual import count for the week(s).
