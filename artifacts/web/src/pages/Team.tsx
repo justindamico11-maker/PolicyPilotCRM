@@ -174,14 +174,14 @@ export default function TeamPage() {
 
       {/* Pending invitations */}
       {invitations.length > 0 && (
-        <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6">
+        <div className="bg-blue-50 border border-border rounded-xl p-4 mb-6">
           <h2 className="text-sm font-semibold text-blue-900 mb-3">
             You have {invitations.length} pending invitation{invitations.length === 1 ? "" : "s"}
           </h2>
           {invitations.map((inv) => (
             <div
               key={inv.id}
-              className="flex items-center justify-between bg-white rounded-lg p-3 border border-blue-200 mb-2 last:mb-0"
+              className="flex items-center justify-between bg-card rounded-lg p-3 border border-border mb-2 last:mb-0"
             >
               <div>
                 <p className="text-sm font-medium">{inv.teamName || "A team"}</p>
@@ -215,7 +215,7 @@ export default function TeamPage() {
 
       {/* Create new team */}
       {teams.length === 0 && (
-        <div className="bg-white border rounded-xl p-4 mb-6">
+        <div className="bg-card border rounded-xl p-4 mb-6">
           <h2 className="text-sm font-semibold text-foreground mb-1">Create your team</h2>
           <p className="text-xs text-muted-foreground mb-3">
             Give your team a name. You can invite teammates after.
@@ -246,7 +246,7 @@ export default function TeamPage() {
         const isOwner = team.ownerId === myUserId;
         const teamMembers = members.filter((m) => m.teamId === team.id);
         return (
-          <div key={team.id} className="bg-white border rounded-xl p-4 mb-4">
+          <div key={team.id} className="bg-card border rounded-xl p-4 mb-4">
             <div className="flex items-center justify-between mb-1">
               <h2 className="text-base font-semibold text-foreground">{team.name}</h2>
               {isOwner ? (

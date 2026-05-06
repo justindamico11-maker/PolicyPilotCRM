@@ -29,8 +29,8 @@ const INTENT_LABEL: Record<Intent, { label: string; color: string }> = {
   interested:       { label: "Interested",       color: "bg-emerald-50 text-emerald-700 border-emerald-200" },
   picked_time:      { label: "Picked a time",    color: "bg-violet-50 text-violet-700 border-violet-200" },
   asking_question:  { label: "Question",         color: "bg-amber-50 text-amber-700 border-amber-200" },
-  not_interested:   { label: "Not interested",   color: "bg-slate-50 text-slate-600 border-slate-200" },
-  other:            { label: "Other",            color: "bg-blue-50 text-blue-700 border-blue-200" },
+  not_interested:   { label: "Not interested",   color: "bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-900/40 dark:text-slate-300 dark:border-slate-700" },
+  other:            { label: "Other",            color: "bg-blue-50 text-blue-700 border-border" },
 };
 
 export default function AiDraftsPage() {
@@ -63,7 +63,7 @@ export default function AiDraftsPage() {
       {isLoading ? (
         <div className="text-center py-12 text-muted-foreground text-sm">Loading…</div>
       ) : drafts.length === 0 ? (
-        <div className="text-center py-16 bg-white border rounded-xl">
+        <div className="text-center py-16 bg-card border rounded-xl">
           <MessageCircle className="w-10 h-10 mx-auto text-muted-foreground/50 mb-3" />
           <p className="text-muted-foreground">No pending drafts.</p>
           <p className="text-xs text-muted-foreground/80 mt-1">
@@ -121,7 +121,7 @@ function DraftCard({
     : null;
 
   return (
-    <div className="bg-white border rounded-xl p-4 space-y-3">
+    <div className="bg-card border rounded-xl p-4 space-y-3">
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">

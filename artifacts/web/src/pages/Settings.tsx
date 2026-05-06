@@ -142,7 +142,7 @@ export default function SettingsPage() {
       ) : (
         <div className="space-y-6">
           {/* Agent Phone Number */}
-          <div className="bg-white border rounded-xl p-4">
+          <div className="bg-card border rounded-xl p-4">
             <div className="flex items-center gap-2 mb-1">
               <Phone className="w-4 h-4 text-primary" />
               <Label className="text-sm font-semibold text-foreground">Your Phone Number</Label>
@@ -160,7 +160,7 @@ export default function SettingsPage() {
           </div>
 
           {/* Default outbound messaging channel */}
-          <div className="bg-white border rounded-xl p-4">
+          <div className="bg-card border rounded-xl p-4">
             <div className="flex items-center gap-2 mb-1">
               <MessageSquare className="w-4 h-4 text-primary" />
               <Label className="text-sm font-semibold text-foreground">Default messaging channel</Label>
@@ -190,7 +190,7 @@ export default function SettingsPage() {
           </div>
 
           {/* AI Auto-Reply / Auto-Book toggles */}
-          <div className="bg-white border rounded-xl p-4 space-y-3">
+          <div className="bg-card border rounded-xl p-4 space-y-3">
             <div className="flex items-center gap-2 mb-1">
               <Bot className="w-4 h-4 text-primary" />
               <Label className="text-sm font-semibold text-foreground">AI inbound assistant</Label>
@@ -233,12 +233,12 @@ export default function SettingsPage() {
           </div>
 
           {/* SMS Templates */}
-          <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 text-sm text-blue-700">
+          <div className="bg-blue-50 border border-border rounded-lg px-4 py-3 text-sm text-blue-700">
             Use placeholders like <code className="bg-blue-100 px-1 rounded">{"{{name}}"}</code>, <code className="bg-blue-100 px-1 rounded">{"{{company}}"}</code>, <code className="bg-blue-100 px-1 rounded">{"{{time}}"}</code>, <code className="bg-blue-100 px-1 rounded">{"{{address}}"}</code> in your messages.
           </div>
 
           {TEMPLATE_KEYS.map(({ key, label, description }) => (
-            <div key={key} className="bg-white border rounded-xl p-4">
+            <div key={key} className="bg-card border rounded-xl p-4">
               <Label className="text-sm font-semibold text-foreground block mb-0.5">{label}</Label>
               <p className="text-xs text-muted-foreground mb-3">{description}</p>
               <Textarea

@@ -64,7 +64,7 @@ const STAGE_COLORS: Record<string, string> = {
   "Appt Set": "bg-violet-50 text-violet-700 border-violet-200",
   "Presented": "bg-orange-50 text-orange-700 border-orange-200",
   "Closed Won": "bg-emerald-50 text-emerald-700 border-emerald-200",
-  "Not Interested": "bg-slate-50 text-slate-600 border-slate-200",
+  "Not Interested": "bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-900/40 dark:text-slate-300 dark:border-slate-700",
 };
 
 export default function Pipeline() {
@@ -396,7 +396,7 @@ export default function Pipeline() {
                       {/* Hide the "New Lead" stage pill — it's redundant with
                           the Fresh/Aged label. Other stages still show. */}
                       {lead.stage !== "New Lead" && (
-                        <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${STAGE_COLORS[lead.stage] ?? "bg-gray-100 text-gray-600"}`}>
+                        <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${STAGE_COLORS[lead.stage] ?? "bg-muted text-muted-foreground"}`}>
                           {stageLabel(lead.stage)}
                         </span>
                       )}

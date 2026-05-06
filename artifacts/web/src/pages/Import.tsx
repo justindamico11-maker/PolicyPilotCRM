@@ -228,7 +228,7 @@ export default function ImportPage({ embedded = false, onDone }: ImportPageProps
             <button
               onClick={() => setSource("file")}
               className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm font-medium transition-colors ${
-                source === "file" ? "bg-white shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
+                source === "file" ? "bg-card shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
               }`}
             >
               <Upload className="w-4 h-4" />
@@ -237,7 +237,7 @@ export default function ImportPage({ embedded = false, onDone }: ImportPageProps
             <button
               onClick={() => setSource("sheets")}
               className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm font-medium transition-colors ${
-                source === "sheets" ? "bg-white shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
+                source === "sheets" ? "bg-card shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
               }`}
             >
               <Sheet className="w-4 h-4" />
@@ -284,7 +284,7 @@ export default function ImportPage({ embedded = false, onDone }: ImportPageProps
                 </ol>
               </div>
 
-              <div className="bg-white border rounded-xl p-5 space-y-4">
+              <div className="bg-card border rounded-xl p-5 space-y-4">
                 <div>
                   <label className="text-sm font-medium text-foreground block mb-1.5">Google Sheets URL</label>
                   <div className="flex gap-2">
@@ -335,7 +335,7 @@ export default function ImportPage({ embedded = false, onDone }: ImportPageProps
       {/* Step: Column Mapping */}
       {step === "mapping" && (
         <div>
-          <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 mb-4 flex items-start gap-2">
+          <div className="bg-blue-50 border border-border rounded-lg px-4 py-3 mb-4 flex items-start gap-2">
             <Wand2 className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" />
             <p className="text-sm text-blue-700">
               AI has mapped your columns from{" "}
@@ -343,7 +343,7 @@ export default function ImportPage({ embedded = false, onDone }: ImportPageProps
               Review and adjust if needed.
             </p>
           </div>
-          <div className="bg-white border rounded-xl divide-y mb-4">
+          <div className="bg-card border rounded-xl divide-y mb-4">
             {headers.map(h => (
               <div key={h} className="flex items-center justify-between px-4 py-3">
                 <span className="text-sm font-medium text-foreground">{h}</span>
@@ -372,7 +372,7 @@ export default function ImportPage({ embedded = false, onDone }: ImportPageProps
             Showing first 5 rows · <strong>{validCount}</strong> of {totalRows} leads will be imported
             {totalRows > 500 && <span className="text-amber-600"> (capped at 500 rows)</span>}
           </p>
-          <div className="bg-white border rounded-xl overflow-hidden mb-4">
+          <div className="bg-card border rounded-xl overflow-hidden mb-4">
             <table className="w-full text-sm">
               <thead className="bg-muted/50">
                 <tr>
@@ -402,7 +402,7 @@ export default function ImportPage({ embedded = false, onDone }: ImportPageProps
           )}
 
           {/* Freshness label — applied to every lead in this batch */}
-          <div className="bg-white border rounded-xl p-4 mb-4">
+          <div className="bg-card border rounded-xl p-4 mb-4">
             <div className="flex items-start justify-between gap-3 mb-3">
               <div>
                 <p className="text-sm font-medium text-foreground">Label these leads as</p>
@@ -418,7 +418,7 @@ export default function ImportPage({ embedded = false, onDone }: ImportPageProps
                 className={`flex items-center gap-2 rounded-lg border px-3 py-2.5 text-left transition-colors ${
                   batchFreshness === "fresh"
                     ? "border-emerald-400 bg-emerald-50 ring-1 ring-emerald-200"
-                    : "border-border bg-white hover:bg-muted/30"
+                    : "border-border bg-card hover:bg-muted/30"
                 }`}
               >
                 <Sparkles className={`w-4 h-4 ${batchFreshness === "fresh" ? "text-emerald-600" : "text-muted-foreground"}`} />
@@ -435,7 +435,7 @@ export default function ImportPage({ embedded = false, onDone }: ImportPageProps
                 className={`flex items-center gap-2 rounded-lg border px-3 py-2.5 text-left transition-colors ${
                   batchFreshness === "aged"
                     ? "border-amber-400 bg-amber-50 ring-1 ring-amber-200"
-                    : "border-border bg-white hover:bg-muted/30"
+                    : "border-border bg-card hover:bg-muted/30"
                 }`}
               >
                 <Clock className={`w-4 h-4 ${batchFreshness === "aged" ? "text-amber-600" : "text-muted-foreground"}`} />

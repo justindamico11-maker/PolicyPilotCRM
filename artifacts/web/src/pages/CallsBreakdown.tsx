@@ -67,7 +67,7 @@ const OUTCOME_META: Record<OutcomeKey, {
   no_answer: {
     title: "No Answer",
     Icon: PhoneMissed,
-    accent: "text-slate-700 bg-slate-100",
+    accent: "text-slate-700 bg-slate-100 dark:text-slate-300 dark:bg-slate-800",
     describe: (w) => `Calls that rang out with no answer in ${w}.`,
   },
   wrong_number: {
@@ -106,7 +106,7 @@ const OUTCOME_BADGE: Record<string, { label: string; className: string }> = {
   },
   no_answer: {
     label: "No answer",
-    className: "bg-slate-100 text-slate-700 border-slate-200",
+    className: "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
   },
   wrong_number: {
     label: "Wrong number",

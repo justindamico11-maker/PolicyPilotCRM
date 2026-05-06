@@ -66,7 +66,7 @@ export default function ScriptsPage() {
       {isLoading ? (
         <div className="text-center text-muted-foreground py-12">Loading…</div>
       ) : scripts.length === 0 ? (
-        <div className="text-center py-16 bg-white border rounded-xl">
+        <div className="text-center py-16 bg-card border rounded-xl">
           <FileText className="w-10 h-10 mx-auto text-muted-foreground/50 mb-3" />
           <p className="text-muted-foreground mb-4">No scripts yet.</p>
           <Button onClick={() => setCreating(true)}>
@@ -76,7 +76,7 @@ export default function ScriptsPage() {
       ) : (
         <div className="grid gap-3">
           {scripts.map((s) => (
-            <div key={s.id} className="bg-white border rounded-xl p-4">
+            <div key={s.id} className="bg-card border rounded-xl p-4">
               <div className="flex items-start justify-between gap-3 mb-2">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 mb-1">

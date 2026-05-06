@@ -1742,7 +1742,7 @@ function PostCallPrompt({
     { value: "contacted",       label: "Contacted",     activeClass: "bg-emerald-600 text-white border-emerald-600" },
     { value: "appointment_set", label: "Appt set",      activeClass: "bg-amber-600 text-white border-amber-600" },
     { value: "voicemail",       label: "Voicemail",     activeClass: "bg-indigo-600 text-white border-indigo-600" },
-    { value: "no_answer",       label: "No answer",     activeClass: "bg-slate-600 text-white border-slate-600" },
+    { value: "no_answer",       label: "No answer",     activeClass: "bg-slate-600 text-white border-slate-600 dark:bg-slate-500 dark:border-slate-500" },
     { value: "wrong_number",    label: "Wrong number",  activeClass: "bg-rose-600 text-white border-rose-600" },
   ];
 
@@ -1851,7 +1851,7 @@ function CallOutcomePicker({
     { value: "contacted",       label: "Contacted",     activeClass: "bg-emerald-600 text-white border-emerald-600" },
     { value: "appointment_set", label: "Appt set",      activeClass: "bg-amber-600 text-white border-amber-600" },
     { value: "voicemail",       label: "Voicemail",     activeClass: "bg-indigo-600 text-white border-indigo-600" },
-    { value: "no_answer",       label: "No answer",     activeClass: "bg-slate-600 text-white border-slate-600" },
+    { value: "no_answer",       label: "No answer",     activeClass: "bg-slate-600 text-white border-slate-600 dark:bg-slate-500 dark:border-slate-500" },
     { value: "wrong_number",    label: "Wrong number",  activeClass: "bg-rose-600 text-white border-rose-600" },
   ];
 
