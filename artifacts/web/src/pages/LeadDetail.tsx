@@ -883,7 +883,11 @@ export default function LeadDetail({
               </a>
               {(lead as { email?: string | null }).email ? (
                 <a
-                  href={`mailto:${(lead as { email?: string }).email}`}
+                  href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
+                    (lead as { email?: string }).email ?? "",
+                  )}&su=${encodeURIComponent(lead.name)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="ml-2 hover:text-primary hover:underline underline-offset-2"
                   data-testid="lead-email-link"
                 >
