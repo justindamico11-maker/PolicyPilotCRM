@@ -104,6 +104,13 @@ export const leads = pgTable("leads", {
   expirationDate: text("expiration_date").default("").notNull(),
   applicationDate: text("application_date").default("").notNull(),
 
+  // ── Driver's license ─────────────────────────────────────────────
+  driversLicenseNumber: text("drivers_license_number").default("").notNull(),
+  driversLicenseState: text("drivers_license_state").default("").notNull(),
+  driversLicenseStatus: text("drivers_license_status").default("").notNull(),
+  driversLicenseIssueDate: text("drivers_license_issue_date").default("").notNull(),
+  driversLicenseExpirationDate: text("drivers_license_expiration_date").default("").notNull(),
+
   // ── Health & medical ─────────────────────────────────────────────
   height: text("height").default("").notNull(),
   weight: text("weight").default("").notNull(),

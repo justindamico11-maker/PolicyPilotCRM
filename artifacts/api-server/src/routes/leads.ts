@@ -349,6 +349,8 @@ router.put("/leads/:id", async (req, res) => {
       "policyNumber", "carrier", "productType", "coverageAmount",
       "premiumAmount", "premiumFrequency", "effectiveDate",
       "expirationDate", "applicationDate",
+      "driversLicenseNumber", "driversLicenseState", "driversLicenseStatus",
+      "driversLicenseIssueDate", "driversLicenseExpirationDate",
       "height", "weight", "tobaccoUse", "medicalConditions", "medications",
       "priorSurgeries", "familyMedicalHistory",
       "doctorName", "doctorPhone", "lastPhysicalDate",

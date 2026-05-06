@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ChevronDown, Save, User, Heart, FileText, Stethoscope, ShieldCheck, Plus, Pencil, Trash2, Check, X } from "lucide-react";
+import { ChevronDown, Save, User, Heart, FileText, Stethoscope, ShieldCheck, Plus, Pencil, Trash2, Check, X, CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -59,6 +59,13 @@ const FIELDS = {
     "ssnLast4",
   ],
   beneficiary: ["beneficiaryName", "beneficiaryRelationship", "beneficiaryDob"],
+  driversLicense: [
+    "driversLicenseNumber",
+    "driversLicenseState",
+    "driversLicenseStatus",
+    "driversLicenseIssueDate",
+    "driversLicenseExpirationDate",
+  ],
   policy: [
     "policyNumber",
     "carrier",
@@ -87,6 +94,7 @@ const FIELDS = {
 const ALL_FIELDS = [
   ...FIELDS.customer,
   ...FIELDS.beneficiary,
+  ...FIELDS.driversLicense,
   ...FIELDS.policy,
   ...FIELDS.health,
 ] as const;
@@ -628,6 +636,47 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
           </Field>
         </div>
         <SaveButton keys={FIELDS.beneficiary} />
+      </Section>
+
+      {/* Driver's License */}
+      <Section
+        title="Driver's License"
+        icon={CreditCard}
+        filledCount={filledCount(FIELDS.driversLicense)}
+        totalCount={FIELDS.driversLicense.length}
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Field label="License Number">
+            <TextInput name="driversLicenseNumber" placeholder="e.g., D123456789" />
+          </Field>
+          <Field label="Issuing State">
+            <SelectField
+              name="driversLicenseState"
+              options={[
+                "AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA",
+                "HI","ID","IL","IN","IA","KS","KY","LA","ME","MD",
+                "MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ",
+                "NM","NY","NC","ND","OH","OK","OR","PA","RI","SC",
+                "SD","TN","TX","UT","VT","VA","WA","WV","WI","WY",
+                "DC",
+              ]}
+            />
+          </Field>
+          <Field label="Status">
+            <SelectField
+              name="driversLicenseStatus"
+              options={["Active", "Expired", "Suspended", "Revoked", "Other"]}
+            />
+          </Field>
+          <div />
+          <Field label="Issue Date">
+            <DateInput name="driversLicenseIssueDate" />
+          </Field>
+          <Field label="Expiration Date">
+            <DateInput name="driversLicenseExpirationDate" />
+          </Field>
+        </div>
+        <SaveButton keys={FIELDS.driversLicense} />
       </Section>
 
       {/* Current Insurance — multi-carrier list stored in its own
