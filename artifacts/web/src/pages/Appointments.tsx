@@ -73,7 +73,13 @@ export default function AppointmentsPage() {
   const { toast } = useToast();
   const qc = useQueryClient();
   const { data: appts = [], isLoading } = useListAppointments({
-    query: { queryKey: getListAppointmentsQueryKey() },
+    query: {
+      queryKey: getListAppointmentsQueryKey(),
+      // Re-fetch every 30 s so events synced from Google Calendar appear
+      // automatically without a manual page reload.
+      refetchInterval: 30_000,
+      refetchOnWindowFocus: true,
+    },
   });
   const deleteMut = useDeleteAppointment();
   const updateMut = useUpdateAppointment();

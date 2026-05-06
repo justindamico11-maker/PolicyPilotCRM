@@ -249,7 +249,7 @@ async function checkReminders(): Promise<void> {
 checkReminders();
 setInterval(checkReminders, 15 * 60 * 1000);
 
-// ─── Google Calendar incremental pull (every 5 minutes) ───────────────────────
+// ─── Google Calendar incremental pull (every 60 seconds) ──────────────────────
 //
 // Pulls anything that changed in the connected Google Calendar since
 // the last poll and reconciles it into the appointments table. The
@@ -259,6 +259,6 @@ setInterval(checkReminders, 15 * 60 * 1000);
 // Iterates over every connected agent and pulls their personal
 // Google Calendar deltas. No-op for users who haven't connected.
 setTimeout(() => { pullChangesForAllUsers().catch(() => {}); }, 30_000);
-setInterval(() => { pullChangesForAllUsers().catch(() => {}); }, 5 * 60 * 1000);
+setInterval(() => { pullChangesForAllUsers().catch(() => {}); }, 60 * 1000);
 
 export default router;

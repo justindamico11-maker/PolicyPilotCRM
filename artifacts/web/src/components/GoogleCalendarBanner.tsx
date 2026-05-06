@@ -84,6 +84,21 @@ export function GoogleCalendarBanner({
     }
   }, []);
 
+  // When the user switches back to this tab (e.g. after adding an event
+  // in Google Calendar), fire an immediate sync so new events appear
+  // without waiting for the background poll.
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        call<{ stats: any }>("/api/google-calendar/sync", { method: "POST" })
+          .then(() => qc.invalidateQueries({ queryKey: getListAppointmentsQueryKey() }))
+          .catch(() => {/* silent — background best-effort */});
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => document.removeEventListener("visibilitychange", handleVisibility);
+  }, [qc]);
+
   const connect = async () => {
     setBusy(true);
     try {
