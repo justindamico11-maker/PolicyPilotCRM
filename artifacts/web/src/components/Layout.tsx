@@ -17,8 +17,9 @@ import {
   Clock,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { format, isSameDay } from "date-fns";
+import { format, isSameDay, isToday } from "date-fns";
 import { cn } from "@/lib/utils";
+import { CATEGORY_STYLES, categorize, useSelectedDay } from "@/lib/calendar-shared";
 import { customFetch, useGetPipelineStats, useListAppointments, getListAppointmentsQueryKey } from "@workspace/api-client-react";
 import { useUser, useClerk } from "@clerk/react";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -77,25 +78,27 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       staleTime: 30_000,
     },
   });
-  const { apptCount, taskCount, todaysAppts } = useMemo(() => {
-    const today = new Date();
+  const selectedDay = useSelectedDay();
+  const { apptCount, taskCount, dayAppts } = useMemo(() => {
     let apptCount = 0;
     let taskCount = 0;
-    const todaysAppts: typeof allAppts = [];
+    const dayAppts: typeof allAppts = [];
     for (const a of allAppts) {
       if (a.leadId) apptCount++;
       else taskCount++;
-      // "Today" section shows only client appointments (with a
-      // leadId) scheduled for today, sorted by time below.
-      if (a.leadId && isSameDay(new Date(a.date), today)) {
-        todaysAppts.push(a);
+      // The sidebar "Selected day" tile mirrors whichever day is
+      // currently focused on the calendar page (defaults to today).
+      // It shows every event for that day — appointments and tasks —
+      // so the agent always sees their full plan at a glance.
+      if (isSameDay(new Date(a.date), selectedDay)) {
+        dayAppts.push(a);
       }
     }
-    todaysAppts.sort(
+    dayAppts.sort(
       (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
     );
-    return { apptCount, taskCount, todaysAppts };
-  }, [allAppts]);
+    return { apptCount, taskCount, dayAppts };
+  }, [allAppts, selectedDay]);
 
   // ─── Reorderable nav ──────────────────────────────────────────
   // Persist the user's preferred order. We store hrefs (stable IDs)
@@ -202,34 +205,43 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
-        {/* Today — quick peek at the day's client appointments. Hidden
-            on days with nothing on the books to keep the sidebar tidy. */}
-        {todaysAppts.length > 0 && (
-          <div className="mx-3 mt-2 p-3 rounded-lg bg-sidebar-accent/40 border border-sidebar-border" data-testid="sidebar-today">
+        {/* Selected-day tile — mirrors the calendar's day cursor and
+            color-codes each event the same way the calendar does
+            (Sold/No show/Business/Personal/Task/etc.). Hidden on
+            empty days to keep the sidebar tidy. */}
+        {dayAppts.length > 0 && (
+          <div className="mx-3 mt-2 p-3 rounded-lg bg-sidebar-accent/40 border border-sidebar-border" data-testid="sidebar-selected-day">
             <div className="flex items-baseline justify-between mb-2">
               <span className="text-[11px] uppercase tracking-wider text-sidebar-foreground/55 inline-flex items-center gap-1">
-                <Clock className="w-3 h-3" /> Today
+                <Clock className="w-3 h-3" />
+                {isToday(selectedDay) ? "Today" : format(selectedDay, "EEE, MMM d")}
               </span>
               <span className="text-[11px] text-sidebar-foreground/40 tabular-nums">
-                {todaysAppts.length}
+                {dayAppts.length}
               </span>
             </div>
             <div className="space-y-1">
-              {todaysAppts.slice(0, 4).map((a) => (
-                <Link
-                  key={a.id}
-                  href="/appointments"
-                  className="flex items-baseline gap-2 text-[11px] text-sidebar-foreground/75 hover:text-sidebar-foreground"
-                >
-                  <span className="font-semibold tabular-nums w-12 shrink-0">
-                    {format(new Date(a.date), "h:mma").replace(":00", "").toLowerCase()}
-                  </span>
-                  <span className="truncate">{a.leadName || "Lead"}</span>
-                </Link>
-              ))}
-              {todaysAppts.length > 4 && (
-                <Link href="/appointments" className="block text-[10px] text-sidebar-foreground/45 hover:text-sidebar-foreground/70 pl-14">
-                  + {todaysAppts.length - 4} more
+              {dayAppts.slice(0, 5).map((a) => {
+                const cat = categorize(a);
+                const s = CATEGORY_STYLES[cat];
+                return (
+                  <Link
+                    key={a.id}
+                    href="/appointments"
+                    className="flex items-center gap-2 text-[11px] text-sidebar-foreground/75 hover:text-sidebar-foreground group"
+                  >
+                    {/* Color swatch matches the calendar legend. */}
+                    <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", s.swatch)} title={s.label} />
+                    <span className="font-semibold tabular-nums w-11 shrink-0">
+                      {format(new Date(a.date), "h:mma").replace(":00", "").toLowerCase()}
+                    </span>
+                    <span className="truncate">{a.leadName || "Lead"}</span>
+                  </Link>
+                );
+              })}
+              {dayAppts.length > 5 && (
+                <Link href="/appointments" className="block text-[10px] text-sidebar-foreground/45 hover:text-sidebar-foreground/70 pl-[26px]">
+                  + {dayAppts.length - 5} more
                 </Link>
               )}
             </div>

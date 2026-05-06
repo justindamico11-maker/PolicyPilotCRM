@@ -47,6 +47,7 @@ import {
 import { GoogleCalendarBanner } from "@/components/GoogleCalendarBanner";
 import CopyButton from "@/components/CopyButton";
 import { cn } from "@/lib/utils";
+import { useSelectedDay, setSelectedDay as setSelectedDayShared } from "@/lib/calendar-shared";
 import {
   Dialog,
   DialogContent,
@@ -325,9 +326,11 @@ export default function AppointmentsPage() {
   // Week (7-column overview), Month (full grid), List (grouped feed).
   const [view, setView] = useState<"day" | "week" | "month" | "list">("month");
   const [cursor, setCursor] = useState<Date>(() => startOfMonth(new Date()));
-  const [selectedDay, setSelectedDay] = useState<Date>(() =>
-    startOfDay(new Date()),
-  );
+  // Selected day is shared with the sidebar via a tiny external store
+  // so the "Selected day" tile in Layout stays in sync with the
+  // calendar's day cursor.
+  const selectedDay = useSelectedDay();
+  const setSelectedDay = (d: Date) => setSelectedDayShared(d);
   // List view day filter: "all" → grouped view, otherwise a yyyy-MM-dd
   // key picked from the day chip strip at the top.
   const [listDay, setListDay] = useState<string>("all");
