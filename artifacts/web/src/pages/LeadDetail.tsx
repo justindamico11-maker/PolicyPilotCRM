@@ -706,7 +706,32 @@ export default function LeadDetail({
     );
   };
 
-  const doCall = () => setCallPickerOpen(true);
+  // Plain bridged phone call — no AI coaching, no recording disclosure.
+  // Twilio rings the agent's phone first, then connects to the lead.
+  const plainCallMut = useMutation({
+    mutationFn: () =>
+      customFetch<{ success: boolean; callSid: string; activityId?: number | null }>(
+        `/api/call`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ to: lead?.phone, leadId: id, coach: false }),
+        },
+      ),
+    onSuccess: () => {
+      toast({ title: "Calling your phone — answer to connect to the lead." });
+      qc.invalidateQueries({ queryKey: ["lead-activity", id] });
+    },
+    onError: (err: unknown) => {
+      const msg = err instanceof Error ? err.message : "Call failed";
+      toast({ title: msg, variant: "destructive" });
+    },
+  });
+  const doCall = () => {
+    if (!lead?.phone) return;
+    plainCallMut.mutate();
+  };
+  const doAiCall = () => setCallPickerOpen(true);
 
   const scheduleAppt = () => {
     if (!apptDate || !agentPhone) return;
@@ -973,7 +998,7 @@ export default function LeadDetail({
 
       {/* AI Live Conversation Coach — dedicated entry point */}
       <button
-        onClick={doCall}
+        onClick={doAiCall}
         disabled={!!draft}
         className="w-full mb-6 group relative overflow-hidden rounded-xl border border-violet-300/70 dark:border-violet-500/30 bg-gradient-to-r from-violet-50 via-indigo-50 to-sky-50 dark:from-violet-950/50 dark:via-indigo-950/50 dark:to-sky-950/50 hover:from-violet-100 hover:via-indigo-100 hover:to-sky-100 dark:hover:from-violet-900/60 dark:hover:via-indigo-900/60 dark:hover:to-sky-900/60 transition-all px-4 py-3 text-left shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
       >

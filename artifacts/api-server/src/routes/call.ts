@@ -20,7 +20,15 @@ router.post(
   "/call",
   twilioRateLimit(20, 60_000),
   async (req, res) => {
-    const { to, leadId, scriptId } = req.body as { to: string; leadId?: string; scriptId?: string };
+    const { to, leadId, scriptId, coach } = req.body as {
+      to: string;
+      leadId?: string;
+      scriptId?: string;
+      /** When false, place a plain bridged call with no AI session and no
+       *  recording disclosure. Default true to preserve existing behavior. */
+      coach?: boolean;
+    };
+    const wantsCoach = coach !== false;
 
     if (!to) {
       res.status(400).json({ error: "to is required" });
@@ -77,7 +85,7 @@ router.post(
 
     // If the caller asked for AI coaching, prepare a call session BEFORE the
     // Twilio call so the streamed audio can find it via streamRegistry.
-    if (leadId) {
+    if (leadId && wantsCoach) {
       // Validate scriptId is visible to this user (personal or team-shared)
       let validatedScriptId: string | null = null;
       if (scriptId) {
