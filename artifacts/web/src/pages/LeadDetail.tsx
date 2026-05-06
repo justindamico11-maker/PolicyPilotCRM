@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useLocation } from "wouter";
-import { ArrowLeft, Phone, MessageSquare, Calendar, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles, Clock, Pencil, Check, CheckCircle2, XCircle, Loader2, Tag, FileText, Maximize2, ChevronRight } from "lucide-react";
+import { ArrowLeft, Phone, MessageSquare, Calendar, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles, Clock, Pencil, Check, CheckCircle2, XCircle, Loader2, Tag, FileText, Maximize2, ChevronRight, Activity as ActivityIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -1104,14 +1104,24 @@ export default function LeadDetail() {
           flip is logged in the activity timeline below.
           Sold / Cancelled are special: they open a small modal to capture
           the policy's annual premium, which feeds the Dashboard's roll-up. */}
-      {/* Unified Activity — composer + chronological feed of notes/calls/texts */}
-      <div className="bg-card border rounded-xl p-4 mb-4">
-        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-2">
-          Activity
-          <span className="text-xs font-normal normal-case text-muted-foreground/70">
-            ({feed.length})
+      {/* Unified Activity — composer + chronological feed of notes/calls/texts.
+          Styled to visually pop off the rest of the lead page (which uses
+          plain card panels): heavier border on the left, a subtle
+          indigo→sky gradient header band, and a tinted body so the eye
+          lands here first when an agent opens a lead. */}
+      <div className="rounded-xl mb-4 overflow-hidden border-2 border-indigo-300/80 dark:border-indigo-500/40 shadow-sm bg-gradient-to-b from-indigo-50/60 to-card dark:from-indigo-950/30 dark:to-card border-l-[6px] border-l-indigo-500 dark:border-l-indigo-400">
+        <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-gradient-to-r from-indigo-100/80 via-sky-50 to-transparent dark:from-indigo-900/40 dark:via-sky-950/30 dark:to-transparent border-b border-indigo-200/70 dark:border-indigo-800/50">
+          <h3 className="text-sm font-bold text-indigo-900 dark:text-indigo-200 uppercase tracking-wider flex items-center gap-2">
+            <span className="w-7 h-7 rounded-full bg-gradient-to-br from-indigo-500 to-sky-500 flex items-center justify-center shadow-sm">
+              <ActivityIcon className="w-3.5 h-3.5 text-white" />
+            </span>
+            Activity Timeline
+          </h3>
+          <span className="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-500 text-white shadow-sm">
+            {feed.length} {feed.length === 1 ? "entry" : "entries"}
           </span>
-        </h3>
+        </div>
+        <div className="p-4">
 
         {/* Note composer */}
         <div className="flex gap-2 mb-1">
@@ -1649,6 +1659,7 @@ export default function LeadDetail() {
             })}
           </div>
         )}
+        </div>
       </div>
 
       {/* Lead info */}
