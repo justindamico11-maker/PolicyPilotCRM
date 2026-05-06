@@ -383,7 +383,7 @@ export default function HomePage() {
         >
           <div className="flex items-center justify-between mb-1">
             <div className="flex items-center gap-2">
-              <DollarSign className="w-4 h-4 text-indigo-600" />
+              <DollarSign className="w-4 h-4 text-indigo-600 dark:text-indigo-300" />
               <h2 className="text-sm font-semibold text-foreground">
                 Annual Premium
               </h2>
@@ -412,7 +412,7 @@ export default function HomePage() {
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
                 Sold premium
               </div>
-              <div className="text-lg font-semibold tabular-nums text-emerald-700 mt-1">
+              <div className="text-lg font-semibold tabular-nums text-emerald-700 dark:text-emerald-300 mt-1">
                 {fmtMoney(summary.soldPremium)}
               </div>
             </div>
@@ -424,7 +424,7 @@ export default function HomePage() {
                 <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
                   Cancelled
                 </div>
-                <div className="text-lg font-semibold tabular-nums text-rose-700 mt-1">
+                <div className="text-lg font-semibold tabular-nums text-rose-700 dark:text-rose-300 mt-1">
                   −{fmtMoney(summary.cancelledPremium)}
                 </div>
               </div>
@@ -460,12 +460,12 @@ export default function HomePage() {
         >
             <div className="flex items-center justify-between mb-1 gap-2">
               <div className="flex items-center gap-2">
-                <Trophy className="w-4 h-4 text-amber-600" />
+                <Trophy className="w-4 h-4 text-amber-600 dark:text-amber-300" />
                 <h2 className="text-sm font-semibold text-foreground">
                   Your Commission
                 </h2>
               </div>
-              <span className="inline-flex items-baseline gap-1 px-2 py-1 rounded-md bg-amber-100 text-amber-800 border border-amber-200">
+              <span className="inline-flex items-baseline gap-1 px-2 py-1 rounded-md bg-amber-100 text-amber-800 border border-amber-200 dark:bg-amber-500/15 dark:text-amber-200 dark:border-amber-500/30">
                 <span className="text-base font-bold tabular-nums leading-none">
                   {summary.commissionPercent}%
                 </span>
@@ -568,7 +568,7 @@ export default function HomePage() {
                 <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
                   × {summary.commissionPercent}%
                 </div>
-                <div className="text-lg font-semibold tabular-nums text-amber-700 mt-1">
+                <div className="text-lg font-semibold tabular-nums text-amber-700 dark:text-amber-300 mt-1">
                   {fmtMoney(summary.yourCut)}
                 </div>
               </div>
@@ -587,7 +587,7 @@ export default function HomePage() {
         <div className="bg-card border rounded-xl p-5">
           <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
             <div className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-violet-600" />
+              <Users className="w-4 h-4 text-violet-600 dark:text-violet-300" />
               <h2 className="text-sm font-semibold text-foreground">
                 Team Overrides
               </h2>
@@ -651,7 +651,7 @@ export default function HomePage() {
                     <p
                       className={cn(
                         "text-sm font-semibold tabular-nums",
-                        o.cancelledAt ? "text-rose-600 line-through" : "text-violet-700",
+                        o.cancelledAt ? "text-rose-600 dark:text-rose-300 line-through" : "text-violet-700 dark:text-violet-300",
                       )}
                     >
                       {fmtMoney(o.override)}
@@ -715,8 +715,8 @@ export default function HomePage() {
                           className={cn(
                             "text-[10px] py-0 px-1.5 font-normal",
                             entry.status === "sold"
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                              : "bg-rose-50 text-rose-700 border-rose-200",
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30"
+                              : "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30",
                           )}
                         >
                           {entry.status === "sold" ? "Sold" : "Cancelled"}
@@ -739,8 +739,8 @@ export default function HomePage() {
                         className={cn(
                           "text-sm font-semibold tabular-nums",
                           entry.status === "sold"
-                            ? "text-emerald-700"
-                            : "text-rose-700",
+                            ? "text-emerald-700 dark:text-emerald-300"
+                            : "text-rose-700 dark:text-rose-300",
                         )}
                       >
                         {entry.status === "cancelled" ? "−" : ""}
@@ -1070,7 +1070,7 @@ function OutreachCallsCard() {
       <div className="bg-card border rounded-xl p-4" data-testid="tile-calls-today">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
-              <PhoneCall className="w-4 h-4 text-blue-600" />
+              <PhoneCall className="w-4 h-4 text-blue-600 dark:text-blue-300" />
               <h2 className="text-sm font-semibold text-foreground">Phone Calls — {subTitle}</h2>
             </div>
             <span className="text-xl font-bold text-foreground tabular-nums" data-testid="calls-today-total">
@@ -1128,7 +1128,7 @@ function LeadSpendCard() {
         >
           <div className="flex items-center justify-between mb-1">
             <div className="flex items-center gap-2">
-              <Banknote className="w-4 h-4 text-emerald-600" />
+              <Banknote className="w-4 h-4 text-emerald-600 dark:text-emerald-300" />
               <h2 className="text-sm font-semibold text-foreground">Lead Spend — {subTitle}</h2>
             </div>
             {!editingSpend && (
@@ -1350,12 +1350,15 @@ function LeadSpendCard() {
 
 type CallTone = "emerald" | "indigo" | "amber" | "slate" | "rose" | "muted";
 
+// Dual-mode tones: light-mode keeps the soft pastel chips; dark-mode
+// switches to dim translucent fills with brighter foreground icons so
+// the chips don't read as bright white squares on a dark background.
 const CALL_TONE: Record<CallTone, { text: string; bg: string }> = {
-  emerald: { text: "text-emerald-700", bg: "bg-emerald-50" },
-  indigo:  { text: "text-indigo-700",  bg: "bg-indigo-50"  },
-  amber:   { text: "text-amber-700",   bg: "bg-amber-50"   },
-  slate:   { text: "text-slate-600",   bg: "bg-slate-50"   },
-  rose:    { text: "text-rose-700",    bg: "bg-rose-50"    },
+  emerald: { text: "text-emerald-700 dark:text-emerald-300", bg: "bg-emerald-50 dark:bg-emerald-500/15" },
+  indigo:  { text: "text-indigo-700 dark:text-indigo-300",   bg: "bg-indigo-50 dark:bg-indigo-500/15"   },
+  amber:   { text: "text-amber-700 dark:text-amber-300",     bg: "bg-amber-50 dark:bg-amber-500/15"     },
+  slate:   { text: "text-slate-600 dark:text-slate-300",     bg: "bg-slate-50 dark:bg-slate-500/15"     },
+  rose:    { text: "text-rose-700 dark:text-rose-300",       bg: "bg-rose-50 dark:bg-rose-500/15"       },
   muted:   { text: "text-muted-foreground", bg: "bg-muted/40" },
 };
 
@@ -1458,12 +1461,15 @@ function Tile({
    *  read-only tiles still look static. */
   onClick?: () => void;
 }) {
+  // KPI tile accent: pastel chip in light mode, dim translucent fill
+  // with a brighter foreground icon in dark mode so the tile's icon
+  // doesn't punch a bright white square into the dark dashboard.
   const accentClass = {
-    emerald: "bg-emerald-50 text-emerald-700",
-    rose: "bg-rose-50 text-rose-700",
-    indigo: "bg-indigo-50 text-indigo-700",
-    amber: "bg-amber-50 text-amber-700",
-    violet: "bg-violet-50 text-violet-700",
+    emerald: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
+    rose:    "bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300",
+    indigo:  "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300",
+    amber:   "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
+    violet:  "bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300",
   }[accent];
   const clickable = typeof onClick === "function";
   const Wrap: "button" | "div" = clickable ? "button" : "div";
