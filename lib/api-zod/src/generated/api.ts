@@ -48,6 +48,10 @@ export const ListLeadsResponseItem = zod.object({
   ]),
   freshness: zod.enum(["fresh", "aged"]).optional(),
   status: zod.enum(["sold", "in_progress", "dead", "cancelled"]).nullish(),
+  policyStatus: zod
+    .enum(["issued_paid", "approved", "underwriting", "denied", "cancelled"])
+    .nullish()
+    .describe("Carrier-side underwriting lifecycle label."),
   notes: zod.string().optional(),
   isContact: zod.boolean().optional(),
   annualPremiumCents: zod
@@ -102,6 +106,9 @@ export const CreateLeadBody = zod.object({
     .optional(),
   freshness: zod.enum(["fresh", "aged"]).optional(),
   status: zod.enum(["sold", "in_progress", "dead", "cancelled"]).nullish(),
+  policyStatus: zod
+    .enum(["issued_paid", "approved", "underwriting", "denied", "cancelled"])
+    .nullish(),
   notes: zod.string().optional(),
   isContact: zod.boolean().optional(),
 });
@@ -129,6 +136,15 @@ export const ImportLeadsBody = zod.object({
         .optional(),
       freshness: zod.enum(["fresh", "aged"]).optional(),
       status: zod.enum(["sold", "in_progress", "dead", "cancelled"]).nullish(),
+      policyStatus: zod
+        .enum([
+          "issued_paid",
+          "approved",
+          "underwriting",
+          "denied",
+          "cancelled",
+        ])
+        .nullish(),
       notes: zod.string().optional(),
       isContact: zod.boolean().optional(),
     }),
@@ -189,6 +205,10 @@ export const GetLeadResponse = zod.object({
   ]),
   freshness: zod.enum(["fresh", "aged"]).optional(),
   status: zod.enum(["sold", "in_progress", "dead", "cancelled"]).nullish(),
+  policyStatus: zod
+    .enum(["issued_paid", "approved", "underwriting", "denied", "cancelled"])
+    .nullish()
+    .describe("Carrier-side underwriting lifecycle label."),
   notes: zod.string().optional(),
   isContact: zod.boolean().optional(),
   annualPremiumCents: zod
@@ -247,6 +267,9 @@ export const UpdateLeadBody = zod.object({
     .optional(),
   freshness: zod.enum(["fresh", "aged"]).optional(),
   status: zod.enum(["sold", "in_progress", "dead", "cancelled"]).nullish(),
+  policyStatus: zod
+    .enum(["issued_paid", "approved", "underwriting", "denied", "cancelled"])
+    .nullish(),
   notes: zod.string().optional(),
   isContact: zod.boolean().optional(),
 });
@@ -268,6 +291,10 @@ export const UpdateLeadResponse = zod.object({
   ]),
   freshness: zod.enum(["fresh", "aged"]).optional(),
   status: zod.enum(["sold", "in_progress", "dead", "cancelled"]).nullish(),
+  policyStatus: zod
+    .enum(["issued_paid", "approved", "underwriting", "denied", "cancelled"])
+    .nullish()
+    .describe("Carrier-side underwriting lifecycle label."),
   notes: zod.string().optional(),
   isContact: zod.boolean().optional(),
   annualPremiumCents: zod
@@ -348,6 +375,10 @@ export const MarkLeadSaleResponse = zod.object({
   ]),
   freshness: zod.enum(["fresh", "aged"]).optional(),
   status: zod.enum(["sold", "in_progress", "dead", "cancelled"]).nullish(),
+  policyStatus: zod
+    .enum(["issued_paid", "approved", "underwriting", "denied", "cancelled"])
+    .nullish()
+    .describe("Carrier-side underwriting lifecycle label."),
   notes: zod.string().optional(),
   isContact: zod.boolean().optional(),
   annualPremiumCents: zod

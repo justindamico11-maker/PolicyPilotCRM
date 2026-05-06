@@ -1190,6 +1190,65 @@ export default function LeadDetail() {
             Pipeline stage and outcome stay in sync — Closed Won ↔ Sold, Not Interested ↔ Dead.
           </p>
         </div>
+        {/* Policy Status — carrier-side underwriting label that lives next
+            to the outcome. Color-coded to match the everlastingroadmap
+            spreadsheet: Issued Paid / Approved → green, Underwriting →
+            yellow, Denied / Cancelled → red. Tap the active pill to clear. */}
+        <div>
+          <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-2 block">Policy Status</Label>
+          {(() => {
+            type PStatus = "issued_paid" | "approved" | "underwriting" | "denied" | "cancelled";
+            const POLICY_META: Record<PStatus, { label: string; on: string; off: string }> = {
+              issued_paid:  { label: "Issued Paid",  on: "bg-emerald-200 text-emerald-900 border-emerald-500 dark:bg-emerald-900/60 dark:text-emerald-100 dark:border-emerald-500", off: "bg-card text-foreground border-border hover:bg-emerald-50 dark:hover:bg-emerald-950/30" },
+              approved:     { label: "Approved",     on: "bg-green-200 text-green-900 border-green-500 dark:bg-green-900/60 dark:text-green-100 dark:border-green-500",            off: "bg-card text-foreground border-border hover:bg-green-50 dark:hover:bg-green-950/30" },
+              underwriting: { label: "Underwriting", on: "bg-yellow-200 text-yellow-900 border-yellow-500 dark:bg-yellow-900/50 dark:text-yellow-100 dark:border-yellow-500",       off: "bg-card text-foreground border-border hover:bg-yellow-50 dark:hover:bg-yellow-950/30" },
+              denied:       { label: "Denied",       on: "bg-rose-200 text-rose-900 border-rose-500 dark:bg-rose-900/60 dark:text-rose-100 dark:border-rose-500",                  off: "bg-card text-foreground border-border hover:bg-rose-50 dark:hover:bg-rose-950/30" },
+              cancelled:    { label: "Cancelled",    on: "bg-rose-200 text-rose-900 border-rose-500 dark:bg-rose-900/60 dark:text-rose-100 dark:border-rose-500",                  off: "bg-card text-foreground border-border hover:bg-rose-50 dark:hover:bg-rose-950/30" },
+            };
+            const cur = ((lead as unknown as { policyStatus?: PStatus | null }).policyStatus ?? null) as PStatus | null;
+            const setPolicy = (next: PStatus) => {
+              const value = cur === next ? null : next;
+              updateMut.mutate(
+                { id: id!, data: { policyStatus: value } as any },
+                {
+                  onSuccess: () => {
+                    invalidate();
+                    toast({
+                      title: value
+                        ? `Policy: ${POLICY_META[value].label}`
+                        : "Policy status cleared",
+                    });
+                  },
+                  onError: () => toast({ title: "Failed to update policy status", variant: "destructive" }),
+                },
+              );
+            };
+            return (
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                {(Object.keys(POLICY_META) as PStatus[]).map((s) => {
+                  const meta = POLICY_META[s];
+                  const active = cur === s;
+                  return (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setPolicy(s)}
+                      disabled={updateMut.isPending}
+                      aria-pressed={active}
+                      data-testid={`policy-status-${s}`}
+                      className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-60 ${active ? meta.on : meta.off}`}
+                    >
+                      {meta.label}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()}
+          <p className="mt-2 text-[11px] text-muted-foreground/80">
+            Where the application sits with the carrier. Tap the active label again to clear.
+          </p>
+        </div>
         <div>
           <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-2 block">Lead Label</Label>
           <div className="grid grid-cols-2 gap-2">

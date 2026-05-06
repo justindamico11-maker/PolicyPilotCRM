@@ -25,6 +25,22 @@ export type LeadFreshness = (typeof LEAD_FRESHNESS)[number];
 export const LEAD_STATUSES = ["sold", "in_progress", "dead", "cancelled"] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
+/** Underwriting / policy lifecycle label that lives alongside `status`.
+ *  Tracks where a sold application sits with the carrier — Underwriting
+ *  while paperwork is in review, Approved once the carrier signs off,
+ *  Issued Paid once the first premium clears, Denied if the carrier
+ *  rejects the application, and Cancelled if a previously-issued policy
+ *  falls off. Nullable because most leads never reach a stage where this
+ *  applies. */
+export const LEAD_POLICY_STATUSES = [
+  "issued_paid",
+  "approved",
+  "underwriting",
+  "denied",
+  "cancelled",
+] as const;
+export type LeadPolicyStatus = (typeof LEAD_POLICY_STATUSES)[number];
+
 export const leads = pgTable("leads", {
   id: text("id").primaryKey(),
   userId: text("user_id"),
@@ -40,6 +56,8 @@ export const leads = pgTable("leads", {
   // decision, not pipeline progression — and because we want to be able to
   // un-set it (toggle off) without losing the pipeline position.
   status: text("status").$type<LeadStatus>(),
+  // Carrier-side policy lifecycle label. See LEAD_POLICY_STATUSES.
+  policyStatus: text("policy_status").$type<LeadPolicyStatus>(),
   notes: text("notes").default("").notNull(),
   isContact: boolean("is_contact").default(false).notNull(),
   smsSent: boolean("sms_sent").default(false).notNull(),

@@ -36,6 +36,21 @@ export const LeadStatus = {
   cancelled: "cancelled",
 } as const;
 
+/**
+ * Carrier-side underwriting lifecycle label.
+ */
+export type LeadPolicyStatus =
+  | (typeof LeadPolicyStatus)[keyof typeof LeadPolicyStatus]
+  | null;
+
+export const LeadPolicyStatus = {
+  issued_paid: "issued_paid",
+  approved: "approved",
+  underwriting: "underwriting",
+  denied: "denied",
+  cancelled: "cancelled",
+} as const;
+
 export interface Lead {
   id: string;
   name: string;
@@ -46,6 +61,8 @@ export interface Lead {
   stage: LeadStage;
   freshness?: LeadFreshness;
   status?: LeadStatus;
+  /** Carrier-side underwriting lifecycle label. */
+  policyStatus?: LeadPolicyStatus;
   notes?: string;
   isContact?: boolean;
   /** Annual premium in whole cents. Set when status is sold/cancelled. */
@@ -93,6 +110,18 @@ export const CreateLeadRequestStatus = {
   cancelled: "cancelled",
 } as const;
 
+export type CreateLeadRequestPolicyStatus =
+  | (typeof CreateLeadRequestPolicyStatus)[keyof typeof CreateLeadRequestPolicyStatus]
+  | null;
+
+export const CreateLeadRequestPolicyStatus = {
+  issued_paid: "issued_paid",
+  approved: "approved",
+  underwriting: "underwriting",
+  denied: "denied",
+  cancelled: "cancelled",
+} as const;
+
 export interface CreateLeadRequest {
   name: string;
   phone: string;
@@ -102,6 +131,7 @@ export interface CreateLeadRequest {
   stage?: CreateLeadRequestStage;
   freshness?: CreateLeadRequestFreshness;
   status?: CreateLeadRequestStatus;
+  policyStatus?: CreateLeadRequestPolicyStatus;
   notes?: string;
   isContact?: boolean;
 }
@@ -137,6 +167,18 @@ export const UpdateLeadRequestStatus = {
   cancelled: "cancelled",
 } as const;
 
+export type UpdateLeadRequestPolicyStatus =
+  | (typeof UpdateLeadRequestPolicyStatus)[keyof typeof UpdateLeadRequestPolicyStatus]
+  | null;
+
+export const UpdateLeadRequestPolicyStatus = {
+  issued_paid: "issued_paid",
+  approved: "approved",
+  underwriting: "underwriting",
+  denied: "denied",
+  cancelled: "cancelled",
+} as const;
+
 export interface UpdateLeadRequest {
   name?: string;
   phone?: string;
@@ -147,6 +189,7 @@ export interface UpdateLeadRequest {
   stage?: UpdateLeadRequestStage;
   freshness?: UpdateLeadRequestFreshness;
   status?: UpdateLeadRequestStatus;
+  policyStatus?: UpdateLeadRequestPolicyStatus;
   notes?: string;
   isContact?: boolean;
 }

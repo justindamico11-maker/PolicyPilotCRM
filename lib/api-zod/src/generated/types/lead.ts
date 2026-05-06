@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { LeadFreshness } from "./leadFreshness";
+import type { LeadPolicyStatus } from "./leadPolicyStatus";
 import type { LeadStage } from "./leadStage";
 import type { LeadStatus } from "./leadStatus";
 
@@ -19,6 +20,8 @@ export interface Lead {
   stage: LeadStage;
   freshness?: LeadFreshness;
   status?: LeadStatus;
+  /** Carrier-side underwriting lifecycle label. */
+  policyStatus?: LeadPolicyStatus;
   notes?: string;
   isContact?: boolean;
   /** Annual premium in whole cents. Set when status is sold/cancelled. */

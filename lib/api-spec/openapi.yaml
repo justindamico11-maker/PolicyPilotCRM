@@ -636,6 +636,11 @@ components:
           type: string
           nullable: true
           enum: [sold, in_progress, dead, cancelled]
+        policyStatus:
+          type: string
+          nullable: true
+          enum: [issued_paid, approved, underwriting, denied, cancelled]
+          description: Carrier-side underwriting lifecycle label.
         notes:
           type: string
         isContact:
@@ -687,6 +692,10 @@ components:
           type: string
           nullable: true
           enum: [sold, in_progress, dead, cancelled]
+        policyStatus:
+          type: string
+          nullable: true
+          enum: [issued_paid, approved, underwriting, denied, cancelled]
         notes:
           type: string
         isContact:
@@ -718,6 +727,10 @@ components:
           type: string
           nullable: true
           enum: [sold, in_progress, dead, cancelled]
+        policyStatus:
+          type: string
+          nullable: true
+          enum: [issued_paid, approved, underwriting, denied, cancelled]
         notes:
           type: string
         isContact:

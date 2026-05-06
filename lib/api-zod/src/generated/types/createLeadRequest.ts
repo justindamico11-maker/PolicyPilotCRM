@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CreateLeadRequestFreshness } from "./createLeadRequestFreshness";
+import type { CreateLeadRequestPolicyStatus } from "./createLeadRequestPolicyStatus";
 import type { CreateLeadRequestStage } from "./createLeadRequestStage";
 import type { CreateLeadRequestStatus } from "./createLeadRequestStatus";
 
@@ -18,6 +19,7 @@ export interface CreateLeadRequest {
   stage?: CreateLeadRequestStage;
   freshness?: CreateLeadRequestFreshness;
   status?: CreateLeadRequestStatus;
+  policyStatus?: CreateLeadRequestPolicyStatus;
   notes?: string;
   isContact?: boolean;
 }

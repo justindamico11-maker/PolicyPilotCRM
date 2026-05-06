@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { eq, ilike, or, and, inArray, sql } from "drizzle-orm";
-import { db, leads, callScripts, leadActivity, LEAD_STAGES, LEAD_FRESHNESS, LEAD_STATUSES } from "@workspace/db";
-import type { LeadStage, LeadFreshness, LeadStatus } from "@workspace/db";
+import { db, leads, callScripts, leadActivity, LEAD_STAGES, LEAD_FRESHNESS, LEAD_STATUSES, LEAD_POLICY_STATUSES } from "@workspace/db";
+import type { LeadStage, LeadFreshness, LeadStatus, LeadPolicyStatus } from "@workspace/db";
 import { randomUUID } from "crypto";
 import { logger } from "../lib/logger";
 import { getVisibleUserIds, getUserTeamIds } from "../lib/team";
@@ -327,6 +327,13 @@ router.put("/leads/:id", async (req, res) => {
     if (body.stage !== undefined) update.stage = body.stage as LeadStage;
     if (body.freshness !== undefined) update.freshness = body.freshness as LeadFreshness;
     if (body.status !== undefined) update.status = body.status as LeadStatus | null;
+    if (body.policyStatus !== undefined) {
+      if (body.policyStatus !== null && !(LEAD_POLICY_STATUSES as readonly string[]).includes(body.policyStatus)) {
+        res.status(400).json({ error: `Invalid policyStatus: ${body.policyStatus}` });
+        return;
+      }
+      update.policyStatus = body.policyStatus as LeadPolicyStatus | null;
+    }
     if (body.notes !== undefined) update.notes = String(body.notes);
     if (body.isContact !== undefined) update.isContact = Boolean(body.isContact);
     if (body.smsSent !== undefined) update.smsSent = Boolean(body.smsSent);
