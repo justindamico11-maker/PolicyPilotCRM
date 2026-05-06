@@ -811,7 +811,6 @@ export default function LeadDetail({
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-2xl font-bold text-foreground">{lead.name}</h1>
-              <CopyButton value={lead.name} label="Name" testId="copy-lead-name" />
               {/* Lead Label dropdown — Fresh / Aged. Lives inline with the
                   name so the agent can flip the label without scrolling. */}
               {(() => {
