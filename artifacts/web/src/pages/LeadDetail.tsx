@@ -541,10 +541,23 @@ export default function LeadDetail({
     onSuccess: () => {
       toast({ title: "Calling your phone — answer to connect to the lead." });
       qc.invalidateQueries({ queryKey: ["lead-activity", id] });
+      qc.invalidateQueries({ queryKey: getGetActivityDashboardQueryKey() });
     },
     onError: (err: unknown) => {
       const msg = err instanceof Error ? err.message : "Call failed";
       toast({ title: msg, variant: "destructive" });
+    },
+  });
+
+  // Log a native (tel: link) call to the activity feed + dashboard without
+  // going through Twilio. Fire-and-forget — the link still opens the
+  // dialer immediately; we just make sure the call shows up in analytics.
+  const logNativeCallMut = useMutation({
+    mutationFn: () =>
+      customFetch(`/api/leads/${id}/activity/log-call`, { method: "POST" }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["lead-activity", id] });
+      qc.invalidateQueries({ queryKey: getGetActivityDashboardQueryKey() });
     },
   });
 
@@ -876,6 +889,7 @@ export default function LeadDetail({
                 href={`tel:${lead.phone.replace(/[^\d+]/g, "")}`}
                 className="inline-flex items-center gap-1.5 text-base font-semibold text-primary hover:underline underline-offset-2"
                 data-testid="lead-phone-link"
+                onClick={() => logNativeCallMut.mutate()}
               >
                 <Phone className="w-4 h-4" />
                 {lead.phone}

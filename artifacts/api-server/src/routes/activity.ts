@@ -57,6 +57,52 @@ router.get("/leads/:id/activity", async (req, res) => {
 });
 
 /**
+ * POST /api/leads/:id/activity/log-call
+ *
+ * Log a native (device-dialed) outbound call as a call_out activity row
+ * without going through Twilio. Used when the agent taps the phone-number
+ * tel: link on the lead profile and their Mac/phone handles the call
+ * directly — Twilio is never involved, but we still want the dashboard's
+ * Phone Calls count to include it.
+ *
+ * Body (all optional):
+ *   { outcome?: CallOutcome }
+ */
+router.post("/leads/:id/activity/log-call", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    const leadId = req.params.id;
+    const visibleIds = await getVisibleUserIds(userId);
+
+    const [lead] = await db
+      .select({ id: leads.id })
+      .from(leads)
+      .where(and(eq(leads.id, leadId), inArray(leads.userId, visibleIds)));
+
+    if (!lead) {
+      res.status(404).json({ error: "Lead not found" });
+      return;
+    }
+
+    const rawOutcome = (req.body as { outcome?: unknown })?.outcome ?? null;
+    let outcome: CallOutcome | null = null;
+    if (rawOutcome && CALL_OUTCOMES.includes(rawOutcome as CallOutcome)) {
+      outcome = rawOutcome as CallOutcome;
+    }
+
+    const [row] = await db
+      .insert(leadActivity)
+      .values({ leadId, userId, type: "call_out", success: true, outcome })
+      .returning({ id: leadActivity.id });
+
+    res.json({ ok: true, activityId: row?.id ?? null });
+  } catch (err) {
+    req.log.error({ err }, "Failed to log native call");
+    res.status(500).json({ error: "Failed to log call" });
+  }
+});
+
+/**
  * PATCH /api/leads/:id/activity/:activityId/outcome
  *
  * Tag the outcome of an outbound call so the daily phone-call analytics
