@@ -20,6 +20,8 @@ import {
   MessageSquare,
   CalendarCheck,
   Banknote,
+  Target,
+  ReceiptText,
 } from "lucide-react";
 import {
   useGetSalesDashboard,
@@ -156,6 +158,13 @@ export default function HomePage() {
     },
   });
 
+  const { data: activity } = useGetActivityDashboard(queryInput, {
+    query: {
+      queryKey: getGetActivityDashboardQueryKey(queryInput),
+      refetchInterval: pickedMonth ? false : 60_000,
+    },
+  });
+
   const { data: profile } = useQuery<UserProfile>({
     queryKey: ["me"],
     queryFn: fetchMyProfile,
@@ -233,20 +242,32 @@ export default function HomePage() {
     }
   };
 
-  const summary = useMemo(() => ({
-    soldCount: dashboard?.soldCount ?? 0,
-    cancelledCount: dashboard?.cancelledCount ?? 0,
-    soldPremium: dashboard?.soldPremium ?? 0,
-    cancelledPremium: dashboard?.cancelledPremium ?? 0,
-    netPremium: dashboard?.netPremium ?? 0,
-    commissionPercent: dashboard?.commissionPercent ?? 0,
-    yourCut: dashboard?.yourCut ?? 0,
-    recentSold: dashboard?.recentSold ?? [],
-    overrideEarned: dashboard?.overrideEarned ?? 0,
-    overrideSold: dashboard?.overrideSold ?? 0,
-    overrideCancelled: dashboard?.overrideCancelled ?? 0,
-    overridesByTeammate: dashboard?.overridesByTeammate ?? [],
-  }), [dashboard]);
+  const summary = useMemo(() => {
+    const soldCount = dashboard?.soldCount ?? 0;
+    const cancelledCount = dashboard?.cancelledCount ?? 0;
+    const soldPremium = dashboard?.soldPremium ?? 0;
+    const leadsContacted = activity?.leadsContacted ?? 0;
+    return {
+      soldCount,
+      cancelledCount,
+      soldPremium,
+      cancelledPremium: dashboard?.cancelledPremium ?? 0,
+      netPremium: dashboard?.netPremium ?? 0,
+      commissionPercent: dashboard?.commissionPercent ?? 0,
+      yourCut: dashboard?.yourCut ?? 0,
+      recentSold: dashboard?.recentSold ?? [],
+      overrideEarned: dashboard?.overrideEarned ?? 0,
+      overrideSold: dashboard?.overrideSold ?? 0,
+      overrideCancelled: dashboard?.overrideCancelled ?? 0,
+      overridesByTeammate: dashboard?.overridesByTeammate ?? [],
+      /** Leads contacted in the same window (from activity API). */
+      leadsContacted,
+      /** soldCount / leadsContacted as a percentage, or null when no contacts yet. */
+      closeRate: leadsContacted > 0 ? (soldCount / leadsContacted) * 100 : null,
+      /** Average annual premium per sold policy, or null when no sales yet. */
+      avgPremium: soldCount > 0 ? soldPremium / soldCount : null,
+    };
+  }, [dashboard, activity]);
 
   // Only show the team-overrides section once the user is actually
   // earning overrides (they own a team with paid-in members) — keeps
@@ -438,6 +459,36 @@ export default function HomePage() {
           loading={isLoading}
           testId="tile-cancelled"
           onClick={() => goToSalesBreakdown("cancelled")}
+        />
+      </div>
+
+      {/* Close Rate + Avg Policy Premium — derived from sales + activity */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Tile
+          label="Close Rate"
+          sub={
+            summary.leadsContacted > 0
+              ? `${summary.soldCount} sold / ${summary.leadsContacted} contacted ${windowSubLabel}`
+              : `No contacts recorded ${windowSubLabel}`
+          }
+          value={summary.closeRate !== null ? `${summary.closeRate.toFixed(1)}%` : "—"}
+          accent="violet"
+          Icon={Target}
+          loading={isLoading}
+          testId="tile-close-rate"
+        />
+        <Tile
+          label="Avg Policy Premium"
+          sub={
+            summary.soldCount > 0
+              ? `Across ${summary.soldCount} ${summary.soldCount === 1 ? "policy" : "policies"} ${windowSubLabel}`
+              : `No policies delivered ${windowSubLabel}`
+          }
+          value={summary.avgPremium !== null ? fmtMoney(summary.avgPremium) : "—"}
+          accent="sky"
+          Icon={ReceiptText}
+          loading={isLoading}
+          testId="tile-avg-premium"
         />
       </div>
 
