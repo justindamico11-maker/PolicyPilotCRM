@@ -9,7 +9,6 @@ import {
   UsersRound,
   ScrollText,
   PlayCircle,
-  Bot,
   MessageCircle,
   Mail,
   GripVertical,
@@ -19,7 +18,7 @@ import { useQuery } from "@tanstack/react-query";
 import { startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useActivityPeriod } from "@/lib/calendar-shared";
-import { customFetch, useGetPipelineStats, useListAppointments, getListAppointmentsQueryKey } from "@workspace/api-client-react";
+import { useGetPipelineStats, useListAppointments, getListAppointmentsQueryKey } from "@workspace/api-client-react";
 import { useUser, useClerk } from "@clerk/react";
 import ThemeToggle from "@/components/ThemeToggle";
 import Logo from "@/components/Logo";
@@ -36,7 +35,6 @@ const REORDERABLE = [
   { href: "/messages", label: "Messages", icon: MessageCircle },
   { href: "/appointments", label: "Google Calendar", icon: Calendar },
   { href: "/email", label: "Gmail", icon: Mail },
-  { href: "/drafts", label: "AI Drafts", icon: Bot },
   { href: "/scripts", label: "Call Scripts", icon: ScrollText },
   { href: "/team", label: "Team", icon: UsersRound },
   { href: "/settings", label: "Settings", icon: Settings },
@@ -56,16 +54,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     queryFn: fetchMyProfile,
     staleTime: 30_000,
   });
-
-  // Pending AI draft count drives the small badge in the nav so the agent sees
-  // unread suggestions without leaving the page they're on.
-  const { data: pendingDrafts = [] } = useQuery<{ id: string }[]>({
-    queryKey: ["ai-drafts", "pending"],
-    queryFn: () => customFetch<{ id: string }[]>(`/api/ai/drafts?status=pending`),
-    refetchInterval: 60_000,
-    staleTime: 30_000,
-  });
-  const draftCount = pendingDrafts.length;
 
   // Calendar feed powers both the split appts/tasks counts in the
   // stat tile and the "Today" section below it. Cached and shared
@@ -260,7 +248,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               edit mode (toggle is the "Rearrange" button below). */}
           {orderedNav.map(({ href, label, icon: Icon }) => {
             const active = location.startsWith(href);
-            const showDraftBadge = href === "/drafts" && draftCount > 0;
             const isDragging = dragHref === href;
             const isOver = dragOverHref === href && dragHref !== href;
             return (
@@ -304,11 +291,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                     active ? "text-sidebar-primary" : "text-sidebar-foreground/50 group-hover:text-sidebar-foreground/80"
                   )} />
                   <span className="flex-1 ml-1.5">{label}</span>
-                  {showDraftBadge && (
-                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-primary/20 text-sidebar-primary">
-                      {draftCount}
-                    </span>
-                  )}
                 </Link>
               </div>
             );
