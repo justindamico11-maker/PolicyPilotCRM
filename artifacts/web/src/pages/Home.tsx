@@ -334,6 +334,11 @@ export default function HomePage() {
         </div>
       </div>
 
+      {/* Visual divider between the Dashboard header and the Outreach
+          Activity section so the two read as separate areas of the
+          page rather than one long scroll. */}
+      <div className="border-t border-border/60 -mx-4 sm:-mx-6 lg:-mx-8" />
+
       {/* Outreach Activity — Phone Calls. Surfaced above the sales
           tiles so the agent sees today's call activity before scrolling
           into earnings. Shares state with <LeadSpendCard /> below via
@@ -1062,13 +1067,7 @@ function OutreachCallsCard() {
   const { period, subTitle, calls, isLoading } = useActivity();
   return (
     <div className="space-y-3">
-      <div>
-        <h2 className="text-base font-semibold text-foreground">Outreach Activity</h2>
-        <p className="text-xs text-muted-foreground">
-          Phone call breakdown for the selected window — change the
-          period using the date dropdown at the top of the page.
-        </p>
-      </div>
+      <h2 className="text-base font-semibold text-foreground">Outreach Activity</h2>
       <div className="bg-card border rounded-xl p-4" data-testid="tile-calls-today">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
