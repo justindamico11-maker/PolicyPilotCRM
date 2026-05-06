@@ -82,7 +82,7 @@ const STATUS_META: Record<LeadStatus, {
   feedDot: string;          // small color dot in the activity feed
 }> = {
   sold: {
-    label: "Sold",
+    label: "Delivered",
     icon: CheckCircle2,
     badgeClass: "bg-green-100 text-green-700 border-green-300",
     buttonOff: "border-border bg-card hover:bg-green-50 text-foreground",
@@ -244,7 +244,7 @@ function StatusActivityActions({
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="sold">Sold</SelectItem>
+          <SelectItem value="sold">Delivered</SelectItem>
           <SelectItem value="in_progress">In Progress</SelectItem>
           <SelectItem value="dead">Dead</SelectItem>
           <SelectItem value="cleared">Cleared</SelectItem>
@@ -2008,7 +2008,7 @@ export default function LeadDetail({
                       qc.invalidateQueries({ queryKey: ["/api/dashboard/sales"] });
                       setSaleOpen(false);
                       toast({
-                        title: saleStatus === "sold" ? "Marked as Sold" : "Marked as Cancelled",
+                        title: saleStatus === "sold" ? "Marked as Delivered" : "Marked as Cancelled",
                       });
                     },
                     onError: () => toast({ title: "Failed to update", variant: "destructive" }),
@@ -2018,7 +2018,7 @@ export default function LeadDetail({
               disabled={markSaleMut.isPending || salePremium === ""}
               data-testid="sale-confirm"
             >
-              {markSaleMut.isPending ? "Saving..." : saleStatus === "sold" ? "Mark Sold" : "Mark Cancelled"}
+              {markSaleMut.isPending ? "Saving..." : saleStatus === "sold" ? "Mark Delivered" : "Mark Cancelled"}
             </Button>
           </DialogFooter>
         </DialogContent>
