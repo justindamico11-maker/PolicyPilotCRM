@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { useParams, useLocation } from "wouter";
-import { ArrowLeft, Phone, MessageSquare, Calendar, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles, Clock, Pencil, Check, CheckCircle2, XCircle, Loader2, Tag } from "lucide-react";
+import { ArrowLeft, Phone, MessageSquare, Calendar, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles, Clock, Pencil, Check, CheckCircle2, XCircle, Loader2, Tag, ChevronDown } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -708,15 +715,51 @@ export default function LeadDetail() {
               </Button>
             </>
           ) : (
-            <>
-              <Button variant="outline" size="sm" onClick={startEdit}>
-                <Pencil className="w-4 h-4 mr-1" />
-                Edit
-              </Button>
-              <Button variant="destructive" size="sm" onClick={doDelete}>
-                <Trash2 className="w-4 h-4" />
-              </Button>
-            </>
+            // Edit is a split-style dropdown: the main label opens edit
+            // mode (the common action), the chevron reveals a small menu
+            // with the destructive Delete action so it's tucked away
+            // behind a deliberate click instead of sitting next to Edit
+            // where it could be tapped by accident.
+            <DropdownMenu>
+              <div className="inline-flex rounded-md shadow-sm" data-testid="lead-edit-menu">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={startEdit}
+                  className="rounded-r-none border-r-0"
+                  data-testid="button-edit-lead"
+                >
+                  <Pencil className="w-4 h-4 mr-1" />
+                  Edit
+                </Button>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="rounded-l-none px-2"
+                    aria-label="More actions"
+                    data-testid="button-edit-menu"
+                  >
+                    <ChevronDown className="w-4 h-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+              </div>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={startEdit} data-testid="menu-item-edit-lead">
+                  <Pencil className="w-4 h-4 mr-2" />
+                  Edit details
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={doDelete}
+                  className="text-destructive focus:text-destructive"
+                  data-testid="menu-item-delete-lead"
+                >
+                  <Trash2 className="w-4 h-4 mr-2" />
+                  Delete lead
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
         </div>
       </div>
