@@ -16,6 +16,7 @@ import TeamPage from "@/pages/Team";
 import ScriptsPage from "@/pages/Scripts";
 import LinksPage from "@/pages/Links";
 import MessagesPage from "@/pages/Messages";
+import TimeClockPage from "@/pages/TimeClock";
 import EmailPage from "@/pages/Email";
 import NotFound from "@/pages/not-found";
 import LandingPage from "@/pages/Landing";
@@ -181,6 +182,7 @@ function ProfileGate() {
         <Route path="/messages" component={MessagesPage} />
         <Route path="/email" component={EmailPage} />
         <Route path="/settings" component={SettingsPage} />
+        <Route path="/time-clock" component={TimeClockPage} />
         <Route component={NotFound} />
       </Switch>
     </Layout>

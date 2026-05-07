@@ -14,6 +14,7 @@ import {
   GripVertical,
   ArrowUpDown,
   Bookmark,
+  Clock,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
@@ -31,7 +32,9 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { LeadOverlayProvider, useLeadOverlay } from "@/lib/lead-overlay";
 import { fetchMyProfile, type UserProfile } from "@/lib/api-users";
 
-// Dashboard is always pinned at the top and can't be reordered.
+// Time Clock is pinned at the very top — above Dashboard.
+const PINNED_TOP = { href: "/time-clock", label: "Time Clock", icon: Clock };
+// Dashboard is always pinned second and can't be reordered.
 const PINNED = { href: "/", label: "Dashboard", icon: Home };
 // Everything below is reorderable via drag-and-drop. Order is
 // persisted in localStorage so it sticks across sessions.
@@ -256,6 +259,25 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         )}
 
         <nav className="flex-1 px-2 pt-4 space-y-0.5">
+          {/* Time Clock — pinned above Dashboard, never draggable. */}
+          {(() => {
+            const { href, label, icon: Icon } = PINNED_TOP;
+            const active = location.startsWith("/time-clock");
+            return (
+              <Link href={href} className={cn(
+                  "group flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors",
+                  active
+                    ? "bg-sidebar-primary/15 text-sidebar-foreground font-medium"
+                    : "text-sidebar-foreground/65 hover:text-sidebar-foreground hover:bg-sidebar-accent/60"
+                )}>
+                <Icon className={cn(
+                  "w-4 h-4 flex-shrink-0 transition-colors",
+                  active ? "text-sidebar-primary" : "text-sidebar-foreground/50 group-hover:text-sidebar-foreground/80"
+                )} />
+                <span className="flex-1">{label}</span>
+              </Link>
+            );
+          })()}
           {/* Dashboard is pinned — never draggable. */}
           {(() => {
             const { href, label, icon: Icon } = PINNED;
