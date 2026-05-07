@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Link } from "wouter";
 import { Search, Phone, MessageSquare, ChevronRight, UserCheck, Plus, Send, Sparkles, Clock, Skull, Trash2, Upload } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -77,6 +77,8 @@ export default function Pipeline() {
   const [activeStage, setActiveStage] = useState<string>("All");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   const [bulkMsg, setBulkMsg] = useState("");
   const [bulkOpen, setBulkOpen] = useState(false);
   const [freshScriptId, setFreshScriptId] = useState<string>("");
@@ -145,12 +147,48 @@ export default function Pipeline() {
     );
   };
 
+  // Clear selection whenever the active tab changes so stale selections
+  // from a previous stage/tab don't bleed into the new view.
+  useEffect(() => { setSelected(new Set()); }, [activeStage]);
+
+  const allSelected = filtered.length > 0 && filtered.every((l) => selected.has(l.id));
+  const someSelected = filtered.some((l) => selected.has(l.id));
+
+  const toggleSelectAll = () => {
+    if (allSelected) {
+      setSelected(new Set());
+    } else {
+      setSelected(new Set(filtered.map((l) => l.id)));
+    }
+  };
+
   const toggleSelect = (id: string) => {
     setSelected(prev => {
       const s = new Set(prev);
       s.has(id) ? s.delete(id) : s.add(id);
       return s;
     });
+  };
+
+  const bulkDelete = async () => {
+    const ids = Array.from(selected);
+    setBulkDeleting(true);
+    try {
+      await customFetch("/api/leads/bulk", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids }),
+      });
+      toast({ title: `${ids.length} ${ids.length === 1 ? "lead" : "leads"} deleted` });
+      setSelected(new Set());
+      setBulkDeleteOpen(false);
+      qc.invalidateQueries({ queryKey: getListLeadsQueryKey() });
+      qc.invalidateQueries({ queryKey: getGetPipelineStatsQueryKey() });
+    } catch {
+      toast({ title: "Failed to delete leads", variant: "destructive" });
+    } finally {
+      setBulkDeleting(false);
+    }
   };
 
   const sendBulk = () => {
@@ -231,10 +269,22 @@ export default function Pipeline() {
         </div>
         <div className="flex gap-2 ml-auto">
           {selected.size > 0 && (
-            <Button variant="outline" size="sm" onClick={() => setBulkOpen(true)}>
-              <Send className="w-4 h-4 mr-2" />
-              SMS {selected.size}
-            </Button>
+            <>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => setBulkDeleteOpen(true)}
+              >
+                <Trash2 className="w-4 h-4 mr-2" />
+                Delete {selected.size}
+              </Button>
+              {!showingDead && (
+                <Button variant="outline" size="sm" onClick={() => setBulkOpen(true)}>
+                  <Send className="w-4 h-4 mr-2" />
+                  SMS {selected.size}
+                </Button>
+              )}
+            </>
           )}
           <Button variant="outline" size="sm" onClick={() => setImportOpen(true)} data-tour="import-leads">
             <Upload className="w-4 h-4 mr-2" />
@@ -328,6 +378,27 @@ export default function Pipeline() {
           </div>
         ) : (
           <div className="divide-y">
+            {/* Select All bar — always visible when there are leads */}
+            <div className="px-6 py-2 bg-muted/30 border-b flex items-center gap-3">
+              <Checkbox
+                checked={allSelected ? true : someSelected ? "indeterminate" : false}
+                onCheckedChange={toggleSelectAll}
+                aria-label="Select all leads"
+              />
+              <span className="text-xs text-muted-foreground">
+                {someSelected
+                  ? `${selected.size} of ${filtered.length} selected`
+                  : `Select all ${filtered.length} leads`}
+              </span>
+              {someSelected && (
+                <button
+                  className="text-xs text-muted-foreground underline hover:text-foreground ml-1"
+                  onClick={() => setSelected(new Set())}
+                >
+                  Clear
+                </button>
+              )}
+            </div>
             {showingDead && (
               <div className="px-6 py-2.5 bg-rose-50/60 border-b border-rose-100 flex items-center gap-2 text-xs text-rose-700">
                 <Skull className="w-3.5 h-3.5" />
@@ -340,14 +411,12 @@ export default function Pipeline() {
                 key={lead.id}
                 className={`flex items-center gap-4 px-6 py-4 transition-colors group ${
                   showingDead ? "hover:bg-rose-50/40 opacity-90" : "hover:bg-muted/30"
-                }`}
+                } ${selected.has(lead.id) ? "bg-primary/5" : ""}`}
               >
-                {!showingDead && (
-                  <Checkbox
-                    checked={selected.has(lead.id)}
-                    onCheckedChange={() => toggleSelect(lead.id)}
-                  />
-                )}
+                <Checkbox
+                  checked={selected.has(lead.id)}
+                  onCheckedChange={() => toggleSelect(lead.id)}
+                />
                 {/* The whole identity block is a single big tap target so an
                     agent can open the full lead profile from anywhere on the
                     name/phone/address area, not just the tiny chevron. */}
@@ -566,6 +635,38 @@ export default function Pipeline() {
             <Button variant="outline" onClick={() => setAddOpen(false)}>Cancel</Button>
             <Button onClick={addLead} disabled={createLeadMut.isPending || !newLead.name || !newLead.phone}>
               {createLeadMut.isPending ? "Adding..." : "Add Lead"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk delete confirmation */}
+      <Dialog open={bulkDeleteOpen} onOpenChange={(open) => !open && setBulkDeleteOpen(false)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete {selected.size} {selected.size === 1 ? "lead" : "leads"}?</DialogTitle>
+            <DialogDescription>
+              {selected.size === 1
+                ? "This lead and its full history — calls, messages, notes, and appointments — will be removed permanently. This cannot be undone."
+                : `All ${selected.size} selected leads and their full history will be removed permanently. This cannot be undone.`}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setBulkDeleteOpen(false)}
+              disabled={bulkDeleting}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={bulkDelete}
+              disabled={bulkDeleting}
+              data-testid="bulk-delete-confirm"
+            >
+              <Trash2 className="w-4 h-4 mr-1.5" />
+              {bulkDeleting ? "Deleting…" : `Delete ${selected.size} permanently`}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -530,6 +530,31 @@ router.patch("/leads/:id/sale", async (req, res) => {
   }
 });
 
+/** Bulk-delete up to 500 leads in one request. Only deletes leads that
+ *  belong to the authenticated user (visibility check via getVisibleUserIds). */
+router.delete("/leads/bulk", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    const { ids } = req.body as { ids?: unknown };
+    if (!Array.isArray(ids) || ids.length === 0) {
+      res.status(400).json({ error: "ids must be a non-empty array" });
+      return;
+    }
+    if (ids.length > 500) {
+      res.status(400).json({ error: "Cannot delete more than 500 leads at once" });
+      return;
+    }
+    const visibleIds = await getVisibleUserIds(userId);
+    await db.delete(leads).where(
+      and(inArray(leads.id, ids as string[]), inArray(leads.userId, visibleIds))
+    );
+    res.json({ deleted: ids.length });
+  } catch (err) {
+    req.log.error({ err }, "Failed to bulk-delete leads");
+    res.status(500).json({ error: "Failed to bulk-delete leads" });
+  }
+});
+
 router.delete("/leads/:id", async (req, res) => {
   try {
     const userId = req.userId!;
