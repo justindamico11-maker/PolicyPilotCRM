@@ -1099,12 +1099,9 @@ export default function LeadDetail({
                 </span>
               </h3>
             </div>
-            <p className="text-xs text-muted-foreground mb-3">
-              Recommended for {isAged ? "an aged lead" : "a fresh lead"}. Tap any script to open it in a big, easy-to-read window.
-            </p>
             {/* Primary group — matches the lead's freshness. */}
             <div className="mb-3">
-              <Label className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1.5 block">
+              <Label className="text-[10px] uppercase tracking-wide text-muted-foreground mb-2 block">
                 {primaryGroup.label} ({primaryGroup.items.length})
               </Label>
               {primaryGroup.items.length === 0 ? (
@@ -1112,7 +1109,21 @@ export default function LeadDetail({
                   No {primaryGroup.label.toLowerCase()} yet — add some on the Scripts page.
                 </p>
               ) : (
-                <div className="space-y-1.5">{primaryGroup.items.map(ScriptButton)}</div>
+                <div className="space-y-2">
+                  {primaryGroup.items.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setViewingScript(s)}
+                      className="w-full flex items-center gap-3 px-4 py-3 text-left rounded-xl border-2 border-primary/40 bg-primary/5 hover:bg-primary/10 hover:border-primary/70 active:scale-[0.98] transition-all shadow-sm group"
+                      data-testid={`open-script-${s.id}`}
+                    >
+                      <FileText className="w-5 h-5 text-primary flex-shrink-0" />
+                      <span className="text-sm font-semibold text-foreground truncate flex-1">{s.name}</span>
+                      <Maximize2 className="w-4 h-4 text-primary flex-shrink-0" />
+                    </button>
+                  ))}
+                </div>
               )}
             </div>
             {/* Other relevant scripts collapsed into a details element so
