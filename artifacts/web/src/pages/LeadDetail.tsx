@@ -808,8 +808,29 @@ export default function LeadDetail({
         </button>
       )}
 
-      {/* Header */}
-      <div className="flex items-start justify-between gap-3 mb-6">
+      {/* ── Profile card ─────────────────────────────────────────────────
+           Everything above the Call Scripts panel lives inside one
+           rounded card so it "pops" off the page background as a
+           distinct surface. A coloured accent stripe at the very top
+           reinforces the lead's freshness at a glance. */}
+      <div className="rounded-2xl border bg-card shadow-md ring-1 ring-black/5 dark:ring-white/5 overflow-hidden mb-5">
+
+        {/* Freshness accent stripe */}
+        {(() => {
+          const isAged = (lead.freshness ?? "fresh") === "aged";
+          return (
+            <div
+              className={`h-1.5 w-full ${
+                isAged
+                  ? "bg-gradient-to-r from-amber-400 to-orange-400"
+                  : "bg-gradient-to-r from-emerald-400 to-teal-400"
+              }`}
+            />
+          );
+        })()}
+
+        {/* Header */}
+        <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-4">
         {draft ? (
           <div className="flex-1 space-y-2">
             <Input
@@ -1015,31 +1036,31 @@ export default function LeadDetail({
             </div>
           )}
         </div>
-      </div>
+        </div>{/* end header flex */}
 
-      {/* Edit-mode notice — Call/SMS/Schedule actions use saved values, so
-          we lock them while editing to avoid sending to a stale phone. */}
-      {draft && (
-        <div className="mb-3 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
-          Save your changes to enable Call, SMS, and Schedule actions.
+        {/* Edit-mode notice */}
+        {draft && (
+          <div className="mx-5 mb-3 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+            Save your changes to enable Call, SMS, and Schedule actions.
+          </div>
+        )}
+
+        {/* Action buttons — inside the card, divided from the info above */}
+        <div className="border-t border-border/60 bg-muted/30 px-5 py-3 flex gap-2">
+          <Button onClick={doCall} className="flex-1" disabled={!!draft}>
+            <Phone className="w-4 h-4 mr-2" />
+            Call
+          </Button>
+          <Button variant="outline" onClick={() => setSmsOpen(true)} className="flex-1" disabled={!!draft}>
+            <MessageSquare className="w-4 h-4 mr-2" />
+            SMS
+          </Button>
+          <Button variant="outline" onClick={() => setApptOpen(true)} className="flex-1" disabled={!!draft}>
+            <Calendar className="w-4 h-4 mr-2" />
+            Schedule
+          </Button>
         </div>
-      )}
-
-      {/* Action buttons */}
-      <div className="flex gap-2 mb-3">
-        <Button onClick={doCall} className="flex-1" disabled={!!draft}>
-          <Phone className="w-4 h-4 mr-2" />
-          Call
-        </Button>
-        <Button variant="outline" onClick={() => setSmsOpen(true)} className="flex-1" disabled={!!draft}>
-          <MessageSquare className="w-4 h-4 mr-2" />
-          SMS
-        </Button>
-        <Button variant="outline" onClick={() => setApptOpen(true)} className="flex-1" disabled={!!draft}>
-          <Calendar className="w-4 h-4 mr-2" />
-          Schedule
-        </Button>
-      </div>
+      </div>{/* end profile card */}
 
       {/* Call Scripts — quick-access reading panel tailored to this lead.
           The lead's freshness label (Fresh / Aged) selects which group
