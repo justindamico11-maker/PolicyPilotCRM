@@ -147,9 +147,9 @@ export default function ImportPage({ embedded = false, onDone }: ImportPageProps
   const [batchFreshness, setBatchFreshness] = useState<"fresh" | "aged">("fresh");
 
   const importMut = useImportLeads();
-  // Tracks the in-flight AI column-mapping call so we can show a spinner.
-  // Read-only at the moment; reserved for a future loading indicator.
-  const [, setAiMapping] = useState(false);
+  // Tracks the in-flight AI column-mapping call so we can show a spinner
+  // on both the file drop zone and the Google Sheets fetch button.
+  const [aiMapping, setAiMapping] = useState(false);
 
   /**
    * Pull up to 5 non-empty sample values per column from the just-loaded
@@ -374,7 +374,7 @@ export default function ImportPage({ embedded = false, onDone }: ImportPageProps
               onDragOver={e => e.preventDefault()}
               onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) handleFile(f); }}
             >
-              {mapMut.isPending ? (
+              {aiMapping ? (
                 <>
                   <Wand2 className="w-10 h-10 text-primary animate-pulse" />
                   <p className="text-sm text-muted-foreground">AI is mapping your columns...</p>
@@ -421,9 +421,9 @@ export default function ImportPage({ embedded = false, onDone }: ImportPageProps
                     </div>
                     <Button
                       onClick={handleSheetsImport}
-                      disabled={sheetsFetching || mapMut.isPending || !sheetsUrl.trim()}
+                      disabled={sheetsFetching || aiMapping || !sheetsUrl.trim()}
                     >
-                      {sheetsFetching || mapMut.isPending ? (
+                      {sheetsFetching || aiMapping ? (
                         <><Wand2 className="w-4 h-4 mr-2 animate-pulse" />{sheetsFetching ? "Fetching..." : "Mapping..."}</>
                       ) : (
                         "Fetch Sheet"
