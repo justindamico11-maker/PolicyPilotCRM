@@ -21,7 +21,6 @@ import {
   CalendarCheck,
   Banknote,
   Target,
-  ReceiptText,
 } from "lucide-react";
 import {
   useGetSalesDashboard,
@@ -414,35 +413,20 @@ export default function HomePage() {
         />
       </div>
 
-      {/* Close Rate + Avg Policy Premium — derived from sales + activity */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Tile
-          label="Close Rate"
-          sub={
-            summary.leadsContacted > 0
-              ? `${summary.soldCount} sold / ${summary.leadsContacted} contacted ${windowSubLabel}`
-              : `No contacts recorded ${windowSubLabel}`
-          }
-          value={summary.closeRate !== null ? `${summary.closeRate.toFixed(1)}%` : "—"}
-          accent="violet"
-          Icon={Target}
-          loading={isLoading}
-          testId="tile-close-rate"
-        />
-        <Tile
-          label="Avg Policy Premium"
-          sub={
-            summary.soldCount > 0
-              ? `Across ${summary.soldCount} ${summary.soldCount === 1 ? "policy" : "policies"} ${windowSubLabel}`
-              : `No policies delivered ${windowSubLabel}`
-          }
-          value={summary.avgPremium !== null ? fmtMoney(summary.avgPremium) : "—"}
-          accent="amber"
-          Icon={ReceiptText}
-          loading={isLoading}
-          testId="tile-avg-premium"
-        />
-      </div>
+      {/* Close Rate */}
+      <Tile
+        label="Close Rate"
+        sub={
+          summary.leadsContacted > 0
+            ? `${summary.soldCount} sold / ${summary.leadsContacted} contacted ${windowSubLabel}`
+            : `No contacts recorded ${windowSubLabel}`
+        }
+        value={summary.closeRate !== null ? `${summary.closeRate.toFixed(1)}%` : "—"}
+        accent="violet"
+        Icon={Target}
+        loading={isLoading}
+        testId="tile-close-rate"
+      />
 
       {/* Net Annual Premium + Your Cut — two visually distinct cards
           side-by-side. Each card is independently clickable and
