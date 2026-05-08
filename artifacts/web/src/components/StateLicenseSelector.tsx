@@ -252,7 +252,7 @@ export function StateLicenseSelector() {
               </div>
               {/* License number */}
               {displayLicense.licenseNumber ? (
-                <div className="text-sm font-extrabold text-foreground tracking-widest font-mono leading-tight mt-0.5">
+                <div className="text-sm font-extrabold text-foreground tracking-wider tabular-nums leading-tight mt-0.5">
                   {displayLicense.licenseNumber}
                 </div>
               ) : (
@@ -346,7 +346,7 @@ export function StateLicenseSelector() {
                       </div>
                       {!isEditing && (
                         <div className="flex items-center gap-1.5 mt-0.5">
-                          <span className="text-base font-extrabold font-mono tracking-widest text-foreground leading-tight">
+                          <span className="text-base font-extrabold tracking-wider tabular-nums text-foreground leading-tight">
                             {lic.licenseNumber}
                           </span>
                           <CopyLicenseButton number={lic.licenseNumber} />
