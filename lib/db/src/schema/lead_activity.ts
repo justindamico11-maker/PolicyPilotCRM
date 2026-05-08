@@ -15,6 +15,10 @@ export const ACTIVITY_TYPES = [
   // underwriting / denied / cancelled). `content` carries the new label
   // or "cleared" when the agent untoggles it.
   "policy_status_change",
+  // Logged when an agent schedules an appointment from the lead profile.
+  // `content` carries the human-readable appointment date/time so the
+  // timeline reads "Appointment set for Fri, May 9 · 2:30 PM".
+  "appointment_set",
 ] as const;
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 

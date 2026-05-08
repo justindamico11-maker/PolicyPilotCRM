@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, appointments } from "@workspace/db";
+import { db, appointments, leadActivity } from "@workspace/db";
 import { eq, gte, and, inArray } from "drizzle-orm";
 import twilio from "twilio";
 import { logger } from "../lib/logger";
@@ -58,6 +58,32 @@ router.post(
         reminderSent1h: false,
       }).returning();
       logger.info({ id: appt.id, leadName: appt.leadName }, "Appointment created");
+
+      // Drop a row into the lead's activity timeline so the agent sees
+      // "Appointment set for ..." right alongside the calls/texts/notes.
+      // Only logged when the appointment is tied to a real lead — the
+      // standalone task variant (huddles, breaks) skips this.
+      if (appt.leadId) {
+        const apptDate = new Date(appt.date);
+        const dateLabel = Number.isNaN(apptDate.getTime())
+          ? appt.date
+          : apptDate.toLocaleString([], {
+              weekday: "short",
+              month: "short",
+              day: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            });
+        db.insert(leadActivity).values({
+          leadId: appt.leadId,
+          userId,
+          type: "appointment_set",
+          content: dateLabel,
+          success: true,
+        }).catch((err) =>
+          logger.warn({ err, leadId: appt.leadId }, "Failed to log appointment_set activity"),
+        );
+      }
 
       // Best-effort Google Calendar push. Wrapped so a Google outage
       // (or a user who hasn't connected yet) never blocks the create.

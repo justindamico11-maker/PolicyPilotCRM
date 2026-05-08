@@ -47,7 +47,7 @@ type CallOutcome =
 
 type ActivityEntry = {
   id: number;
-  type: "call_out" | "call_in" | "sms_out" | "sms_in" | "status_change" | "stage_change" | "policy_status_change";
+  type: "call_out" | "call_in" | "sms_out" | "sms_in" | "status_change" | "stage_change" | "policy_status_change" | "appointment_set";
   userId: string | null;
   userName: string;
   content: string | null;
@@ -1534,6 +1534,36 @@ export default function LeadDetail({
                       onEdit={(stage) => editStageActivity.mutate({ activityId: entry.id, stage })}
                       onDelete={() => deleteStatusActivity.mutate(entry.id)}
                     />
+                  </div>
+                );
+              }
+
+              // Appointment scheduled — amber row matching the "Appt Set"
+              // pipeline stage badge so the booking jumps off the page.
+              if (entry.type === "appointment_set") {
+                return (
+                  <div
+                    key={`act-${entry.id}`}
+                    className="flex items-start gap-3 rounded-lg p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900"
+                    data-testid={`activity-appointment-set-${entry.id}`}
+                  >
+                    <div className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-300">
+                      <Calendar className="w-4 h-4" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-foreground">
+                        Appointment set
+                        {entry.content ? (
+                          <span className="text-muted-foreground font-normal"> for {entry.content}</span>
+                        ) : null}
+                        {entry.userName && (
+                          <span className="text-muted-foreground font-normal"> by {entry.userName}</span>
+                        )}
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {new Date(entry.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                      </p>
+                    </div>
                   </div>
                 );
               }
