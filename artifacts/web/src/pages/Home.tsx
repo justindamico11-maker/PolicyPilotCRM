@@ -1163,7 +1163,7 @@ function OutreachCallsCard({
           <CallChip icon={CalendarCheck} label="Appt set"   value={calls.appointmentSet} tone="amber"   testId="calls-appt"      outcome="appointment_set"  period={period} />
           <CallChip icon={Voicemail}     label="Voicemail"  value={calls.voicemail}      tone="indigo"  testId="calls-voicemail" outcome="voicemail"        period={period} />
           <CallChip icon={PhoneMissed}   label="No answer"  value={calls.noAnswer}       tone="slate"   testId="calls-no-answer" outcome="no_answer"        period={period} />
-          <CallChip icon={MessageSquare} label="Texts sent" value={calls.textsSent}      tone="sky"     testId="calls-texts" />
+          <CallChip icon={MessageSquare} label="Texts sent" value={calls.textsSent}      tone="sky"     testId="calls-texts" href="/messages" />
         </div>
       </div>
     </div>
@@ -1454,6 +1454,7 @@ function CallChip({
   testId,
   outcome,
   period,
+  href,
 }: {
   icon: typeof PhoneCall;
   label: string;
@@ -1474,11 +1475,18 @@ function CallChip({
   /** Active period on the dashboard — round-tripped on the URL so
    *  the breakdown page renders the same window. */
   period?: Period;
+  /** Direct destination URL — overrides the default /calls/:outcome
+   *  navigation. Used by the Texts chip to jump to the Messages page. */
+  href?: string;
 }) {
   const t = CALL_TONE[tone];
   const [, navigate] = useLocation();
-  const clickable = !!outcome;
+  const clickable = !!outcome || !!href;
   const go = () => {
+    if (href) {
+      navigate(href);
+      return;
+    }
     if (!outcome) return;
     const sp = new URLSearchParams();
     if (period) sp.set("period", period);
