@@ -174,6 +174,7 @@ router.post("/leads/import", async (req, res) => {
           premiumAmount: annualPremiumText,
           premiumFrequency: annualPremiumText ? "annually" : "",
           applicationDate: r.applicationDate ? String(r.applicationDate) : "",
+          age: r.age ? String(r.age) : "",
           ...(annualPremiumCents !== null ? { annualPremiumCents } : {}),
         });
         imported++;

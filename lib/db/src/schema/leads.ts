@@ -66,6 +66,10 @@ export const leads = pgTable("leads", {
   // ── Customer details ─────────────────────────────────────────────
   middleName: text("middle_name").default("").notNull(),
   dateOfBirth: text("date_of_birth").default("").notNull(),
+  // Free-text age — kept independent of dateOfBirth because spreadsheet
+  // imports often record "age at the time of sale" without a DOB, and we
+  // don't want to fabricate a birthday from an age figure.
+  age: text("age").default("").notNull(),
   email: text("email").default("").notNull(),
   secondaryPhone: text("secondary_phone").default("").notNull(),
   gender: text("gender").default("").notNull(),

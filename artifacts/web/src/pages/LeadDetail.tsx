@@ -920,17 +920,28 @@ export default function LeadDetail({
               {(() => {
                 // Compute and surface the lead's age right next to the
                 // phone so the agent sees it at a glance without
-                // expanding the Customer Details section. Only renders
-                // when we have a parseable DOB in a sane range.
+                // expanding the Customer Details section. Prefer DOB
+                // (always current); fall back to the imported free-text
+                // `age` field for spreadsheet imports that recorded
+                // "age at the time" without a birthday.
                 const dob = (lead as { dateOfBirth?: string | null }).dateOfBirth;
-                if (!dob) return null;
-                const d = new Date(dob);
-                if (Number.isNaN(d.getTime())) return null;
-                const now = new Date();
-                let age = now.getFullYear() - d.getFullYear();
-                const m = now.getMonth() - d.getMonth();
-                if (m < 0 || (m === 0 && now.getDate() < d.getDate())) age--;
-                if (age <= 0 || age >= 130) return null;
+                let age: number | null = null;
+                if (dob) {
+                  const d = new Date(dob);
+                  if (!Number.isNaN(d.getTime())) {
+                    const now = new Date();
+                    let a = now.getFullYear() - d.getFullYear();
+                    const m = now.getMonth() - d.getMonth();
+                    if (m < 0 || (m === 0 && now.getDate() < d.getDate())) a--;
+                    if (a > 0 && a < 130) age = a;
+                  }
+                }
+                if (age == null) {
+                  const raw = (lead as { age?: string | null }).age;
+                  const parsed = raw ? parseInt(String(raw).replace(/[^0-9]/g, ""), 10) : NaN;
+                  if (Number.isFinite(parsed) && parsed > 0 && parsed < 130) age = parsed;
+                }
+                if (age == null) return null;
                 return (
                   <span className="ml-2 text-xs" data-testid="lead-age">
                     · Age {age}

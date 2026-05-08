@@ -19,6 +19,8 @@ function heuristicMap(headers: string[], confidence: number) {
       field = "applicationDate";
     else if (lower.includes("note") || lower.includes("comment") || lower.includes("memo") || lower.includes("remark"))
       field = "notes";
+    else if (lower === "age" || lower.includes("ageofclient") || lower.includes("clientage") || lower.includes("ageattime"))
+      field = "age";
     else if (lower.includes("name") || lower.includes("owner"))
       field = "name";
     else if (lower.includes("phone") || lower === "ph" || lower.includes("tel") || lower.includes("mobile") || lower.includes("cell"))
@@ -75,6 +77,7 @@ Standard fields:
 - annualPremium: the annual premium amount the customer pays (e.g. "$723.00")
 - applicationDate: the date the insurance application was submitted or issued
 - notes: free-text notes, comments, memos, or remarks about the lead/sale
+- age: the customer's age (at the time of the application, if specified)
 - unknown: skip this column
 
 Column headers to map: ${JSON.stringify(headers)}

@@ -19,6 +19,7 @@ const FIELDS = [
   "phone",
   "address",
   "state",
+  "age",
   "mortgageCompany",
   "loanAmount",
   "carrier",
@@ -37,6 +38,7 @@ const FIELD_LABELS: Record<FieldName, string> = {
   phone: "Phone",
   address: "Street Address",
   state: "State",
+  age: "Age",
   mortgageCompany: "Mortgage Company",
   loanAmount: "Loan Amount",
   carrier: "Insurance Carrier",
@@ -101,6 +103,7 @@ function buildLead(
   // ── Pass-through fields (last value wins if duplicated) ─────────────
   for (const f of [
     "phone",
+    "age",
     "mortgageCompany",
     "loanAmount",
     "carrier",
