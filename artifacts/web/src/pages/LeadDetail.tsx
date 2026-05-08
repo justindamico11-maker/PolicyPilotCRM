@@ -1306,147 +1306,11 @@ export default function LeadDetail({
           </p>
         </div>
 
-        {/* Lifecycle controls — Pipeline Stage, Outcome, and Policy Status
-            live inside the Activity card so every flip sits right next to
-            the timeline entry it produces. Each change writes a row into
-            the feed below via stage_change / status_change /
-            policy_status_change activity entries. */}
-        <div className="rounded-lg border bg-muted/20 p-3 mb-3 space-y-3" data-testid="lifecycle-controls">
-          <div>
-            <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-1.5 block">Pipeline Stage</Label>
-            <Select value={lead.stage} onValueChange={changeStage}>
-              <SelectTrigger className="h-9">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {STAGES.map(s => <SelectItem key={s} value={s}>{stageLabel(s)}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-1.5 block">Outcome</Label>
-            <div className="grid grid-cols-3 gap-2">
-              {(["sold", "in_progress", "dead"] as LeadStatus[]).map((s) => {
-                const meta = STATUS_META[s];
-                const active = currentStatus === s;
-                const Icon = meta.icon;
-                const isSale = s === "sold" || s === "cancelled";
-                const onClick = () => {
-                  if (!isSale) {
-                    setStatus(s);
-                    return;
-                  }
-                  if (active) {
-                    markSaleMut.mutate(
-                      { id: id!, data: { status: null } },
-                      {
-                        onSuccess: () => {
-                          if (lead.stage === "Closed Won" || lead.stage === "Not Interested") {
-                            updateMut.mutate(
-                              { id: id!, data: { stage: "Contacted" as any } },
-                              { onSuccess: invalidate },
-                            );
-                          } else {
-                            invalidate();
-                          }
-                          qc.invalidateQueries({ queryKey: ["lead-activity", id] });
-                          qc.invalidateQueries({ queryKey: ["/api/dashboard/sales"] });
-                          toast({ title: "Status cleared" });
-                        },
-                        onError: () => toast({ title: "Failed to update", variant: "destructive" }),
-                      },
-                    );
-                    return;
-                  }
-                  const existingCents = (lead as unknown as { annualPremiumCents?: number | null }).annualPremiumCents;
-                  setPremiumType("monthly");
-                  setSalePremium(existingCents != null ? (existingCents / 100 / 12).toFixed(2) : "");
-                  setSaleStatus(s as "sold" | "cancelled");
-                  setSaleOpen(true);
-                };
-                return (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={onClick}
-                    disabled={updateMut.isPending || markSaleMut.isPending}
-                    aria-pressed={active}
-                    data-testid={`status-toggle-${s}`}
-                    className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition-all disabled:opacity-60 ${active ? meta.buttonOn : meta.buttonOff}`}
-                  >
-                    <Icon className={`w-4 h-4 ${active && s === "in_progress" ? "animate-spin" : ""}`} />
-                    {meta.label}
-                  </button>
-                );
-              })}
-            </div>
-            {(() => {
-              const cents = (lead as unknown as { annualPremiumCents?: number | null }).annualPremiumCents;
-              if (cents == null || (currentStatus !== "sold" && currentStatus !== "cancelled")) return null;
-              const dollars = cents / 100;
-              const fmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: dollars % 1 === 0 ? 0 : 2 });
-              return (
-                <p className="mt-2 text-xs text-muted-foreground" data-testid="sale-premium-display">
-                  Annual premium recorded:{" "}
-                  <span className="font-semibold text-foreground">{fmt.format(dollars)}</span>
-                </p>
-              );
-            })()}
-            <p className="mt-1.5 text-[11px] text-muted-foreground/80">
-              Stage and outcome stay in sync — Closed Won ↔ Sold, Not Interested ↔ Dead.
-            </p>
-          </div>
-          {/* Policy Status — carrier-side underwriting label. Tap the
-              active pill to clear. Logged as a policy_status_change row. */}
-          <div>
-            <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-1.5 block">Policy Status</Label>
-            {(() => {
-              const cur = ((lead as unknown as { policyStatus?: PolicyStatus | null }).policyStatus ?? null) as PolicyStatus | null;
-              const setPolicy = (next: PolicyStatus) => {
-                const value = cur === next ? null : next;
-                updateMut.mutate(
-                  { id: id!, data: { policyStatus: value } as any },
-                  {
-                    onSuccess: () => {
-                      invalidate();
-                      qc.invalidateQueries({ queryKey: ["lead-activity", id] });
-                      toast({
-                        title: value
-                          ? `Policy: ${POLICY_META[value].label}`
-                          : "Policy status cleared",
-                      });
-                    },
-                    onError: () => toast({ title: "Failed to update policy status", variant: "destructive" }),
-                  },
-                );
-              };
-              return (
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                  {(Object.keys(POLICY_META) as PolicyStatus[]).map((s) => {
-                    const meta = POLICY_META[s];
-                    const active = cur === s;
-                    return (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => setPolicy(s)}
-                        disabled={updateMut.isPending}
-                        aria-pressed={active}
-                        data-testid={`policy-status-${s}`}
-                        className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-60 ${active ? meta.on : meta.off}`}
-                      >
-                        {meta.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              );
-            })()}
-            <p className="mt-1.5 text-[11px] text-muted-foreground/80">
-              Where the application sits with the carrier. Tap the active label again to clear.
-            </p>
-          </div>
-        </div>
+        {/* Lifecycle controls moved BELOW the feed — see the
+            data-testid="lifecycle-controls" block further down. The feed
+            now sits directly under the note composer so the agent reads
+            the most recent activity without scrolling past stage/outcome
+            toggles every time. */}
 
         {/* Pinned outcome — most recent status_change, always rendered at
             the very top of the feed regardless of its timestamp. */}
@@ -1818,6 +1682,148 @@ export default function LeadDetail({
             })}
           </div>
         )}
+
+        {/* Lifecycle controls — Pipeline Stage, Outcome, and Policy Status.
+            Moved here (below the feed) so the activity log sits directly
+            under the note composer. Each toggle still writes its own
+            stage_change / status_change / policy_status_change row into
+            the feed above. */}
+        <div className="rounded-lg border bg-muted/20 p-3 mt-3 space-y-3" data-testid="lifecycle-controls">
+          <div>
+            <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-1.5 block">Pipeline Stage</Label>
+            <Select value={lead.stage} onValueChange={changeStage}>
+              <SelectTrigger className="h-9">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {STAGES.map(s => <SelectItem key={s} value={s}>{stageLabel(s)}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-1.5 block">Outcome</Label>
+            <div className="grid grid-cols-3 gap-2">
+              {(["sold", "in_progress", "dead"] as LeadStatus[]).map((s) => {
+                const meta = STATUS_META[s];
+                const active = currentStatus === s;
+                const Icon = meta.icon;
+                const isSale = s === "sold" || s === "cancelled";
+                const onClick = () => {
+                  if (!isSale) {
+                    setStatus(s);
+                    return;
+                  }
+                  if (active) {
+                    markSaleMut.mutate(
+                      { id: id!, data: { status: null } },
+                      {
+                        onSuccess: () => {
+                          if (lead.stage === "Closed Won" || lead.stage === "Not Interested") {
+                            updateMut.mutate(
+                              { id: id!, data: { stage: "Contacted" as any } },
+                              { onSuccess: invalidate },
+                            );
+                          } else {
+                            invalidate();
+                          }
+                          qc.invalidateQueries({ queryKey: ["lead-activity", id] });
+                          qc.invalidateQueries({ queryKey: ["/api/dashboard/sales"] });
+                          toast({ title: "Status cleared" });
+                        },
+                        onError: () => toast({ title: "Failed to update", variant: "destructive" }),
+                      },
+                    );
+                    return;
+                  }
+                  const existingCents = (lead as unknown as { annualPremiumCents?: number | null }).annualPremiumCents;
+                  setPremiumType("monthly");
+                  setSalePremium(existingCents != null ? (existingCents / 100 / 12).toFixed(2) : "");
+                  setSaleStatus(s as "sold" | "cancelled");
+                  setSaleOpen(true);
+                };
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={onClick}
+                    disabled={updateMut.isPending || markSaleMut.isPending}
+                    aria-pressed={active}
+                    data-testid={`status-toggle-${s}`}
+                    className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition-all disabled:opacity-60 ${active ? meta.buttonOn : meta.buttonOff}`}
+                  >
+                    <Icon className={`w-4 h-4 ${active && s === "in_progress" ? "animate-spin" : ""}`} />
+                    {meta.label}
+                  </button>
+                );
+              })}
+            </div>
+            {(() => {
+              const cents = (lead as unknown as { annualPremiumCents?: number | null }).annualPremiumCents;
+              if (cents == null || (currentStatus !== "sold" && currentStatus !== "cancelled")) return null;
+              const dollars = cents / 100;
+              const fmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: dollars % 1 === 0 ? 0 : 2 });
+              return (
+                <p className="mt-2 text-xs text-muted-foreground" data-testid="sale-premium-display">
+                  Annual premium recorded:{" "}
+                  <span className="font-semibold text-foreground">{fmt.format(dollars)}</span>
+                </p>
+              );
+            })()}
+            <p className="mt-1.5 text-[11px] text-muted-foreground/80">
+              Stage and outcome stay in sync — Closed Won ↔ Sold, Not Interested ↔ Dead.
+            </p>
+          </div>
+          {/* Policy Status — carrier-side underwriting label. Tap the
+              active pill to clear. Logged as a policy_status_change row. */}
+          <div>
+            <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-1.5 block">Policy Status</Label>
+            {(() => {
+              const cur = ((lead as unknown as { policyStatus?: PolicyStatus | null }).policyStatus ?? null) as PolicyStatus | null;
+              const setPolicy = (next: PolicyStatus) => {
+                const value = cur === next ? null : next;
+                updateMut.mutate(
+                  { id: id!, data: { policyStatus: value } as any },
+                  {
+                    onSuccess: () => {
+                      invalidate();
+                      qc.invalidateQueries({ queryKey: ["lead-activity", id] });
+                      toast({
+                        title: value
+                          ? `Policy: ${POLICY_META[value].label}`
+                          : "Policy status cleared",
+                      });
+                    },
+                    onError: () => toast({ title: "Failed to update policy status", variant: "destructive" }),
+                  },
+                );
+              };
+              return (
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  {(Object.keys(POLICY_META) as PolicyStatus[]).map((s) => {
+                    const meta = POLICY_META[s];
+                    const active = cur === s;
+                    return (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => setPolicy(s)}
+                        disabled={updateMut.isPending}
+                        aria-pressed={active}
+                        data-testid={`policy-status-${s}`}
+                        className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-60 ${active ? meta.on : meta.off}`}
+                      >
+                        {meta.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+            <p className="mt-1.5 text-[11px] text-muted-foreground/80">
+              Where the application sits with the carrier. Tap the active label again to clear.
+            </p>
+          </div>
+        </div>
         </div>
       </div>
 
