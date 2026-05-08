@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { Link } from "wouter";
-import { Search, Phone, MessageSquare, ChevronRight, UserCheck, Plus, Send, Sparkles, Clock, Skull, Trash2, Upload } from "lucide-react";
+import { Search, Phone, MessageSquare, ChevronRight, UserCheck, Plus, Send, Sparkles, Clock, Skull, Trash2, Upload, ArrowUpDown, MapPin, DollarSign, CalendarDays, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -58,6 +58,75 @@ const STAGES = ["New Lead", "Contacted", "Appt Set", "Presented", "Closed Won", 
 // compatibility, but the UI shows "Sold" everywhere.
 const stageLabel = (s: string) => (s === "Closed Won" ? "Sold" : s);
 
+// ── Filter / sort helpers ────────────────────────────────────────────
+// US states (postal abbr → name). Used to extract a state from the tail
+// of the lead's free-text address ("123 Main St, Detroit, MI" → "MI"),
+// which is where the importer puts it. We deliberately match BOTH the
+// abbreviation and the full name so manually-typed addresses work too.
+const US_STATES: Record<string, string> = {
+  AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California",
+  CO: "Colorado", CT: "Connecticut", DE: "Delaware", DC: "District of Columbia",
+  FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois",
+  IN: "Indiana", IA: "Iowa", KS: "Kansas", KY: "Kentucky", LA: "Louisiana",
+  ME: "Maine", MD: "Maryland", MA: "Massachusetts", MI: "Michigan",
+  MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana",
+  NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey",
+  NM: "New Mexico", NY: "New York", NC: "North Carolina", ND: "North Dakota",
+  OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island",
+  SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas",
+  UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia",
+  WI: "Wisconsin", WY: "Wyoming",
+};
+const STATE_NAME_TO_ABBR: Record<string, string> = Object.fromEntries(
+  Object.entries(US_STATES).map(([abbr, name]) => [name.toLowerCase(), abbr])
+);
+
+/** Pull a state abbreviation out of the lead's address. Looks at the
+ *  comma-separated tail first (most reliable — that's where the importer
+ *  appends it), then falls back to scanning the whole string. Returns
+ *  "" when nothing matches. */
+function extractState(address: string | null | undefined): string {
+  if (!address) return "";
+  const parts = address.split(",").map(p => p.trim()).filter(Boolean);
+  // Walk from the end so "Detroit, MI 48226" still finds MI.
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const tokens = parts[i].split(/\s+/);
+    for (const t of tokens) {
+      const abbr = t.toUpperCase().replace(/[^A-Z]/g, "");
+      if (abbr.length === 2 && US_STATES[abbr]) return abbr;
+    }
+    const lower = parts[i].toLowerCase();
+    if (STATE_NAME_TO_ABBR[lower]) return STATE_NAME_TO_ABBR[lower];
+  }
+  return "";
+}
+
+/** Parse the lead's free-text application date to a millisecond epoch.
+ *  Accepts the formats users actually type: "1/2/2025", "January 2, 2025",
+ *  "2025-01-02". Returns null when unparseable so callers can skip it
+ *  cleanly during sort/filter. */
+function parseAppDate(raw: string | null | undefined): number | null {
+  if (!raw) return null;
+  const t = Date.parse(raw);
+  return Number.isFinite(t) ? t : null;
+}
+
+/** Format an annualPremiumCents value as "$1,234". Returns "" when null
+ *  so callers can hide the badge entirely instead of rendering "$0". */
+function formatPremium(cents: number | null | undefined): string {
+  if (cents == null || !Number.isFinite(cents)) return "";
+  return `$${Math.round(cents / 100).toLocaleString()}`;
+}
+
+type SortMode = "default" | "premiumDesc" | "appDateDesc" | "appDateAsc" | "nameAsc";
+const SORT_LABELS: Record<SortMode, string> = {
+  default: "Newest first",
+  premiumDesc: "Annual premium (high → low)",
+  appDateDesc: "Application date (newest)",
+  appDateAsc: "Application date (oldest)",
+  nameAsc: "Name (A → Z)",
+};
+
 const STAGE_COLORS: Record<string, string> = {
   "New Lead": "bg-blue-50 text-blue-700 border-blue-200",
   "Contacted": "bg-amber-50 text-amber-700 border-amber-200",
@@ -71,6 +140,10 @@ export default function Pipeline() {
   const { toast } = useToast();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
+  // Categorical filters layered on top of the stage tabs. Both default to
+  // "any" so existing users see no behavioural change until they engage.
+  const [stateFilter, setStateFilter] = useState<string>("all");
+  const [sortMode, setSortMode] = useState<SortMode>("default");
   // "All" + every pipeline stage live alongside a special "Dead" view.
   // Dead leads are hidden from every other tab and only show up here,
   // where each row gets a hard-delete button.
@@ -121,11 +194,56 @@ export default function Pipeline() {
     for (const l of liveLeads) acc[l.stage] = (acc[l.stage] ?? 0) + 1;
     return acc;
   }, [liveLeads]);
-  const filtered = useMemo(() => {
+  // Stage-scoped list before category filters apply, used as the source
+  // for the State dropdown so the choices reflect what's actually in
+  // view (no sense offering "TX" when there are no Texas leads).
+  const stageScoped = useMemo(() => {
     if (showingDead) return deadLeads;
     if (activeStage === "All") return liveLeads;
     return liveLeads.filter((l) => l.stage === activeStage);
   }, [showingDead, deadLeads, liveLeads, activeStage]);
+
+  const availableStates = useMemo(() => {
+    const set = new Set<string>();
+    for (const l of stageScoped) {
+      const s = extractState(l.address);
+      if (s) set.add(s);
+    }
+    return [...set].sort();
+  }, [stageScoped]);
+
+  const filtered = useMemo(() => {
+    let list = stageScoped;
+    if (stateFilter !== "all") {
+      list = list.filter(l => extractState(l.address) === stateFilter);
+    }
+    if (sortMode === "default") return list;
+    // Sort produces a new array so the React Query cache stays untouched.
+    const sorted = [...list];
+    if (sortMode === "premiumDesc") {
+      sorted.sort((a, b) => {
+        const av = (a as any).annualPremiumCents ?? -1;
+        const bv = (b as any).annualPremiumCents ?? -1;
+        return bv - av;
+      });
+    } else if (sortMode === "appDateDesc" || sortMode === "appDateAsc") {
+      const dir = sortMode === "appDateDesc" ? -1 : 1;
+      sorted.sort((a, b) => {
+        const av = parseAppDate((a as any).applicationDate);
+        const bv = parseAppDate((b as any).applicationDate);
+        // Leads with no app date sink to the bottom in either direction.
+        if (av == null && bv == null) return 0;
+        if (av == null) return 1;
+        if (bv == null) return -1;
+        return (av - bv) * dir;
+      });
+    } else if (sortMode === "nameAsc") {
+      sorted.sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
+    }
+    return sorted;
+  }, [stageScoped, stateFilter, sortMode]);
+
+  const filtersActive = stateFilter !== "all" || sortMode !== "default";
 
   const confirmTarget = confirmDeleteId
     ? leads.find((l) => l.id === confirmDeleteId) ?? null
@@ -147,9 +265,9 @@ export default function Pipeline() {
     );
   };
 
-  // Clear selection whenever the active tab changes so stale selections
-  // from a previous stage/tab don't bleed into the new view.
-  useEffect(() => { setSelected(new Set()); }, [activeStage]);
+  // Clear selection whenever the active tab or filters change so stale
+  // selections from a previous view don't bleed into the new one.
+  useEffect(() => { setSelected(new Set()); }, [activeStage, stateFilter, sortMode]);
 
   const allSelected = filtered.length > 0 && filtered.every((l) => selected.has(l.id));
   const someSelected = filtered.some((l) => selected.has(l.id));
@@ -329,6 +447,67 @@ export default function Pipeline() {
         </div>
       )}
 
+      {/* Category filters — State + Sort. Live as a separate strip below
+          the stats so they apply on top of whichever stage tab is active. */}
+      <div className="border-b border-border bg-card px-6 py-2 flex flex-wrap items-center gap-2">
+        <Select value={stateFilter} onValueChange={setStateFilter}>
+          <SelectTrigger
+            className="h-8 w-auto min-w-[10rem] text-xs"
+            data-testid="filter-state"
+          >
+            <MapPin className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
+            <SelectValue placeholder="State" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All states ({stageScoped.length})</SelectItem>
+            {availableStates.length === 0 ? (
+              <SelectItem value="_none" disabled>
+                No states detected
+              </SelectItem>
+            ) : (
+              availableStates.map(abbr => (
+                <SelectItem key={abbr} value={abbr}>
+                  {US_STATES[abbr]} ({abbr})
+                </SelectItem>
+              ))
+            )}
+          </SelectContent>
+        </Select>
+
+        <Select value={sortMode} onValueChange={(v) => setSortMode(v as SortMode)}>
+          <SelectTrigger
+            className="h-8 w-auto min-w-[12rem] text-xs"
+            data-testid="filter-sort"
+          >
+            <ArrowUpDown className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(Object.keys(SORT_LABELS) as SortMode[]).map(mode => (
+              <SelectItem key={mode} value={mode}>{SORT_LABELS[mode]}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        {filtersActive && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
+            onClick={() => { setStateFilter("all"); setSortMode("default"); }}
+          >
+            <X className="w-3.5 h-3.5 mr-1" />
+            Clear filters
+          </Button>
+        )}
+
+        {filtersActive && (
+          <span className="text-xs text-muted-foreground ml-auto">
+            Showing {filtered.length} of {stageScoped.length}
+          </span>
+        )}
+      </div>
+
       {/* Stage filter tabs — "Dead" sits at the end as a separate folder
           for leads marked dead on their profile page. */}
       <div className="border-b border-border bg-card px-6 flex gap-1 overflow-x-auto">
@@ -442,6 +621,44 @@ export default function Pipeline() {
                         {lead.mortgageCompany}{lead.loanAmount ? ` · ${lead.loanAmount}` : ""}
                       </div>
                     )}
+                    {/* Sales metadata strip — only renders when the lead
+                        actually has any of these populated, so non-sale
+                        leads stay clean. */}
+                    {(() => {
+                      const anyLead = lead as any;
+                      const premium = formatPremium(anyLead.annualPremiumCents);
+                      const appDate = anyLead.applicationDate as string | undefined;
+                      const carrier = anyLead.carrier as string | undefined;
+                      const stateAbbr = extractState(lead.address);
+                      if (!premium && !appDate && !carrier && !stateAbbr) return null;
+                      return (
+                        <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                          {stateAbbr && (
+                            <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
+                              <MapPin className="w-2.5 h-2.5" />
+                              {stateAbbr}
+                            </span>
+                          )}
+                          {premium && (
+                            <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              <DollarSign className="w-2.5 h-2.5" />
+                              {premium}/yr
+                            </span>
+                          )}
+                          {appDate && (
+                            <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200">
+                              <CalendarDays className="w-2.5 h-2.5" />
+                              {appDate}
+                            </span>
+                          )}
+                          {carrier && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground border">
+                              {carrier}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </a>
                 </Link>
                 <div className="flex items-center gap-3">
