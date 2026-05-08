@@ -388,11 +388,7 @@ export default function HomePage() {
       <div className="border-t border-border/60 -mx-4 sm:-mx-6 lg:-mx-8" />
 
       {/* Outreach Activity — full width */}
-      <OutreachCallsCard
-        apptSetRate={summary.apptSetRate}
-        appointmentsSet={summary.appointmentsSet}
-        totalCalls={summary.totalCalls}
-      />
+      <OutreachCallsCard apptSetRate={summary.apptSetRate} />
 
       {/* Sales tiles — compact KPI row + a big "Earnings" card below
           that mirrors the Lead Spend layout (5xl/6xl headline numbers).
@@ -1133,12 +1129,8 @@ function ActivityPeriodSelect() {
 /** Phone-call breakdown card (formerly the top half of ActivitySection). */
 function OutreachCallsCard({
   apptSetRate,
-  appointmentsSet,
-  totalCalls,
 }: {
   apptSetRate: number | null;
-  appointmentsSet: number;
-  totalCalls: number;
 }) {
   const { period, subTitle, calls, isLoading } = useActivity();
   return (
@@ -1162,11 +1154,8 @@ function OutreachCallsCard({
           {/* Appt set rate — top-right stat block */}
           <div className="text-right shrink-0 ml-4">
             <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Appt Set Rate</div>
-            <div className="text-lg font-bold text-foreground tabular-nums leading-tight">
+            <div className="text-lg font-bold text-violet-700 dark:text-violet-300 tabular-nums leading-tight">
               {apptSetRate !== null ? `${apptSetRate.toFixed(1)}%` : "—"}
-            </div>
-            <div className="text-[11px] text-muted-foreground">
-              {appointmentsSet} appts / {totalCalls} calls
             </div>
           </div>
         </div>
