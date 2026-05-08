@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, createContext, useContext, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
+import policyPilotLogo from "@assets/generated_images/policypilot_logo.png";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   TrendingUp,
@@ -303,11 +304,13 @@ export default function HomePage() {
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       {/* Page header */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Dashboard</h1>
-          <p className="text-sm text-muted-foreground">
-            Track sold policies, cancellations, and your commission.
-          </p>
+        <div className="flex items-center gap-3">
+          <img
+            src={policyPilotLogo}
+            alt="PolicyPilot"
+            className="h-10 w-auto object-contain"
+          />
+          <span className="text-2xl font-bold tracking-tight text-foreground">PolicyPilot</span>
         </div>
         {/* Top-right cluster: period picker. (The global lead search
             now lives in the app-wide top bar in Layout, so it appears
