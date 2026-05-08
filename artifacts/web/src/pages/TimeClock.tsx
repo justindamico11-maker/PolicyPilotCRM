@@ -113,18 +113,8 @@ export default function TimeClockPage() {
         className="rounded-3xl flex flex-col items-center gap-6 px-6 py-8"
         style={{ background: "#0c0c0c", border: "1px solid #1c1c1c", boxShadow: "0 8px 48px #000b" }}
       >
-        {/* ── Clock face: inset rounded-square display ── */}
-        <div
-          className="flex items-center justify-center w-full select-none"
-          style={{
-            maxWidth: 440,
-            aspectRatio: "2 / 1",
-            borderRadius: "2.5rem",
-            background: "#060606",
-            border: "2px solid #1a1a1a",
-            boxShadow: "inset 0 0 60px #000, inset 0 0 20px #00000088, 0 0 24px #00ff4112",
-          }}
-        >
+        {/* ── Floating digits ── */}
+        <div className="flex items-center justify-center select-none py-4">
           {currentLoading ? (
             <span style={{ fontFamily: "'DSEG7', 'VT323', monospace", fontSize: "clamp(3rem, 12vw, 5.5rem)", color: "#00ff4130", letterSpacing: "0.08em" }}>
               --:--
@@ -132,9 +122,9 @@ export default function TimeClockPage() {
           ) : isClockedIn ? (
             <span style={{
               fontFamily: "'DSEG7', 'VT323', monospace",
-              fontSize: "clamp(2.6rem, 10vw, 4.8rem)",
+              fontSize: "clamp(3rem, 12vw, 5.5rem)",
               color: "#00ff41",
-              textShadow: "0 0 12px #00ff41, 0 0 36px #00ff4188, 0 0 70px #00ff4133",
+              textShadow: "0 0 16px #00ff41, 0 0 48px #00ff4199, 0 0 90px #00ff4144",
               letterSpacing: "0.06em",
             }}>
               {fmtElapsed(elapsedSeconds)}
@@ -142,9 +132,9 @@ export default function TimeClockPage() {
           ) : (
             <span style={{
               fontFamily: "'DSEG7', 'VT323', monospace",
-              fontSize: "clamp(3.5rem, 14vw, 6.5rem)",
+              fontSize: "clamp(4rem, 16vw, 7.5rem)",
               color: "#00ff41",
-              textShadow: "0 0 12px #00ff41, 0 0 36px #00ff4188, 0 0 70px #00ff4133",
+              textShadow: "0 0 16px #00ff41, 0 0 48px #00ff4199, 0 0 90px #00ff4144",
               letterSpacing: "0.06em",
             }}>
               {fmtWallParts(now).hh}
