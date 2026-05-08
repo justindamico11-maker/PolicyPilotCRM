@@ -289,42 +289,28 @@ export default function TimeClockPage() {
                 : <><Clock className="inline w-3.5 h-3.5 mr-1.5 align-middle" />NOT CLOCKED IN</>}
             </div>
 
-            {/* Divider */}
-            <div style={{ width: "100%", height: 1, background: "rgba(0,255,65,0.07)" }} />
-
-            {/* Clock In / Out button */}
-            <button
-              onClick={() => isClockedIn ? clockOutMut.mutate() : clockInMut.mutate()}
-              disabled={clockInMut.isPending || clockOutMut.isPending}
-              className="flex items-center gap-2.5 px-12 py-3 rounded-xl font-semibold text-sm tracking-widest transition-all disabled:opacity-50 uppercase"
-              style={isClockedIn ? {
-                background: "rgba(239,68,68,0.1)",
-                border: "1px solid rgba(239,68,68,0.45)",
-                color: "#f87171",
-                boxShadow: "0 0 20px rgba(239,68,68,0.12), inset 0 0 20px rgba(239,68,68,0.04)",
-                fontFamily: "'VT323', monospace",
-                fontSize: "1.1rem",
-                letterSpacing: "0.2em",
-              } : {
-                background: "rgba(0,255,65,0.06)",
-                border: "1px solid rgba(0,255,65,0.3)",
-                color: "#00ff41",
-                boxShadow: "0 0 20px rgba(0,255,65,0.1), inset 0 0 20px rgba(0,255,65,0.03)",
-                fontFamily: "'VT323', monospace",
-                fontSize: "1.1rem",
-                letterSpacing: "0.2em",
-              }}
-            >
-              {isClockedIn ? <LogOut className="w-4 h-4" /> : <LogIn className="w-4 h-4" />}
-              {isClockedIn
-                ? (clockOutMut.isPending ? "Clocking out…" : "Clock Out")
-                : (clockInMut.isPending ? "Clocking in…" : "Clock In")}
-            </button>
           </div>
 
           {/* Thin accent bar at bottom */}
           <div style={{ height: 2, background: "linear-gradient(90deg, transparent, rgba(0,255,65,0.2), transparent)" }} />
         </div>
+
+        {/* ── Clock In / Out button — separated, professional ── */}
+        <Button
+          size="lg"
+          onClick={() => isClockedIn ? clockOutMut.mutate() : clockInMut.mutate()}
+          disabled={clockInMut.isPending || clockOutMut.isPending}
+          className={
+            isClockedIn
+              ? "w-full h-12 text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm"
+              : "w-full h-12 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+          }
+        >
+          {isClockedIn ? <LogOut className="w-4 h-4 mr-2" /> : <LogIn className="w-4 h-4 mr-2" />}
+          {isClockedIn
+            ? (clockOutMut.isPending ? "Clocking out…" : "Clock Out")
+            : (clockInMut.isPending ? "Clocking in…" : "Clock In")}
+        </Button>
 
         {/* ── Recent Sessions ── */}
         <Card>
