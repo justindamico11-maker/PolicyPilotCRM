@@ -59,7 +59,6 @@ import { useActivityPeriod, setActivityPeriod } from "@/lib/calendar-shared";
 import {
   fetchMyProfile,
   updateCommission,
-  updateLicenseNumber,
   type UserProfile,
 } from "@/lib/api-users";
 
@@ -174,10 +173,6 @@ export default function HomePage() {
   const [pctDraft, setPctDraft] = useState("0");
   const [savingPct, setSavingPct] = useState(false);
 
-  const [editingLicense, setEditingLicense] = useState(false);
-  const [licenseDraft, setLicenseDraft] = useState("");
-  const [savingLicense, setSavingLicense] = useState(false);
-
   const [, navigate] = useLocation();
 
   // Open the dedicated breakdown page for the clicked tile. We carry
@@ -200,26 +195,6 @@ export default function HomePage() {
       setPctDraft(String(profile.commissionPercent ?? 0));
     }
   }, [profile, editingPct]);
-
-  useEffect(() => {
-    if (profile && !editingLicense) {
-      setLicenseDraft(profile.insuranceLicenseNumber ?? "");
-    }
-  }, [profile, editingLicense]);
-
-  const saveLicense = async () => {
-    setSavingLicense(true);
-    try {
-      await updateLicenseNumber(licenseDraft.trim());
-      qc.invalidateQueries({ queryKey: ["me"] });
-      setEditingLicense(false);
-      toast({ title: "License number saved" });
-    } catch {
-      toast({ title: "Failed to save license number", variant: "destructive" });
-    } finally {
-      setSavingLicense(false);
-    }
-  };
 
   const savePct = async () => {
     const n = Number(pctDraft);
