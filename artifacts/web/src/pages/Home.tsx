@@ -20,7 +20,6 @@ import {
   MessageSquare,
   CalendarCheck,
   Banknote,
-  Target,
 } from "lucide-react";
 import {
   useGetSalesDashboard,
@@ -400,6 +399,14 @@ export default function HomePage() {
           loading={isLoading}
           testId="tile-sold"
           onClick={() => goToSalesBreakdown("sold")}
+          bottomStat={{
+            label: "Close rate",
+            value: summary.closeRate !== null
+              ? `${summary.closeRate.toFixed(1)}% (${summary.soldCount}/${summary.leadsContacted})`
+              : summary.leadsContacted > 0
+              ? `0% (0/${summary.leadsContacted})`
+              : "No contacts yet",
+          }}
         />
         <Tile
           label="Cancellations"
@@ -413,20 +420,6 @@ export default function HomePage() {
         />
       </div>
 
-      {/* Close Rate */}
-      <Tile
-        label="Close Rate"
-        sub={
-          summary.leadsContacted > 0
-            ? `${summary.soldCount} sold / ${summary.leadsContacted} contacted ${windowSubLabel}`
-            : `No contacts recorded ${windowSubLabel}`
-        }
-        value={summary.closeRate !== null ? `${summary.closeRate.toFixed(1)}%` : "—"}
-        accent="violet"
-        Icon={Target}
-        loading={isLoading}
-        testId="tile-close-rate"
-      />
 
       {/* Net Annual Premium + Your Cut — two visually distinct cards
           side-by-side. Each card is independently clickable and
@@ -1514,6 +1507,7 @@ function Tile({
   loading,
   testId,
   onClick,
+  bottomStat,
 }: {
   label: string;
   sub: string;
@@ -1526,10 +1520,9 @@ function Tile({
    *  dialog. The hover/focus styles only kick in when clickable so
    *  read-only tiles still look static. */
   onClick?: () => void;
+  /** Optional extra stat shown in a small bordered row at the bottom. */
+  bottomStat?: { label: string; value: string };
 }) {
-  // KPI tile accent: pastel chip in light mode, dim translucent fill
-  // with a brighter foreground icon in dark mode so the tile's icon
-  // doesn't punch a bright white square into the dark dashboard.
   const accentClass = {
     emerald: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
     rose:    "bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300",
@@ -1567,6 +1560,12 @@ function Tile({
         {loading ? "—" : value}
       </div>
       <div className="text-xs text-muted-foreground mt-0.5">{sub}</div>
+      {bottomStat && (
+        <div className="mt-3 pt-3 border-t flex items-center justify-between">
+          <span className="text-[11px] uppercase tracking-wide text-muted-foreground">{bottomStat.label}</span>
+          <span className="text-sm font-semibold tabular-nums text-violet-700 dark:text-violet-300">{bottomStat.value}</span>
+        </div>
+      )}
     </Wrap>
   );
 }
