@@ -124,7 +124,7 @@ export default function GlobalLeadSearch() {
 
       {open && enabled && (
         <div
-          className="absolute z-50 mt-1 w-full sm:w-[28rem] right-0 rounded-md border bg-popover shadow-lg overflow-hidden"
+          className="absolute z-50 mt-1 w-full sm:w-[28rem] left-0 rounded-md border bg-popover shadow-lg overflow-hidden"
           data-testid="global-lead-search-results"
         >
           {results.length === 0 ? (
