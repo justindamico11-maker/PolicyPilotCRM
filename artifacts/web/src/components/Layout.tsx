@@ -16,15 +16,13 @@ import {
   Bookmark,
   Clock,
   Download,
+  Users,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
 import { cn } from "@/lib/utils";
-import { useActivityPeriod } from "@/lib/calendar-shared";
-import { useGetPipelineStats, useListAppointments, getListAppointmentsQueryKey } from "@workspace/api-client-react";
+import { useGetPipelineStats } from "@workspace/api-client-react";
 import { useUser, useClerk } from "@clerk/react";
 import ThemeToggle from "@/components/ThemeToggle";
-import Logo from "@/components/Logo";
 import NotificationBell from "@/components/NotificationBell";
 import TutorialPlayer, { shouldAutoOpenTutorial } from "@/components/TutorialPlayer";
 import GlobalLeadSearch from "@/components/GlobalLeadSearch";
@@ -91,56 +89,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     queryFn: fetchMyProfile,
     staleTime: 30_000,
   });
-
-  // Calendar feed powers both the split appts/tasks counts in the
-  // stat tile and the "Today" section below it. Cached and shared
-  // with the calendar page via the same query key.
-  const { data: allAppts = [] } = useListAppointments({
-    query: {
-      queryKey: getListAppointmentsQueryKey(),
-      staleTime: 30_000,
-    },
-  });
-  // The Total leads tile's "tasks" count tracks the same window the
-  // user picked in the dashboard's Outreach Activity dropdown
-  // (Today / This Week / This Month). The label updates to match.
-  const period = useActivityPeriod();
-  const { taskWindow, taskWindowLabel } = useMemo(() => {
-    const now = new Date();
-    if (period === "week") {
-      return {
-        taskWindow: { start: startOfWeek(now, { weekStartsOn: 1 }), end: endOfWeek(now, { weekStartsOn: 1 }) },
-        taskWindowLabel: "this week",
-      };
-    }
-    if (period === "month") {
-      return {
-        taskWindow: { start: startOfMonth(now), end: endOfMonth(now) },
-        taskWindowLabel: "this month",
-      };
-    }
-    return {
-      taskWindow: { start: startOfDay(now), end: endOfDay(now) },
-      taskWindowLabel: "today",
-    };
-  }, [period]);
-  const { apptCount, taskCount } = useMemo(() => {
-    let apptCount = 0;
-    let taskCount = 0;
-    const winStart = taskWindow.start.getTime();
-    const winEnd = taskWindow.end.getTime();
-    for (const a of allAppts) {
-      const t = new Date(a.date).getTime();
-      if (a.leadId) {
-        apptCount++;
-      } else if (t >= winStart && t <= winEnd) {
-        // Tasks (leadless events) only count when they fall inside
-        // the window selected in the Outreach Activity dropdown.
-        taskCount++;
-      }
-    }
-    return { apptCount, taskCount };
-  }, [allAppts, taskWindow]);
 
   // ─── Reorderable nav ──────────────────────────────────────────
   // Persist the user's preferred order. We store hrefs (stable IDs)
@@ -215,58 +163,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-screen overflow-hidden bg-background">
       <aside className="w-60 flex-shrink-0 bg-sidebar flex flex-col">
-        {/* Brand */}
-        <div className="px-4 pt-4 pb-3 flex items-center gap-2.5">
-          <Logo size={28} className="text-sidebar-primary flex-shrink-0" />
-          <div className="font-display text-sm text-sidebar-foreground">PolicyPilot</div>
-          <div className="ml-auto flex items-center gap-1.5">
-            <NotificationBell />
-            <span className="font-mono-label text-sidebar-foreground/40">v1.0</span>
-          </div>
-        </div>
-
-        {/* Stat tile — clicking the tile jumps to the Pipeline page
-            so the agent can drill in from the at-a-glance summary. */}
-        {stats && (
-          <Link
-            href="/pipeline"
-            className="block mx-3 mt-1 rounded-xl bg-sidebar-accent/50 border border-sidebar-border hover:bg-sidebar-accent/80 hover:border-sidebar-primary/30 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-primary/50 overflow-hidden"
-            data-testid="stat-total-leads"
-            aria-label={`Total leads: ${stats.total}. Open Pipeline.`}
-          >
-            {/* Top row: label + count */}
-            <div className="flex items-center justify-between px-4 pt-3 pb-2">
-              <span className="text-[11px] font-medium uppercase tracking-wider text-sidebar-foreground/45">
-                Total Leads
-              </span>
-              <span className="text-3xl font-bold text-sidebar-foreground tabular-nums leading-none">
-                {stats.total}
-              </span>
-            </div>
-            {/* Divider */}
-            <div className="mx-4 border-t border-sidebar-border/60" />
-            {/* Stats row */}
-            <div className="flex items-center gap-2 px-4 py-2.5">
-              <span className="flex items-center gap-1 text-[11px] font-medium text-emerald-400 bg-emerald-400/10 px-2 py-0.5 rounded-full">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0" />
-                {stats.contacts} contacts
-              </span>
-              <span className="flex items-center gap-1 text-[11px] font-medium text-sidebar-primary bg-sidebar-primary/10 px-2 py-0.5 rounded-full">
-                <span className="w-1.5 h-1.5 rounded-full bg-sidebar-primary flex-shrink-0" />
-                {apptCount} appts
-              </span>
-              <span
-                className="flex items-center gap-1 text-[11px] font-medium text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-full"
-                title={`Tasks scheduled ${taskWindowLabel}`}
-                data-testid="stat-tasks"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 flex-shrink-0" />
-                {taskCount} tasks
-              </span>
-            </div>
-          </Link>
-        )}
-
         <nav className="flex-1 px-2 pt-4 space-y-0.5">
           {/* Time Clock — pinned above Dashboard, never draggable. */}
           {(() => {
@@ -432,6 +328,20 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             <div className="flex-1">
               <GlobalLeadSearch />
             </div>
+            {stats && (
+              <Link
+                href="/pipeline"
+                className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-violet-500/10 border border-violet-500/40 hover:bg-violet-500/20 hover:border-violet-500/60 transition-colors text-violet-700 dark:text-violet-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/50"
+                data-testid="stat-total-leads"
+                aria-label={`Total leads: ${stats.total}. Open Pipeline.`}
+                title="Open Pipeline"
+              >
+                <Users className="w-4 h-4" />
+                <span className="text-[11px] font-semibold uppercase tracking-wider">Total Leads</span>
+                <span className="text-xl font-bold tabular-nums leading-none">{stats.total}</span>
+              </Link>
+            )}
+            <NotificationBell />
             <StateLicenseSelector />
           </div>
           {children}
