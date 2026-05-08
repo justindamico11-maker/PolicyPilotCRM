@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Shield, ChevronDown, Check, X, Pencil, Plus, Trash2, Copy, CheckCheck } from "lucide-react";
+import { Shield, ChevronDown, Check, X, Pencil, Plus, Trash2, Copy, CheckCheck, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -16,6 +16,8 @@ import {
   deleteStateLicense,
   type StateLicense,
 } from "@/lib/api-users";
+import { useLeadOverlay } from "@/lib/lead-overlay";
+import { customFetch } from "@workspace/api-client-react";
 
 const US_STATES = [
   { abbr: "AL", name: "Alabama" }, { abbr: "AK", name: "Alaska" },
@@ -45,6 +47,20 @@ const US_STATES = [
   { abbr: "WV", name: "West Virginia" }, { abbr: "WI", name: "Wisconsin" },
   { abbr: "WY", name: "Wyoming" },
 ];
+
+const STATE_ABBRS = new Set(US_STATES.map((s) => s.abbr));
+
+/** Try to extract a US state abbreviation from a free-text address.
+ *  Addresses are usually "City, ST ZIPCODE" — we scan for any 2-letter
+ *  token that matches a known state abbreviation. */
+function parseStateFromAddress(address: string): string | null {
+  const tokens = address.toUpperCase().match(/\b([A-Z]{2})\b/g) ?? [];
+  // Scan in reverse so the state near the end (before zip) wins.
+  for (const t of [...tokens].reverse()) {
+    if (STATE_ABBRS.has(t)) return t;
+  }
+  return null;
+}
 
 function CopyLicenseButton({ number }: { number: string }) {
   const [copied, setCopied] = useState(false);
@@ -93,6 +109,48 @@ export function StateLicenseSelector() {
     return m;
   }, [licenses]);
 
+  // ── Auto-match from active lead ────────────────────────────────────
+  const { leadId } = useLeadOverlay();
+
+  const { data: activeLead } = useQuery<{
+    driversLicenseState?: string;
+    address?: string;
+  }>({
+    queryKey: ["lead-state-hint", leadId],
+    queryFn: () =>
+      customFetch<{ driversLicenseState: string; address: string }>(
+        `/api/leads/${leadId}`,
+      ),
+    enabled: !!leadId,
+    staleTime: 30_000,
+  });
+
+  /** State abbreviation inferred from the open lead, or null. */
+  const autoAbbr = useMemo(() => {
+    if (!activeLead) return null;
+    const dls = (activeLead.driversLicenseState ?? "").trim().toUpperCase();
+    if (dls && STATE_ABBRS.has(dls)) return dls;
+    return parseStateFromAddress(activeLead.address ?? "");
+  }, [activeLead]);
+
+  /** The license shown in the trigger:
+   *  1. If there's an auto-matched state AND we have a license for it → show it.
+   *  2. If only one license saved → show that one.
+   *  3. Otherwise → show count.  */
+  const displayLicense = useMemo((): StateLicense | null => {
+    if (autoAbbr && licenseMap[autoAbbr] !== undefined) {
+      return (
+        licenses.find((l) => l.stateAbbr === autoAbbr) ?? null
+      );
+    }
+    const saved = licenses.filter((l) => l.licenseNumber);
+    if (saved.length === 1) return saved[0];
+    return null;
+  }, [autoAbbr, licenseMap, licenses]);
+
+  const isAutoMatched = !!autoAbbr && displayLicense?.stateAbbr === autoAbbr;
+  // ──────────────────────────────────────────────────────────────────
+
   const saveMut = useMutation({
     mutationFn: ({ abbr, name, number }: { abbr: string; name: string; number: string }) =>
       upsertStateLicense(abbr, name, number),
@@ -133,6 +191,7 @@ export function StateLicenseSelector() {
   }, [open]);
 
   const savedCount = licenses.length;
+  const savedLicenses = licenses.slice().sort((a, b) => a.stateAbbr.localeCompare(b.stateAbbr));
 
   const startEdit = (abbr: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -144,40 +203,76 @@ export function StateLicenseSelector() {
     saveMut.mutate({ abbr, name, number: editDraft });
   };
 
-  // Saved licenses sorted alphabetically for the trigger summary
-  const savedLicenses = licenses.slice().sort((a, b) => a.stateAbbr.localeCompare(b.stateAbbr));
-  const firstSaved = savedLicenses[0];
+  const autoStateName = autoAbbr
+    ? (US_STATES.find((s) => s.abbr === autoAbbr)?.name ?? autoAbbr)
+    : null;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="group flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 hover:border-primary/40 hover:shadow-sm transition-all text-right"
+          className={cn(
+            "group flex items-center gap-2.5 rounded-lg border px-3 py-1.5 transition-all text-right",
+            isAutoMatched
+              ? "border-emerald-500/50 bg-emerald-50/60 dark:bg-emerald-950/30 hover:border-emerald-500/80"
+              : "border-border bg-card hover:border-primary/40 hover:shadow-sm",
+          )}
         >
-          <Shield className="w-4 h-4 text-primary flex-shrink-0" />
+          {/* Icon — glows emerald when auto-matched */}
+          <Shield
+            className={cn(
+              "w-4 h-4 flex-shrink-0",
+              isAutoMatched
+                ? "text-emerald-600 dark:text-emerald-400"
+                : "text-primary",
+            )}
+          />
+
           {savedCount === 0 ? (
             <span className="text-sm text-muted-foreground italic">Add state licenses</span>
-          ) : savedCount === 1 && firstSaved ? (
+
+          ) : displayLicense ? (
             <div className="text-right">
-              <div className="text-[11px] text-muted-foreground uppercase tracking-wide font-medium">
-                {firstSaved.stateAbbr} License
+              {/* State label row */}
+              <div className="flex items-center justify-end gap-1.5">
+                {isAutoMatched && (
+                  <Zap className="w-3 h-3 text-emerald-500 flex-shrink-0" />
+                )}
+                <span
+                  className={cn(
+                    "text-[11px] uppercase tracking-widest font-bold leading-none",
+                    isAutoMatched
+                      ? "text-emerald-700 dark:text-emerald-400"
+                      : "text-muted-foreground",
+                  )}
+                >
+                  {displayLicense.stateAbbr}
+                </span>
               </div>
-              <div className="text-base font-extrabold text-foreground tracking-widest font-mono leading-tight">
-                {firstSaved.licenseNumber || <span className="italic font-normal text-muted-foreground text-sm">No # yet</span>}
-              </div>
+              {/* License number */}
+              {displayLicense.licenseNumber ? (
+                <div className="text-sm font-extrabold text-foreground tracking-widest font-mono leading-tight mt-0.5">
+                  {displayLicense.licenseNumber}
+                </div>
+              ) : (
+                <div className="text-[11px] italic text-muted-foreground mt-0.5">No # yet</div>
+              )}
             </div>
+
           ) : (
+            /* Multiple licenses, no auto-match */
             <div className="text-right">
-              <div className="text-[11px] text-muted-foreground uppercase tracking-wide font-medium">
+              <div className="text-[11px] uppercase tracking-wide font-bold text-muted-foreground leading-none">
                 Licensed in
               </div>
-              <div className="text-base font-extrabold text-foreground leading-tight">
+              <div className="text-sm font-extrabold text-foreground leading-tight mt-0.5">
                 {savedCount} states
               </div>
             </div>
           )}
-          <ChevronDown className="w-3.5 h-3.5 text-muted-foreground opacity-60 group-hover:opacity-100 transition-opacity" />
+
+          <ChevronDown className="w-3.5 h-3.5 text-muted-foreground opacity-60 group-hover:opacity-100 transition-opacity flex-shrink-0" />
         </button>
       </PopoverTrigger>
 
@@ -193,6 +288,30 @@ export function StateLicenseSelector() {
               </span>
             )}
           </div>
+
+          {/* Auto-match banner */}
+          {autoAbbr && (
+            <div
+              className={cn(
+                "mb-2.5 flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs",
+                licenseMap[autoAbbr] !== undefined
+                  ? "bg-emerald-50 border border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300"
+                  : "bg-amber-50 border border-amber-200 text-amber-800 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-300",
+              )}
+            >
+              <Zap className="w-3.5 h-3.5 flex-shrink-0" />
+              {licenseMap[autoAbbr] !== undefined ? (
+                <span>
+                  Auto-matched to <strong>{autoStateName}</strong> based on your lead
+                </span>
+              ) : (
+                <span>
+                  Lead is in <strong>{autoStateName}</strong> — no license saved yet
+                </span>
+              )}
+            </div>
+          )}
+
           <Input
             ref={searchRef}
             placeholder="Search by state name or abbreviation…"
@@ -208,12 +327,22 @@ export function StateLicenseSelector() {
             {savedLicenses.map((lic) => {
               const state = US_STATES.find((s) => s.abbr === lic.stateAbbr);
               const isEditing = editingAbbr === lic.stateAbbr;
+              const isActive = isAutoMatched && lic.stateAbbr === autoAbbr;
               return (
-                <div key={lic.stateAbbr} className="px-4 py-2.5 border-b last:border-0">
+                <div
+                  key={lic.stateAbbr}
+                  className={cn(
+                    "px-4 py-2.5 border-b last:border-0",
+                    isActive && "bg-emerald-100/60 dark:bg-emerald-900/20",
+                  )}
+                >
                   <div className="flex items-center gap-2">
                     <div className="flex-1 min-w-0">
-                      <div className="text-[11px] text-muted-foreground uppercase tracking-wide font-medium">
-                        {state?.name ?? lic.stateAbbr}
+                      <div className="flex items-center gap-1.5">
+                        {isActive && <Zap className="w-3 h-3 text-emerald-500 flex-shrink-0" />}
+                        <div className="text-[11px] text-muted-foreground uppercase tracking-wide font-bold">
+                          {state?.name ?? lic.stateAbbr}
+                        </div>
                       </div>
                       {!isEditing && (
                         <div className="flex items-center gap-1.5 mt-0.5">
@@ -291,21 +420,30 @@ export function StateLicenseSelector() {
             filteredStates.map((state) => {
               const saved = licenseMap[state.abbr];
               const isEditing = editingAbbr === state.abbr;
-              // In saved section (no search), skip states already shown above
+              const isActive = autoAbbr === state.abbr;
               if (!search && saved) return null;
 
               return (
                 <div
                   key={state.abbr}
-                  className="px-4 py-2 border-b last:border-0"
+                  className={cn(
+                    "px-4 py-2 border-b last:border-0",
+                    isActive && !saved && "bg-amber-50/60 dark:bg-amber-950/20",
+                  )}
                 >
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-xs font-bold text-muted-foreground w-7 flex-shrink-0">
                       {state.abbr}
                     </span>
-                    <span className="flex-1 text-sm text-foreground truncate">{state.name}</span>
+                    <span className="flex-1 text-sm text-foreground truncate">
+                      {state.name}
+                      {isActive && !saved && (
+                        <span className="ml-1.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wide">
+                          · lead's state
+                        </span>
+                      )}
+                    </span>
 
-                    {/* When searching and state has a license, show number + copy inline */}
                     {search && saved && !isEditing && (
                       <div className="flex items-center gap-1 mr-1">
                         <span className="text-sm font-bold font-mono tracking-wider text-foreground">
