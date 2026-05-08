@@ -50,4 +50,6 @@ channel = "stable-25_05"
 [userenv]
 
 [userenv.production]
+
+[userenv.shared]
 PUBLIC_BASE_URL = "https://lead-automation-ai.replit.app"
