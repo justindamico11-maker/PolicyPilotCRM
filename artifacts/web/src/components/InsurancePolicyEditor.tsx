@@ -778,8 +778,16 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
   const filledCount = (keys: readonly string[]) =>
     keys.filter((k) => get(k).trim() !== "").length;
 
-  // Quick textual input
-  const TextInput = ({ name, placeholder }: { name: string; placeholder?: string }) => (
+  // ── Field render helpers ──────────────────────────────────────────────
+  // IMPORTANT: these are PLAIN FUNCTIONS, not components. They are invoked
+  // directly (e.g. {textInput("firstName")}) instead of rendered as JSX
+  // (<TextInput .../>). Why: when defined inside the parent component,
+  // a JSX-rendered child gets a fresh function reference on every render,
+  // which React treats as a brand-new component → unmount + remount the
+  // <Input> on every keystroke → input loses focus after every letter.
+  // Calling them as functions sidesteps reconciliation entirely; React
+  // just sees the underlying <Input> element directly and keeps focus.
+  const textInput = (name: string, placeholder?: string) => (
     <Input
       value={get(name)}
       onChange={(e) => set(name, e.target.value)}
@@ -787,7 +795,7 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
     />
   );
 
-  const DateInput = ({ name }: { name: string }) => (
+  const dateInput = (name: string) => (
     <Input
       type="date"
       value={get(name)}
@@ -795,7 +803,7 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
     />
   );
 
-  const TextArea = ({ name, placeholder, rows = 3 }: { name: string; placeholder?: string; rows?: number }) => (
+  const textArea = (name: string, placeholder?: string, rows = 3) => (
     <Textarea
       rows={rows}
       value={get(name)}
@@ -805,15 +813,11 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
     />
   );
 
-  const SelectField = ({
-    name,
-    options,
+  const selectField = (
+    name: string,
+    options: readonly string[],
     placeholder = "Select...",
-  }: {
-    name: string;
-    options: readonly string[];
-    placeholder?: string;
-  }) => (
+  ) => (
     <Select
       value={get(name) || "__none__"}
       onValueChange={(v) => set(name, v === "__none__" ? "" : v)}
@@ -859,7 +863,7 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
         totalCount={FIELDS.customer.length}
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="Middle Name"><TextInput name="middleName" /></Field>
+          <Field label="Middle Name">{textInput("middleName")}</Field>
           <Field
             label="Date of Birth"
             hint={(() => {
@@ -867,25 +871,19 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
               return a !== null ? `Age ${a}` : null;
             })()}
           >
-            <DateInput name="dateOfBirth" />
+            {dateInput("dateOfBirth")}
           </Field>
-          <Field label="Email"><TextInput name="email" placeholder="email@example.com" /></Field>
-          <Field label="Secondary Phone"><TextInput name="secondaryPhone" placeholder="+1 555 000 0000" /></Field>
+          <Field label="Email">{textInput("email", "email@example.com")}</Field>
+          <Field label="Secondary Phone">{textInput("secondaryPhone", "+1 555 000 0000")}</Field>
           <Field label="Gender">
-            <SelectField
-              name="gender"
-              options={["Male", "Female", "Non-binary", "Prefer not to say"]}
-            />
+            {selectField("gender", ["Male", "Female", "Non-binary", "Prefer not to say"])}
           </Field>
           <Field label="Marital Status">
-            <SelectField
-              name="maritalStatus"
-              options={["Single", "Married", "Divorced", "Widowed", "Separated", "Domestic Partner"]}
-            />
+            {selectField("maritalStatus", ["Single", "Married", "Divorced", "Widowed", "Separated", "Domestic Partner"])}
           </Field>
-          <Field label="Occupation"><TextInput name="occupation" /></Field>
-          <Field label="Employer"><TextInput name="employer" /></Field>
-          <Field label="Annual Income"><TextInput name="annualIncome" placeholder="$0" /></Field>
+          <Field label="Occupation">{textInput("occupation")}</Field>
+          <Field label="Employer">{textInput("employer")}</Field>
+          <Field label="Annual Income">{textInput("annualIncome", "$0")}</Field>
           <Field label="Social Security Number">
             <SsnField value={get("ssn")} onChange={(v) => set("ssn", v)} />
           </Field>
@@ -901,12 +899,9 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
         totalCount={FIELDS.beneficiary.length}
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="Full Name"><TextInput name="beneficiaryName" /></Field>
+          <Field label="Full Name">{textInput("beneficiaryName")}</Field>
           <Field label="Relationship">
-            <SelectField
-              name="beneficiaryRelationship"
-              options={["Spouse", "Child", "Parent", "Sibling", "Domestic Partner", "Estate", "Trust", "Other"]}
-            />
+            {selectField("beneficiaryRelationship", ["Spouse", "Child", "Parent", "Sibling", "Domestic Partner", "Estate", "Trust", "Other"])}
           </Field>
           <Field
             label="Date of Birth"
@@ -915,7 +910,7 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
               return a !== null ? `Age ${a}` : null;
             })()}
           >
-            <DateInput name="beneficiaryDob" />
+            {dateInput("beneficiaryDob")}
           </Field>
         </div>
         <SaveButton keys={FIELDS.beneficiary} />
@@ -930,33 +925,27 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Field label="License Number">
-            <TextInput name="driversLicenseNumber" placeholder="e.g., D123456789" />
+            {textInput("driversLicenseNumber", "e.g., D123456789")}
           </Field>
           <Field label="Issuing State">
-            <SelectField
-              name="driversLicenseState"
-              options={[
+            {selectField("driversLicenseState", [
                 "AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA",
                 "HI","ID","IL","IN","IA","KS","KY","LA","ME","MD",
                 "MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ",
                 "NM","NY","NC","ND","OH","OK","OR","PA","RI","SC",
                 "SD","TN","TX","UT","VT","VA","WA","WV","WI","WY",
                 "DC",
-              ]}
-            />
+              ])}
           </Field>
           <Field label="Status">
-            <SelectField
-              name="driversLicenseStatus"
-              options={["Active", "Expired", "Suspended", "Revoked", "Other"]}
-            />
+            {selectField("driversLicenseStatus", ["Active", "Expired", "Suspended", "Revoked", "Other"])}
           </Field>
           <div />
           <Field label="Issue Date">
-            <DateInput name="driversLicenseIssueDate" />
+            {dateInput("driversLicenseIssueDate")}
           </Field>
           <Field label="Expiration Date">
-            <DateInput name="driversLicenseExpirationDate" />
+            {dateInput("driversLicenseExpirationDate")}
           </Field>
         </div>
         <SaveButton keys={FIELDS.driversLicense} />
@@ -982,12 +971,10 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
         totalCount={FIELDS.policy.length}
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="Policy Number"><TextInput name="policyNumber" /></Field>
-          <Field label="Carrier"><TextInput name="carrier" placeholder="e.g., MetLife" /></Field>
+          <Field label="Policy Number">{textInput("policyNumber")}</Field>
+          <Field label="Carrier">{textInput("carrier", "e.g., MetLife")}</Field>
           <Field label="Product Type">
-            <SelectField
-              name="productType"
-              options={[
+            {selectField("productType", [
                 "Term Life",
                 "Whole Life",
                 "Universal Life",
@@ -997,20 +984,16 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
                 "Mortgage Protection",
                 "Accidental Death",
                 "Other",
-              ]}
-            />
+              ])}
           </Field>
-          <Field label="Coverage Amount"><TextInput name="coverageAmount" placeholder="$0" /></Field>
-          <Field label="Premium Amount"><TextInput name="premiumAmount" placeholder="$0" /></Field>
+          <Field label="Coverage Amount">{textInput("coverageAmount", "$0")}</Field>
+          <Field label="Premium Amount">{textInput("premiumAmount", "$0")}</Field>
           <Field label="Premium Frequency">
-            <SelectField
-              name="premiumFrequency"
-              options={["Monthly", "Quarterly", "Semi-Annual", "Annual", "Single Pay"]}
-            />
+            {selectField("premiumFrequency", ["Monthly", "Quarterly", "Semi-Annual", "Annual", "Single Pay"])}
           </Field>
-          <Field label="Application Date"><DateInput name="applicationDate" /></Field>
-          <Field label="Effective Date"><DateInput name="effectiveDate" /></Field>
-          <Field label="Expiration Date"><DateInput name="expirationDate" /></Field>
+          <Field label="Application Date">{dateInput("applicationDate")}</Field>
+          <Field label="Effective Date">{dateInput("effectiveDate")}</Field>
+          <Field label="Expiration Date">{dateInput("expirationDate")}</Field>
         </div>
         <SaveButton keys={FIELDS.policy} />
       </Section>
@@ -1023,17 +1006,14 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
         totalCount={FIELDS.health.length}
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="Height"><TextInput name="height" placeholder={`e.g., 5'10"`} /></Field>
-          <Field label="Weight (lbs)"><TextInput name="weight" placeholder="e.g., 175" /></Field>
+          <Field label="Height">{textInput("height", `e.g., 5'10"`)}</Field>
+          <Field label="Weight (lbs)">{textInput("weight", "e.g., 175")}</Field>
           <Field label="Tobacco Use">
-            <SelectField
-              name="tobaccoUse"
-              options={["Never", "Former (>12 mo)", "Former (<12 mo)", "Current"]}
-            />
+            {selectField("tobaccoUse", ["Never", "Former (>12 mo)", "Former (<12 mo)", "Current"])}
           </Field>
-          <Field label="Last Physical Date"><DateInput name="lastPhysicalDate" /></Field>
-          <Field label="Doctor Name"><TextInput name="doctorName" /></Field>
-          <Field label="Doctor Phone"><TextInput name="doctorPhone" placeholder="+1 555 000 0000" /></Field>
+          <Field label="Last Physical Date">{dateInput("lastPhysicalDate")}</Field>
+          <Field label="Doctor Name">{textInput("doctorName")}</Field>
+          <Field label="Doctor Phone">{textInput("doctorPhone", "+1 555 000 0000")}</Field>
         </div>
         <div className="mt-4">
           <Label className="text-xs text-muted-foreground mb-2 block">Diagnosed Conditions</Label>
@@ -1041,19 +1021,16 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
         </div>
         <div className="grid grid-cols-1 gap-3 mt-4">
           <Field label="Additional Medical Notes">
-            <TextArea name="medicalConditions" placeholder="Any other relevant health details…" />
+            {textArea("medicalConditions", "Any other relevant health details…")}
           </Field>
           <Field label="Current Medications">
-            <TextArea name="medications" placeholder="Name, dosage, frequency" />
+            {textArea("medications", "Name, dosage, frequency")}
           </Field>
           <Field label="Prior Surgeries / Hospitalizations">
-            <TextArea name="priorSurgeries" placeholder="Type, year" />
+            {textArea("priorSurgeries", "Type, year")}
           </Field>
           <Field label="Family Medical History">
-            <TextArea
-              name="familyMedicalHistory"
-              placeholder="Heart disease, cancer, stroke, etc. — relation and age of onset"
-            />
+            {textArea("familyMedicalHistory", "Heart disease, cancer, stroke, etc. — relation and age of onset")}
           </Field>
         </div>
         <SaveButton keys={FIELDS.health} />
