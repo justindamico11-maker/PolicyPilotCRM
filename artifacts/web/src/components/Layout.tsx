@@ -423,7 +423,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <main className="flex-1 overflow-y-auto">
+      <main className="flex-1 overflow-y-auto bg-background dark:bg-[#07070a]">
         <LeadOverlayProvider>
           {/* Sticky top bar — global lead search lives here so the
               agent can jump to any lead from every tab without
