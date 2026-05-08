@@ -63,7 +63,6 @@ import {
   updateLicenseNumber,
   type UserProfile,
 } from "@/lib/api-users";
-import { StateLicenseSelector } from "@/components/StateLicenseSelector";
 
 type Period = "day" | "week" | "month";
 
@@ -385,18 +384,8 @@ export default function HomePage() {
           page rather than one long scroll. */}
       <div className="border-t border-border/60 -mx-4 sm:-mx-6 lg:-mx-8" />
 
-      {/* Outreach Activity + License number — same row. License sits
-          top-right so it's visible at a glance but out of the way. */}
-      <div className="flex items-start justify-between gap-6 flex-wrap">
-        <div className="flex-1 min-w-0">
-          <OutreachCallsCard />
-        </div>
-
-        {/* Per-state insurance license selector */}
-        <div className="shrink-0 text-right">
-          <StateLicenseSelector />
-        </div>
-      </div>
+      {/* Outreach Activity — full width */}
+      <OutreachCallsCard />
 
       {/* Sales tiles — compact KPI row + a big "Earnings" card below
           that mirrors the Lead Spend layout (5xl/6xl headline numbers).
@@ -1164,7 +1153,7 @@ function OutreachCallsCard() {
           {/* Untagged removed per UX request — agents found the bucket
               noisy. Untagged calls still exist in the underlying data
               and roll into "All calls" in the breakdown page. */}
-          <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
             <CallChip icon={PhoneCall}     label="Contacted"    value={calls.contacted}      tone="emerald" testId="calls-contacted"  outcome="contacted"       period={period} />
             <CallChip icon={CalendarCheck} label="Appt set"     value={calls.appointmentSet} tone="amber"   testId="calls-appt"       outcome="appointment_set" period={period} />
             <CallChip icon={Voicemail}     label="Voicemail"    value={calls.voicemail}      tone="indigo"  testId="calls-voicemail"  outcome="voicemail"       period={period} />

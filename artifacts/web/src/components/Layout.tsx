@@ -28,6 +28,7 @@ import Logo from "@/components/Logo";
 import NotificationBell from "@/components/NotificationBell";
 import TutorialPlayer, { shouldAutoOpenTutorial } from "@/components/TutorialPlayer";
 import GlobalLeadSearch from "@/components/GlobalLeadSearch";
+import { StateLicenseSelector } from "@/components/StateLicenseSelector";
 import LeadDetail from "@/pages/LeadDetail";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { LeadOverlayProvider, useLeadOverlay } from "@/lib/lead-overlay";
@@ -421,8 +422,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           {/* Sticky top bar — global lead search lives here so the
               agent can jump to any lead from every tab without
               navigating away from their current page. */}
-          <div className="sticky top-0 z-30 flex items-center justify-end gap-2 px-6 py-2 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70" data-tour="topbar">
-            <GlobalLeadSearch />
+          <div className="sticky top-0 z-30 flex items-center gap-3 px-6 py-2 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70" data-tour="topbar">
+            <div className="flex-1">
+              <GlobalLeadSearch />
+            </div>
+            <StateLicenseSelector />
           </div>
           {children}
           <LeadOverlayDialog />
