@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Request } from "express";
 import twilio from "twilio";
 import { eq, and, inArray } from "drizzle-orm";
 import { db, leadActivity, templates, leads, callSessions, callScripts } from "@workspace/db";
@@ -10,8 +10,18 @@ import { createCoach } from "../lib/coach";
 
 const router = Router();
 
-function getWebhookBase(): string | null {
+function getWebhookBase(req: Request): string | null {
+  // Prefer an explicit override, then derive from the *actual* request so we
+  // always hand Twilio a URL that lives on the same host the user is on
+  // (deployed .replit.app, custom domain, or dev domain). Falling back to
+  // REPLIT_DEV_DOMAIN in production hands Twilio a dev URL that 404s on
+  // pickup — the symptom is "agent answers, then immediate hang up".
   if (process.env["PUBLIC_API_BASE_URL"]) return process.env["PUBLIC_API_BASE_URL"];
+  const host = req.get("x-forwarded-host") ?? req.get("host");
+  if (host) {
+    const proto = (req.get("x-forwarded-proto") ?? req.protocol ?? "https").split(",")[0]!.trim();
+    return `${proto}://${host}`;
+  }
   if (process.env["REPLIT_DEV_DOMAIN"]) return `https://${process.env["REPLIT_DEV_DOMAIN"]}`;
   return null;
 }
@@ -72,7 +82,7 @@ router.post(
       return;
     }
 
-    const webhookBase = getWebhookBase();
+    const webhookBase = getWebhookBase(req);
     if (!webhookBase) {
       res.status(503).json({
         error: "Webhook base URL is not configured. Set PUBLIC_API_BASE_URL or REPLIT_DEV_DOMAIN.",
