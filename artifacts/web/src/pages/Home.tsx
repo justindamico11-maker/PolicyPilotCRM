@@ -1132,8 +1132,7 @@ function OutreachCallsCard({
 }) {
   const { period, subTitle, calls, isLoading } = useActivity();
   return (
-    <div className="space-y-3">
-      <h2 className="text-base font-semibold text-foreground">Outreach Activity</h2>
+    <div>
       <div className="bg-card border rounded-xl p-4" data-testid="tile-calls-today">
         {/* Header: title + total count on the left, appt set rate on the right */}
         <div className="flex items-start justify-between mb-3">
