@@ -102,19 +102,19 @@ export default function TimeClockPage() {
   const elapsedSeconds = current ? entryDuration(current, now) : 0;
 
   return (
-    <div className="p-6 max-w-4xl mx-auto space-y-6">
+    <div
+      className="p-6 max-w-4xl mx-auto space-y-6"
+      style={{ minHeight: "100%", background: "linear-gradient(160deg, #060a06 0%, #080c08 60%, #0a0a0a 100%)" }}
+    >
       <div>
-        <h1 className="text-2xl font-bold text-foreground">Time Clock</h1>
-        <p className="text-sm text-muted-foreground">Clock in and out — each session is logged below with date and time.</p>
+        <h1 className="text-2xl font-bold" style={{ color: "#00ff4199" }}>Time Clock</h1>
+        <p className="text-sm" style={{ color: "#00ff4144" }}>Clock in and out — each session is logged below with date and time.</p>
       </div>
 
-      {/* Clock display — dark housing with face + status + button */}
-      <div
-        className="rounded-3xl flex flex-col items-center gap-6 px-6 py-8"
-        style={{ background: "#0c0c0c", border: "1px solid #1c1c1c", boxShadow: "0 8px 48px #000b" }}
-      >
+      {/* Clock section — no border, floats on the dark page */}
+      <div className="flex flex-col items-center gap-6 py-8">
         {/* ── Floating digits ── */}
-        <div className="flex items-center justify-center select-none py-4">
+        <div className="flex items-center justify-center select-none">
           {currentLoading ? (
             <span style={{ fontFamily: "'DSEG7', 'VT323', monospace", fontSize: "clamp(3rem, 12vw, 5.5rem)", color: "#00ff4130", letterSpacing: "0.08em" }}>
               --:--
@@ -161,66 +161,76 @@ export default function TimeClockPage() {
             : <><Clock className="inline w-4 h-4 mr-1.5 align-middle" />NOT CLOCKED IN</>}
         </div>
 
-        {/* ── Clock In / Out button — fully separate from the face ── */}
-        <Button
-          size="lg"
-          className="gap-2 px-10"
-          variant={isClockedIn ? "destructive" : "default"}
+        {/* ── Button — neon outline style, dark-mode ready ── */}
+        <button
           onClick={() => isClockedIn ? clockOutMut.mutate() : clockInMut.mutate()}
           disabled={clockInMut.isPending || clockOutMut.isPending}
+          className="flex items-center gap-2 px-10 py-3 rounded-xl font-semibold text-sm tracking-wide transition-all disabled:opacity-50"
+          style={isClockedIn ? {
+            background: "rgba(239,68,68,0.12)",
+            border: "1px solid rgba(239,68,68,0.5)",
+            color: "#f87171",
+            boxShadow: "0 0 16px rgba(239,68,68,0.15)",
+          } : {
+            background: "rgba(0,255,65,0.07)",
+            border: "1px solid rgba(0,255,65,0.35)",
+            color: "#00ff41",
+            boxShadow: "0 0 16px rgba(0,255,65,0.12)",
+          }}
         >
           {isClockedIn ? <LogOut className="w-4 h-4" /> : <LogIn className="w-4 h-4" />}
           {isClockedIn
             ? (clockOutMut.isPending ? "Clocking out…" : "Clock Out")
             : (clockInMut.isPending ? "Clocking in…" : "Clock In")}
-        </Button>
+        </button>
       </div>
 
       {/* Recent entries */}
-      <div className="bg-card border rounded-xl overflow-hidden">
-        <div className="px-5 py-3 border-b flex items-center gap-2">
-          <CalendarDays className="w-4 h-4 text-muted-foreground" />
-          <h2 className="text-sm font-semibold text-foreground">Recent Sessions</h2>
-          <span className="text-xs text-muted-foreground ml-1">
+      <div className="rounded-xl overflow-hidden" style={{ background: "#0e0e0e", border: "1px solid #1e1e1e" }}>
+        <div className="px-5 py-3 flex items-center gap-2" style={{ borderBottom: "1px solid #1e1e1e" }}>
+          <CalendarDays className="w-4 h-4" style={{ color: "#00ff4166" }} />
+          <h2 className="text-sm font-semibold" style={{ color: "#00ff4199" }}>Recent Sessions</h2>
+          <span className="text-xs ml-1" style={{ color: "#00ff4144" }}>
             {entries.length === 0 ? "No sessions yet" : `${entries.length} sessions`}
           </span>
         </div>
 
         {entries.length === 0 ? (
-          <div className="px-5 py-10 text-center text-sm text-muted-foreground">
+          <div className="px-5 py-10 text-center text-sm" style={{ color: "#00ff4144" }}>
             Clock in to start tracking your hours.
           </div>
         ) : (
-          <div className="divide-y divide-border">
+          <div>
             {entries.map((entry) => {
               const dur = entryDuration(entry, now);
               const isOpen = !entry.clockedOut;
               return (
-                <div key={entry.id} className="flex items-center gap-4 px-5 py-3">
+                <div key={entry.id} className="flex items-center gap-4 px-5 py-3" style={{ borderBottom: "1px solid #181818" }}>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium text-foreground">
+                      <span className="text-sm font-medium" style={{ color: "#00ff4199" }}>
                         {formatDate(entry.clockedIn)}
                       </span>
                       {isOpen && (
-                        <span className="text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+                        <span className="text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded" style={{ background: "rgba(0,255,65,0.1)", color: "#00ff41", border: "1px solid rgba(0,255,65,0.25)" }}>
                           Active
                         </span>
                       )}
                     </div>
-                    <div className="text-xs text-muted-foreground mt-0.5">
+                    <div className="text-xs mt-0.5" style={{ color: "#00ff4155" }}>
                       {formatTime(entry.clockedIn)}
                       {" — "}
                       {entry.clockedOut ? formatTime(entry.clockedOut) : "now"}
                     </div>
                   </div>
-                  <div className="text-sm font-semibold tabular-nums text-foreground min-w-[5rem] text-right">
+                  <div className="text-sm font-semibold tabular-nums min-w-[5rem] text-right" style={{ color: "#00ff4199" }}>
                     {formatHm(dur)}
                   </div>
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-7 w-7 text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                    className="h-7 w-7 hover:bg-rose-950/40"
+                    style={{ color: "#ffffff33" }}
                     onClick={() => deleteMut.mutate(entry.id)}
                     disabled={deleteMut.isPending}
                     title="Delete session"
