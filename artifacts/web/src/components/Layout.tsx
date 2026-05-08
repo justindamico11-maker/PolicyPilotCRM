@@ -16,11 +16,12 @@ import {
   Bookmark,
   Clock,
   Download,
-  Users,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
 import { cn } from "@/lib/utils";
-import { useGetPipelineStats } from "@workspace/api-client-react";
+import { useActivityPeriod } from "@/lib/calendar-shared";
+import { useGetPipelineStats, useListAppointments, getListAppointmentsQueryKey } from "@workspace/api-client-react";
 import { useUser, useClerk } from "@clerk/react";
 import ThemeToggle from "@/components/ThemeToggle";
 import NotificationBell from "@/components/NotificationBell";
@@ -89,6 +90,50 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     queryFn: fetchMyProfile,
     staleTime: 30_000,
   });
+
+  // Calendar feed powers the split appts/tasks counts in the stat
+  // tile. Cached and shared with the calendar page via the same key.
+  const { data: allAppts = [] } = useListAppointments({
+    query: {
+      queryKey: getListAppointmentsQueryKey(),
+      staleTime: 30_000,
+    },
+  });
+  const period = useActivityPeriod();
+  const { taskWindow, taskWindowLabel } = useMemo(() => {
+    const now = new Date();
+    if (period === "week") {
+      return {
+        taskWindow: { start: startOfWeek(now, { weekStartsOn: 1 }), end: endOfWeek(now, { weekStartsOn: 1 }) },
+        taskWindowLabel: "this week",
+      };
+    }
+    if (period === "month") {
+      return {
+        taskWindow: { start: startOfMonth(now), end: endOfMonth(now) },
+        taskWindowLabel: "this month",
+      };
+    }
+    return {
+      taskWindow: { start: startOfDay(now), end: endOfDay(now) },
+      taskWindowLabel: "today",
+    };
+  }, [period]);
+  const { apptCount, taskCount } = useMemo(() => {
+    let apptCount = 0;
+    let taskCount = 0;
+    const winStart = taskWindow.start.getTime();
+    const winEnd = taskWindow.end.getTime();
+    for (const a of allAppts) {
+      const t = new Date(a.date).getTime();
+      if (a.leadId) {
+        apptCount++;
+      } else if (t >= winStart && t <= winEnd) {
+        taskCount++;
+      }
+    }
+    return { apptCount, taskCount };
+  }, [allAppts, taskWindow]);
 
   // ─── Reorderable nav ──────────────────────────────────────────
   // Persist the user's preferred order. We store hrefs (stable IDs)
@@ -163,6 +208,44 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-screen overflow-hidden bg-background">
       <aside className="w-60 flex-shrink-0 bg-sidebar flex flex-col">
+        {/* Total Leads tile — prominent purple, jumps to Pipeline. */}
+        {stats && (
+          <Link
+            href="/pipeline"
+            className="block mx-3 mt-4 rounded-xl bg-violet-500/10 border border-violet-500/40 hover:bg-violet-500/15 hover:border-violet-500/60 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/50 overflow-hidden"
+            data-testid="stat-total-leads"
+            aria-label={`Total leads: ${stats.total}. Open Pipeline.`}
+          >
+            <div className="flex items-center justify-between px-4 pt-3 pb-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-violet-700 dark:text-violet-300">
+                Total Leads
+              </span>
+              <span className="text-3xl font-bold text-violet-700 dark:text-violet-200 tabular-nums leading-none">
+                {stats.total}
+              </span>
+            </div>
+            <div className="mx-4 border-t border-violet-500/20" />
+            <div className="flex items-center gap-2 px-4 py-2.5">
+              <span className="flex items-center gap-1 text-[11px] font-medium text-emerald-400 bg-emerald-400/10 px-2 py-0.5 rounded-full">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0" />
+                {stats.contacts} contacts
+              </span>
+              <span className="flex items-center gap-1 text-[11px] font-medium text-violet-300 bg-violet-400/10 px-2 py-0.5 rounded-full">
+                <span className="w-1.5 h-1.5 rounded-full bg-violet-400 flex-shrink-0" />
+                {apptCount} appts
+              </span>
+              <span
+                className="flex items-center gap-1 text-[11px] font-medium text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-full"
+                title={`Tasks scheduled ${taskWindowLabel}`}
+                data-testid="stat-tasks"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 flex-shrink-0" />
+                {taskCount} tasks
+              </span>
+            </div>
+          </Link>
+        )}
+
         <nav className="flex-1 px-2 pt-4 space-y-0.5">
           {/* Time Clock — pinned above Dashboard, never draggable. */}
           {(() => {
@@ -328,19 +411,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             <div className="flex-1">
               <GlobalLeadSearch />
             </div>
-            {stats && (
-              <Link
-                href="/pipeline"
-                className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-violet-500/10 border border-violet-500/40 hover:bg-violet-500/20 hover:border-violet-500/60 transition-colors text-violet-700 dark:text-violet-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/50"
-                data-testid="stat-total-leads"
-                aria-label={`Total leads: ${stats.total}. Open Pipeline.`}
-                title="Open Pipeline"
-              >
-                <Users className="w-4 h-4" />
-                <span className="text-[11px] font-semibold uppercase tracking-wider">Total Leads</span>
-                <span className="text-xl font-bold tabular-nums leading-none">{stats.total}</span>
-              </Link>
-            )}
             <NotificationBell />
             <StateLicenseSelector />
           </div>
