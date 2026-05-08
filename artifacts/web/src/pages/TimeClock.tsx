@@ -12,13 +12,6 @@ type TimeEntry = {
   note: string | null;
 };
 
-type Summary = {
-  todaySeconds: number;
-  weekSeconds: number;
-  monthSeconds: number;
-  yearSeconds: number;
-};
-
 function formatHms(seconds: number): string {
   const s = Math.floor(seconds);
   const h = Math.floor(s / 3600);
@@ -67,12 +60,6 @@ export default function TimeClockPage() {
     refetchInterval: 30_000,
   });
 
-  const { data: summary } = useQuery<Summary>({
-    queryKey: ["time/summary"],
-    queryFn: () => customFetch<Summary>("/api/time/summary"),
-    refetchInterval: current ? 60_000 : false,
-  });
-
   const { data: entries = [] } = useQuery<TimeEntry[]>({
     queryKey: ["time/entries"],
     queryFn: () => customFetch<TimeEntry[]>("/api/time/entries?limit=50"),
@@ -80,7 +67,6 @@ export default function TimeClockPage() {
 
   const invalidate = useCallback(() => {
     qc.invalidateQueries({ queryKey: ["time/current"] });
-    qc.invalidateQueries({ queryKey: ["time/summary"] });
     qc.invalidateQueries({ queryKey: ["time/entries"] });
   }, [qc]);
 
@@ -106,22 +92,11 @@ export default function TimeClockPage() {
   const isClockedIn = !!current;
   const elapsedSeconds = current ? entryDuration(current, now) : 0;
 
-  const todaySec = (summary?.todaySeconds ?? 0) + (isClockedIn ? elapsedSeconds - entryDuration(current!, now) : 0);
-
-  const statTiles = [
-    { label: "Today", seconds: summary?.todaySeconds ?? 0, accent: "emerald" },
-    { label: "This Week", seconds: summary?.weekSeconds ?? 0, accent: "violet" },
-    { label: "This Month", seconds: summary?.monthSeconds ?? 0, accent: "sky" },
-    { label: "This Year", seconds: summary?.yearSeconds ?? 0, accent: "amber" },
-  ] as const;
-
-  void todaySec;
-
   return (
     <div className="p-6 max-w-4xl mx-auto space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-foreground">Time Clock</h1>
-        <p className="text-sm text-muted-foreground">Track your working hours by day, week, month, and year.</p>
+        <p className="text-sm text-muted-foreground">Clock in and out — each session is logged below with date and time.</p>
       </div>
 
       {/* Clock in/out card */}
@@ -177,27 +152,6 @@ export default function TimeClockPage() {
           )}
         </div>
 
-        {/* Summary tiles */}
-        <div className="grid grid-cols-2 md:grid-cols-4 divide-x divide-y md:divide-y-0 divide-border">
-          {statTiles.map(({ label, seconds, accent }) => {
-            const accentClass = {
-              emerald: "text-emerald-700 dark:text-emerald-300",
-              violet: "text-violet-700 dark:text-violet-300",
-              sky: "text-sky-700 dark:text-sky-300",
-              amber: "text-amber-700 dark:text-amber-300",
-            }[accent];
-            return (
-              <div key={label} className="px-4 py-4 flex flex-col gap-1">
-                <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">
-                  {label}
-                </div>
-                <div className={`text-xl font-bold tabular-nums ${accentClass}`}>
-                  {formatHm(seconds)}
-                </div>
-              </div>
-            );
-          })}
-        </div>
       </div>
 
       {/* Recent entries */}
