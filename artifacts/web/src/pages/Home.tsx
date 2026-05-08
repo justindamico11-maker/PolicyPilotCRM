@@ -409,9 +409,7 @@ export default function HomePage() {
               label: "Close rate",
               value: summary.closeRate !== null
                 ? `${summary.closeRate.toFixed(1)}%`
-                : summary.appointmentsSet === 0
-                ? "—"
-                : "0%",
+                : "0.0%",
             },
           ]}
         />
