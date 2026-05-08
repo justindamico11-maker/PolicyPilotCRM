@@ -12,19 +12,110 @@ import {
   getGetPipelineStatsQueryKey,
 } from "@workspace/api-client-react";
 
-const FIELDS = ["name", "phone", "address", "mortgageCompany", "loanAmount", "skip"] as const;
+const FIELDS = [
+  "name",
+  "firstName",
+  "lastName",
+  "phone",
+  "address",
+  "state",
+  "mortgageCompany",
+  "loanAmount",
+  "carrier",
+  "productType",
+  "annualPremium",
+  "applicationDate",
+  "notes",
+  "skip",
+] as const;
 type FieldName = (typeof FIELDS)[number];
 
 const FIELD_LABELS: Record<FieldName, string> = {
   name: "Full Name",
+  firstName: "First Name",
+  lastName: "Last Name",
   phone: "Phone",
-  address: "Address",
+  address: "Street Address",
+  state: "State",
   mortgageCompany: "Mortgage Company",
   loanAmount: "Loan Amount",
+  carrier: "Insurance Carrier",
+  productType: "Product / Plan Type",
+  annualPremium: "Annual Premium",
+  applicationDate: "Application Date",
+  notes: "Notes",
   skip: "Skip this column",
 };
 
 type Source = "file" | "sheets";
+
+/**
+ * Turn one raw spreadsheet row into the lead payload we'll POST to the
+ * import endpoint, applying the user's column mapping.
+ *
+ * Special handling beyond a flat copy:
+ *  - firstName + lastName are combined into `name` when no full-name
+ *    column was mapped (so sheets with separate columns Just Work).
+ *  - state is appended to address (", MI") so the lead's single
+ *    address field shows the full thing.
+ *  - Multiple columns mapped to the same field (e.g. two `notes`
+ *    columns) are joined with " — " so nothing is silently dropped.
+ */
+function buildLead(
+  row: string[],
+  headers: string[],
+  mapping: Record<string, FieldName>,
+  batchFreshness: "fresh" | "aged",
+): Record<string, string> {
+  // Collect by target field so we can join duplicates.
+  const buckets: Partial<Record<FieldName, string[]>> = {};
+  headers.forEach((h, i) => {
+    const field = mapping[h];
+    const value = row[i];
+    if (!field || field === "skip" || !value) return;
+    (buckets[field] ??= []).push(value);
+  });
+
+  const join = (parts: string[] | undefined, sep: string) =>
+    parts && parts.length ? parts.join(sep) : "";
+
+  const lead: Record<string, string> = {};
+
+  // ── Name: prefer explicit full name, else combine first + last ─────
+  const fullName = join(buckets.name, " ");
+  const firstName = join(buckets.firstName, " ");
+  const lastName = join(buckets.lastName, " ");
+  const combinedName = fullName || [firstName, lastName].filter(Boolean).join(" ");
+  if (combinedName) lead.name = combinedName.trim();
+
+  // ── Address: street + state ─────────────────────────────────────────
+  const street = join(buckets.address, ", ");
+  const state = join(buckets.state, " ");
+  const fullAddress = [street, state].filter(Boolean).join(", ");
+  if (fullAddress) lead.address = fullAddress.trim();
+
+  // ── Notes: join every notes column with a divider ───────────────────
+  const notes = join(buckets.notes, " — ");
+  if (notes) lead.notes = notes;
+
+  // ── Pass-through fields (last value wins if duplicated) ─────────────
+  for (const f of [
+    "phone",
+    "mortgageCompany",
+    "loanAmount",
+    "carrier",
+    "productType",
+    "annualPremium",
+    "applicationDate",
+  ] as const) {
+    const v = buckets[f]?.[buckets[f]!.length - 1];
+    if (v) lead[f] = v;
+  }
+
+  // Tag every row with the chosen freshness for this batch.
+  lead.freshness = batchFreshness;
+  return lead;
+}
 
 type ImportPageProps = {
   /** When true, render without the outer page wrapper/heading so it can
@@ -137,16 +228,7 @@ export default function ImportPage({ embedded = false, onDone }: ImportPageProps
   const doImport = () => {
     const leads = rows
       .filter(row => row.some(c => c))
-      .map(row => {
-        const lead: Record<string, string> = {};
-        headers.forEach((h, i) => {
-          const field = mapping[h];
-          if (field && field !== "skip" && row[i]) lead[field] = row[i];
-        });
-        // Tag every row with the chosen freshness for this batch.
-        lead.freshness = batchFreshness;
-        return lead;
-      })
+      .map(row => buildLead(row, headers, mapping, batchFreshness))
       .filter(l => l.name && l.phone) as any[];
 
     importMut.mutate(
@@ -174,22 +256,13 @@ export default function ImportPage({ embedded = false, onDone }: ImportPageProps
     setBatchFreshness("fresh");
   };
 
-  const previewLeads = rows.slice(0, 5).map(row => {
-    const lead: Record<string, string> = {};
-    headers.forEach((h, i) => {
-      const field = mapping[h];
-      if (field && field !== "skip" && row[i]) lead[field] = row[i];
-    });
-    return lead;
-  });
+  const previewLeads = rows.slice(0, 5).map(row =>
+    buildLead(row, headers, mapping, batchFreshness)
+  );
 
   const validCount = rows.filter(row => {
-    const lead: Record<string, string> = {};
-    headers.forEach((h, i) => {
-      const field = mapping[h];
-      if (field && field !== "skip" && row[i]) lead[field] = row[i];
-    });
-    return lead.name && lead.phone;
+    const l = buildLead(row, headers, mapping, batchFreshness);
+    return l.name && l.phone;
   }).length;
 
   const body = (
@@ -372,28 +445,55 @@ export default function ImportPage({ embedded = false, onDone }: ImportPageProps
             Showing first 5 rows · <strong>{validCount}</strong> of {totalRows} leads will be imported
             {totalRows > 500 && <span className="text-amber-600"> (capped at 500 rows)</span>}
           </p>
-          <div className="bg-card border rounded-xl overflow-hidden mb-4">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50">
-                <tr>
-                  {["Name", "Phone", "Address", "Company", "Loan"].map(h => (
-                    <th key={h} className="text-left px-3 py-2 text-xs text-muted-foreground font-medium">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {previewLeads.map((l, i) => (
-                  <tr key={i} className={!l.name || !l.phone ? "bg-red-50" : ""}>
-                    <td className="px-3 py-2 text-foreground">{l.name || <span className="text-red-500 text-xs">Missing</span>}</td>
-                    <td className="px-3 py-2 text-muted-foreground">{l.phone || <span className="text-red-500 text-xs">Missing</span>}</td>
-                    <td className="px-3 py-2 text-muted-foreground">{l.address ?? "—"}</td>
-                    <td className="px-3 py-2 text-muted-foreground">{l.mortgageCompany ?? "—"}</td>
-                    <td className="px-3 py-2 text-muted-foreground">{l.loanAmount ?? "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {(() => {
+            // Show every mapped field that has at least one value in the
+            // preview rows. Name + Phone are always shown so the user can
+            // spot missing-required-field rows.
+            const optionalCols: { field: keyof typeof FIELD_LABELS; label: string }[] = [
+              { field: "address", label: "Address" },
+              { field: "carrier", label: "Carrier" },
+              { field: "productType", label: "Product" },
+              { field: "annualPremium", label: "Annual Premium" },
+              { field: "applicationDate", label: "App Date" },
+              { field: "mortgageCompany", label: "Mortgage Co." },
+              { field: "loanAmount", label: "Loan" },
+              { field: "notes", label: "Notes" },
+            ];
+            const visibleCols = optionalCols.filter(c =>
+              previewLeads.some(l => (l as Record<string, string>)[c.field])
+            );
+            return (
+              <div className="bg-card border rounded-xl overflow-hidden mb-4 overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/50">
+                    <tr>
+                      <th className="text-left px-3 py-2 text-xs text-muted-foreground font-medium">Name</th>
+                      <th className="text-left px-3 py-2 text-xs text-muted-foreground font-medium">Phone</th>
+                      {visibleCols.map(c => (
+                        <th key={c.field} className="text-left px-3 py-2 text-xs text-muted-foreground font-medium whitespace-nowrap">{c.label}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {previewLeads.map((l, i) => {
+                      const row = l as Record<string, string>;
+                      return (
+                        <tr key={i} className={!l.name || !l.phone ? "bg-red-50" : ""}>
+                          <td className="px-3 py-2 text-foreground">{l.name || <span className="text-red-500 text-xs">Missing</span>}</td>
+                          <td className="px-3 py-2 text-muted-foreground">{l.phone || <span className="text-red-500 text-xs">Missing</span>}</td>
+                          {visibleCols.map(c => (
+                            <td key={c.field} className="px-3 py-2 text-muted-foreground max-w-[18rem] truncate" title={row[c.field] || ""}>
+                              {row[c.field] || "—"}
+                            </td>
+                          ))}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            );
+          })()}
           {previewLeads.some(l => !l.name || !l.phone) && (
             <div className="flex items-center gap-2 text-sm text-red-600 mb-4">
               <AlertCircle className="w-4 h-4" />

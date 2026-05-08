@@ -8,15 +8,32 @@ function heuristicMap(headers: string[], confidence: number) {
   return headers.map((h) => {
     const lower = h.toLowerCase().replace(/[^a-z]/g, "");
     let field = "unknown";
-    if (lower.includes("name") || lower.includes("first") || lower.includes("last") || lower.includes("owner"))
+    // Order matters: more specific patterns first.
+    if (lower.includes("firstname") || lower === "first" || lower === "fname")
+      field = "firstName";
+    else if (lower.includes("lastname") || lower === "last" || lower === "lname" || lower === "surname")
+      field = "lastName";
+    else if (lower.includes("annualpremium") || lower.includes("annualprem") || lower === "ap" || lower === "premium" || (lower.includes("premium") && !lower.includes("monthly")))
+      field = "annualPremium";
+    else if (lower.includes("applicationdate") || lower.includes("appdate") || lower.includes("appsubmit") || lower.includes("dateapplied"))
+      field = "applicationDate";
+    else if (lower.includes("note") || lower.includes("comment") || lower.includes("memo") || lower.includes("remark"))
+      field = "notes";
+    else if (lower.includes("name") || lower.includes("owner"))
       field = "name";
-    else if (lower.includes("phone") || lower.includes("ph") || lower.includes("tel") || lower.includes("mobile") || lower.includes("cell"))
+    else if (lower.includes("phone") || lower === "ph" || lower.includes("tel") || lower.includes("mobile") || lower.includes("cell"))
       field = "phone";
     else if (lower.includes("addr") || lower.includes("street") || lower.includes("city") || lower.includes("prop") || lower.includes("location"))
       field = "address";
-    else if (lower.includes("mort") || lower.includes("lend") || lower.includes("bank") || lower.includes("company") || lower.includes("servicer"))
+    else if (lower === "state" || lower.includes("statename") || lower.includes("stateabbr"))
+      field = "state";
+    else if (lower.includes("carrier") || lower.includes("insurer") || lower.includes("company"))
+      field = "carrier";
+    else if (lower.includes("product") || lower.includes("policytype") || lower.includes("plantype") || lower === "plan")
+      field = "productType";
+    else if (lower.includes("mort") || lower.includes("lend") || lower.includes("bank") || lower.includes("servicer"))
       field = "mortgageCompany";
-    else if (lower.includes("loan") || lower.includes("amount") || lower.includes("balance") || lower.includes("principal"))
+    else if (lower.includes("loan") || lower.includes("balance") || lower.includes("principal"))
       field = "loanAmount";
     return { header: h, field, confidence };
   });
@@ -41,15 +58,23 @@ router.post("/ai/map-columns", async (req, res) => {
   try {
     const openai = new OpenAI({ baseURL, apiKey });
 
-    const prompt = `You are a data mapping assistant for a mortgage protection insurance CRM.
+    const prompt = `You are a data mapping assistant for a mortgage protection / life insurance CRM.
 Map these spreadsheet column headers to standard fields.
 
 Standard fields:
-- name: person's full name (or first/last name combined)
+- name: person's full name (use this only when first and last appear together in one column)
+- firstName: first name only (will be combined with lastName)
+- lastName: last name / surname only (will be combined with firstName)
 - phone: phone number
-- address: property/home address
-- mortgageCompany: the lender or mortgage company
-- loanAmount: the loan or mortgage amount
+- address: property / home / street address
+- state: US state (will be appended to address)
+- mortgageCompany: the mortgage lender / bank / servicer
+- loanAmount: the mortgage loan or principal balance
+- carrier: the insurance carrier or company that wrote the policy (e.g. "Mutual of Omaha")
+- productType: the insurance product, plan, or policy type (e.g. "IUL", "Term 20", "Whole Life")
+- annualPremium: the annual premium amount the customer pays (e.g. "$723.00")
+- applicationDate: the date the insurance application was submitted or issued
+- notes: free-text notes, comments, memos, or remarks about the lead/sale
 - unknown: skip this column
 
 Column headers to map: ${JSON.stringify(headers)}
@@ -57,7 +82,7 @@ Column headers to map: ${JSON.stringify(headers)}
 Return ONLY valid JSON in this exact format:
 {"mappings": [{"header": "original header", "field": "standard field", "confidence": 0.9}]}
 
-Map every header. Use "unknown" for anything not relevant.`;
+Map every header. Use "unknown" for anything not relevant. Multiple columns CAN map to the same field (e.g. two notes columns both → notes; first + last name columns map separately).`;
 
     const completion = await openai.chat.completions.create({
       model: "gpt-4o-mini",

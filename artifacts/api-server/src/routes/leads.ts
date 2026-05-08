@@ -118,6 +118,18 @@ router.post("/leads", async (req, res) => {
   }
 });
 
+/** Parse a free-text dollar amount like "$723.00", "1,200", "  $1234.5"
+ *  into whole cents. Returns null when the value isn't a recognisable
+ *  number — caller decides whether to skip or store as text only. */
+function parseDollarsToCents(raw: string): number | null {
+  if (!raw) return null;
+  const cleaned = raw.replace(/[^0-9.-]/g, "");
+  if (!cleaned) return null;
+  const n = Number(cleaned);
+  if (!isFinite(n)) return null;
+  return Math.round(n * 100);
+}
+
 router.post("/leads/import", async (req, res) => {
   try {
     const userId = req.userId!;
@@ -135,6 +147,15 @@ router.post("/leads/import", async (req, res) => {
       try {
         const stage: LeadStage = validateStage(r.stage) ? r.stage : "New Lead";
         const freshness: LeadFreshness = validateFreshness(r.freshness) ? r.freshness : "fresh";
+        // Annual premium is stored in two places: the free-text
+        // `premiumAmount` column on the lead (so it shows as-typed in
+        // the policy editor), AND the typed `annualPremiumCents` column
+        // used by dashboard roll-ups. We parse cents best-effort and
+        // skip if unparseable rather than fail the whole row.
+        const annualPremiumText = r.annualPremium ? String(r.annualPremium) : "";
+        const annualPremiumCents = annualPremiumText
+          ? parseDollarsToCents(annualPremiumText)
+          : null;
         await db.insert(leads).values({
           id: randomUUID(),
           userId,
@@ -147,6 +168,13 @@ router.post("/leads/import", async (req, res) => {
           freshness,
           notes: r.notes ? String(r.notes) : "",
           isContact: Boolean(r.isContact ?? false),
+          // ── New: extra columns the importer can now pull in ─────
+          carrier: r.carrier ? String(r.carrier) : "",
+          productType: r.productType ? String(r.productType) : "",
+          premiumAmount: annualPremiumText,
+          premiumFrequency: annualPremiumText ? "annually" : "",
+          applicationDate: r.applicationDate ? String(r.applicationDate) : "",
+          ...(annualPremiumCents !== null ? { annualPremiumCents } : {}),
         });
         imported++;
       } catch {
