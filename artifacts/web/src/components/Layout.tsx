@@ -208,17 +208,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-screen overflow-hidden bg-background">
       <aside className="w-60 flex-shrink-0 bg-sidebar flex flex-col">
-        {/* Notification bell row — sits above the Total Leads tile so
-            both have full breathing room. */}
-        <div className="flex items-center justify-end px-3 pt-3">
-          <NotificationBell />
-        </div>
-
         {/* Total Leads tile — full width, jumps to Pipeline. */}
         {stats && (
           <Link
             href="/pipeline"
-            className="block mx-3 mt-2 rounded-xl bg-sidebar-accent/50 border border-sidebar-border hover:bg-sidebar-accent/80 hover:border-sidebar-primary/30 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-primary/50 overflow-hidden"
+            className="block mx-3 mt-4 rounded-xl bg-sidebar-accent/50 border border-sidebar-border hover:bg-sidebar-accent/80 hover:border-sidebar-primary/30 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-primary/50 overflow-hidden"
             data-testid="stat-total-leads"
             aria-label={`Total leads: ${stats.total}. Open Pipeline.`}
           >
@@ -251,6 +245,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             </div>
           </Link>
         )}
+
+        {/* Notification bell row — sits below the Total Leads tile. */}
+        <div className="flex items-center justify-end px-3 pt-2">
+          <NotificationBell />
+        </div>
 
         <nav className="flex-1 px-2 pt-4 space-y-0.5">
           {/* Time Clock — pinned above Dashboard, never draggable. */}
