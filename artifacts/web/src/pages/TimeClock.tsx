@@ -99,59 +99,85 @@ export default function TimeClockPage() {
         <p className="text-sm text-muted-foreground">Clock in and out — each session is logged below with date and time.</p>
       </div>
 
-      {/* Clock in/out card */}
-      <div className="bg-card border rounded-2xl shadow-sm overflow-hidden">
-        <div
-          className={`px-6 py-5 flex flex-col items-center text-center gap-4 transition-colors ${
-            isClockedIn
-              ? "bg-emerald-50 dark:bg-emerald-950/30 border-b border-emerald-100 dark:border-emerald-800/40"
-              : "bg-muted/30 border-b border-border"
-          }`}
-        >
+      {/* Clock in/out card — neon digital style */}
+      <div
+        className="rounded-2xl overflow-hidden border border-[#00ff41]/30 shadow-lg"
+        style={{ background: "#0a0a0a", boxShadow: "0 0 32px 4px #00ff4120, 0 2px 8px #000a" }}
+      >
+        <div className="px-6 py-8 flex flex-col items-center text-center gap-5">
           {currentLoading ? (
-            <div className="text-sm text-muted-foreground">Checking status…</div>
+            <div
+              className="text-lg tracking-widest"
+              style={{ fontFamily: "'VT323', monospace", color: "#00ff41", textShadow: "0 0 8px #00ff41" }}
+            >
+              LOADING…
+            </div>
           ) : isClockedIn ? (
             <>
-              <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-medium text-sm">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                Clocked in since {formatTime(current!.clockedIn)}
+              <div
+                className="flex items-center gap-2 text-sm tracking-widest uppercase"
+                style={{ fontFamily: "'VT323', monospace", color: "#00ff41", textShadow: "0 0 6px #00ff41" }}
+              >
+                <span className="w-2 h-2 rounded-full bg-[#00ff41] animate-pulse" />
+                CLOCKED IN SINCE {formatTime(current!.clockedIn)}
               </div>
-              <div className="font-mono text-5xl font-bold text-foreground tabular-nums tracking-tight">
+              <div
+                className="tabular-nums leading-none select-none"
+                style={{
+                  fontFamily: "'VT323', monospace",
+                  fontSize: "clamp(4rem, 14vw, 7rem)",
+                  color: "#00ff41",
+                  textShadow: "0 0 10px #00ff41, 0 0 30px #00ff4199, 0 0 60px #00ff4144",
+                  letterSpacing: "0.05em",
+                }}
+              >
                 {formatHms(elapsedSeconds)}
               </div>
               <Button
                 size="lg"
-                variant="destructive"
-                className="gap-2 px-8"
+                className="gap-2 px-8 border border-[#00ff41]/40 text-[#00ff41] hover:bg-[#00ff41]/10 hover:border-[#00ff41]"
+                style={{ background: "transparent", fontFamily: "'VT323', monospace", fontSize: "1.1rem", letterSpacing: "0.1em" }}
                 onClick={() => clockOutMut.mutate()}
                 disabled={clockOutMut.isPending}
               >
                 <LogOut className="w-4 h-4" />
-                {clockOutMut.isPending ? "Clocking out…" : "Clock Out"}
+                {clockOutMut.isPending ? "CLOCKING OUT…" : "CLOCK OUT"}
               </Button>
             </>
           ) : (
             <>
-              <div className="flex items-center gap-2 text-muted-foreground text-sm">
+              <div
+                className="flex items-center gap-2 text-sm tracking-widest uppercase"
+                style={{ fontFamily: "'VT323', monospace", color: "#00ff4166", textShadow: "0 0 4px #00ff4133" }}
+              >
                 <Clock className="w-4 h-4" />
-                Not clocked in
+                NOT CLOCKED IN
               </div>
-              <div className="font-mono text-5xl font-bold text-muted-foreground/30 tabular-nums">
-                {now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })}
+              <div
+                className="tabular-nums leading-none select-none"
+                style={{
+                  fontFamily: "'VT323', monospace",
+                  fontSize: "clamp(4rem, 14vw, 7rem)",
+                  color: "#00ff4144",
+                  textShadow: "0 0 8px #00ff4122",
+                  letterSpacing: "0.05em",
+                }}
+              >
+                {now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })}
               </div>
               <Button
                 size="lg"
-                className="gap-2 px-8"
+                className="gap-2 px-8 border border-[#00ff41]/40 text-[#00ff41] hover:bg-[#00ff41]/10 hover:border-[#00ff41]"
+                style={{ background: "transparent", fontFamily: "'VT323', monospace", fontSize: "1.1rem", letterSpacing: "0.1em" }}
                 onClick={() => clockInMut.mutate()}
                 disabled={clockInMut.isPending}
               >
                 <LogIn className="w-4 h-4" />
-                {clockInMut.isPending ? "Clocking in…" : "Clock In"}
+                {clockInMut.isPending ? "CLOCKING IN…" : "CLOCK IN"}
               </Button>
             </>
           )}
         </div>
-
       </div>
 
       {/* Recent entries */}
