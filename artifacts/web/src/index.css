@@ -204,4 +204,14 @@
     background-image: radial-gradient(circle, hsl(var(--border)) 1px, transparent 1px);
     background-size: 24px 24px;
   }
+
+  /* Blinking colon for the digital clock display */
+  @keyframes blink-colon {
+    0%, 49%  { opacity: 1; }
+    50%, 100% { opacity: 0; }
+  }
+  .clock-colon-blink {
+    animation: blink-colon 1s step-end infinite;
+    display: inline-block;
+  }
 }
