@@ -808,29 +808,16 @@ export default function LeadDetail({
         </button>
       )}
 
-      {/* ── Profile card ─────────────────────────────────────────────────
-           Everything above the Call Scripts panel lives inside one
-           rounded card so it "pops" off the page background as a
-           distinct surface. A coloured accent stripe at the very top
-           reinforces the lead's freshness at a glance. */}
-      <div className="rounded-2xl border bg-card shadow-md ring-1 ring-black/5 dark:ring-white/5 overflow-hidden mb-5">
+      {/* ── One unified card ─────────────────────────────────────────────
+           Everything from the profile through the lead-info, insurance,
+           and past-calls sections lives inside a single rounded card so
+           the page reads as one calm surface against the background.
+           Sections are separated by hairline dividers — no colored
+           borders or gradients. */}
+      <div className="rounded-2xl border bg-card shadow-sm overflow-hidden mb-5 divide-y divide-border">
 
-        {/* Freshness accent stripe */}
-        {(() => {
-          const isAged = (lead.freshness ?? "fresh") === "aged";
-          return (
-            <div
-              className={`h-1.5 w-full ${
-                isAged
-                  ? "bg-gradient-to-r from-amber-400 to-orange-400"
-                  : "bg-gradient-to-r from-emerald-400 to-teal-400"
-              }`}
-            />
-          );
-        })()}
-
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-4">
+        {/* Profile header */}
+        <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-4">
         {draft ? (
           <div className="flex-1 space-y-2">
             <Input
@@ -855,17 +842,13 @@ export default function LeadDetail({
                   name so the agent can flip the label without scrolling. */}
               {(() => {
                 const cur = (lead.freshness ?? "fresh") as "fresh" | "aged";
-                const isFresh = cur === "fresh";
-                const triggerClass = isFresh
-                  ? "border-emerald-400 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-                  : "border-amber-400 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800";
                 return (
                   <Select
                     value={cur}
                     onValueChange={(v) => changeFreshness(v as "fresh" | "aged")}
                   >
                     <SelectTrigger
-                      className={`h-7 w-[110px] text-xs font-semibold px-2 ${triggerClass}`}
+                      className="h-7 w-[110px] text-xs font-medium px-2"
                       aria-label="Lead label"
                       data-testid="lead-label-select"
                     >
@@ -1045,8 +1028,8 @@ export default function LeadDetail({
           </div>
         )}
 
-        {/* Action buttons — inside the card, divided from the info above */}
-        <div className="border-t border-border/60 bg-muted/30 px-5 py-3 flex gap-2">
+        {/* Action buttons */}
+        <div className="px-5 py-3 flex gap-2 border-t border-border">
           <Button onClick={doCall} className="flex-1" disabled={!!draft}>
             <Phone className="w-4 h-4 mr-2" />
             Call
@@ -1060,7 +1043,6 @@ export default function LeadDetail({
             Schedule
           </Button>
         </div>
-      </div>{/* end profile card */}
 
       {/* Call Scripts — quick-access reading panel tailored to this lead.
           The lead's freshness label (Fresh / Aged) selects which group
@@ -1091,10 +1073,6 @@ export default function LeadDetail({
         const totalRelevant =
           primaryGroup.items.length + secondary.items.length + objections.length + autoReply.length + others.length;
         if (totalRelevant === 0) return null;
-        const accentClass =
-          primaryGroup.accent === "emerald"
-            ? "border-emerald-300 bg-emerald-50/60 dark:bg-emerald-950/20 dark:border-emerald-900"
-            : "border-amber-300 bg-amber-50/60 dark:bg-amber-950/20 dark:border-amber-900";
         const ScriptButton = (s: (typeof allScripts)[number]) => (
           <button
             key={s.id}
@@ -1110,12 +1088,12 @@ export default function LeadDetail({
           </button>
         );
         return (
-          <div className={`rounded-xl border p-4 mb-4 ${accentClass}`}>
+          <div className="px-5 py-4">
             <div className="flex items-center justify-between gap-2 mb-3">
-              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                <FileText className="w-4 h-4" />
-                Call Scripts for this lead
-                <span className="text-[10px] font-medium uppercase tracking-wider px-1.5 py-0.5 rounded bg-background/70 border text-muted-foreground">
+              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-2">
+                <FileText className="w-3.5 h-3.5" />
+                Call Scripts
+                <span className="text-[10px] font-medium uppercase tracking-wider px-1.5 py-0.5 rounded border border-border text-muted-foreground normal-case">
                   {isAged ? "Aged" : "Fresh"}
                 </span>
               </h3>
@@ -1136,12 +1114,12 @@ export default function LeadDetail({
                       key={s.id}
                       type="button"
                       onClick={() => setViewingScript(s)}
-                      className="w-full flex items-center gap-3 px-4 py-3 text-left rounded-xl border-2 border-primary/40 bg-primary/5 hover:bg-primary/10 hover:border-primary/70 active:scale-[0.98] transition-all shadow-sm group"
+                      className="w-full flex items-center gap-3 px-4 py-3 text-left rounded-lg border border-border bg-muted/40 hover:bg-muted/70 transition-colors group"
                       data-testid={`open-script-${s.id}`}
                     >
-                      <FileText className="w-5 h-5 text-primary flex-shrink-0" />
-                      <span className="text-sm font-semibold text-foreground truncate flex-1">{s.name}</span>
-                      <Maximize2 className="w-4 h-4 text-primary flex-shrink-0" />
+                      <FileText className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                      <span className="text-sm font-medium text-foreground truncate flex-1">{s.name}</span>
+                      <Maximize2 className="w-4 h-4 text-muted-foreground flex-shrink-0" />
                     </button>
                   ))}
                 </div>
@@ -1210,19 +1188,17 @@ export default function LeadDetail({
           plain card panels): heavier border on the left, a subtle
           indigo→sky gradient header band, and a tinted body so the eye
           lands here first when an agent opens a lead. */}
-      <div className="rounded-xl mb-4 overflow-hidden border-2 border-indigo-300/80 dark:border-indigo-500/40 shadow-sm bg-gradient-to-b from-indigo-50/60 to-card dark:from-indigo-950/30 dark:to-card border-l-[6px] border-l-indigo-500 dark:border-l-indigo-400">
-        <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-gradient-to-r from-indigo-100/80 via-sky-50 to-transparent dark:from-indigo-900/40 dark:via-sky-950/30 dark:to-transparent border-b border-indigo-200/70 dark:border-indigo-800/50">
-          <h3 className="text-sm font-bold text-indigo-900 dark:text-indigo-200 uppercase tracking-wider flex items-center gap-2">
-            <span className="w-7 h-7 rounded-full bg-gradient-to-br from-indigo-500 to-sky-500 flex items-center justify-center shadow-sm">
-              <ActivityIcon className="w-3.5 h-3.5 text-white" />
-            </span>
+      <div>
+        <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-2">
+            <ActivityIcon className="w-3.5 h-3.5" />
             Activity Timeline
           </h3>
-          <span className="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-500 text-white shadow-sm">
+          <span className="text-[11px] font-medium px-2 py-0.5 rounded-full border border-border text-muted-foreground">
             {feed.length} {feed.length === 1 ? "entry" : "entries"}
           </span>
         </div>
-        <div className="p-4">
+        <div className="px-5 pb-4">
 
         {/* Note composer */}
         <div className="flex gap-2 mb-1">
@@ -1764,8 +1740,8 @@ export default function LeadDetail({
       </div>
 
       {/* Lead info */}
-      <div className="bg-card border rounded-xl p-4 mb-4 space-y-3">
-        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Lead Info</h3>
+      <div className="px-5 py-4 space-y-3">
+        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Lead Info</h3>
         {draft ? (
           <div className="space-y-3">
             <div>
@@ -1826,6 +1802,8 @@ export default function LeadDetail({
           ) : null)
         )}
       </div>
+
+      </div>{/* end unified lead card */}
 
       {/* Insurance / Customer / Policy / Health */}
       <InsurancePolicyEditor lead={lead as unknown as Record<string, unknown>} />
