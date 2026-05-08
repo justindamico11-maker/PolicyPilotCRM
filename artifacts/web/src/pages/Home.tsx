@@ -1145,41 +1145,40 @@ function OutreachCallsCard({
     <div className="space-y-3">
       <h2 className="text-base font-semibold text-foreground">Outreach Activity</h2>
       <div className="bg-card border rounded-xl p-4" data-testid="tile-calls-today">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <PhoneCall className="w-4 h-4 text-blue-600 dark:text-blue-300" />
+        {/* Header: title + total count on the left, appt set rate on the right */}
+        <div className="flex items-start justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <PhoneCall className="w-4 h-4 text-blue-600 dark:text-blue-300 shrink-0" />
+            <div className="flex items-baseline gap-2">
               <h2 className="text-sm font-semibold text-foreground">Phone Calls — {subTitle}</h2>
+              <span
+                className="text-xl font-bold text-foreground tabular-nums leading-none"
+                data-testid="calls-today-total"
+              >
+                {isLoading ? "—" : calls.total}
+              </span>
             </div>
-            <span className="text-xl font-bold text-foreground tabular-nums" data-testid="calls-today-total">
-              {isLoading ? "—" : calls.total}
-            </span>
           </div>
-          {/* Untagged removed per UX request — agents found the bucket
-              noisy. Untagged calls still exist in the underlying data
-              and roll into "All calls" in the breakdown page. */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-            <CallChip icon={PhoneCall}     label="Contacted"    value={calls.contacted}      tone="emerald" testId="calls-contacted"  outcome="contacted"       period={period} />
-            <CallChip icon={CalendarCheck} label="Appt set"     value={calls.appointmentSet} tone="amber"   testId="calls-appt"       outcome="appointment_set" period={period} />
-            <CallChip icon={Voicemail}     label="Voicemail"    value={calls.voicemail}      tone="indigo"  testId="calls-voicemail"  outcome="voicemail"       period={period} />
-            <CallChip icon={PhoneMissed}   label="No answer"    value={calls.noAnswer}       tone="slate"   testId="calls-no-answer"  outcome="no_answer"       period={period} />
-            <CallChip icon={MessageSquare} label="Texts sent"   value={calls.textsSent}      tone="sky"     testId="calls-texts" />
-          </div>
-
-          {/* Appt set rate pinned below the chips */}
-          <div className="mt-3 pt-3 border-t">
-            <div className="rounded-lg bg-muted/40 px-3 py-2 inline-block">
-              <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-0.5">Appt Set Rate</div>
-              <div className="text-sm font-semibold text-foreground tabular-nums">
-                {apptSetRate !== null
-                  ? `${apptSetRate.toFixed(1)}%`
-                  : "—"}
-              </div>
-              <div className="text-[11px] text-muted-foreground mt-0.5">
-                {appointmentsSet} appts / {totalCalls} calls
-              </div>
+          {/* Appt set rate — top-right stat block */}
+          <div className="text-right shrink-0 ml-4">
+            <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Appt Set Rate</div>
+            <div className="text-lg font-bold text-foreground tabular-nums leading-tight">
+              {apptSetRate !== null ? `${apptSetRate.toFixed(1)}%` : "—"}
+            </div>
+            <div className="text-[11px] text-muted-foreground">
+              {appointmentsSet} appts / {totalCalls} calls
             </div>
           </div>
         </div>
+        {/* Call outcome chips */}
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <CallChip icon={PhoneCall}     label="Contacted"  value={calls.contacted}      tone="emerald" testId="calls-contacted" outcome="contacted"        period={period} />
+          <CallChip icon={CalendarCheck} label="Appt set"   value={calls.appointmentSet} tone="amber"   testId="calls-appt"      outcome="appointment_set"  period={period} />
+          <CallChip icon={Voicemail}     label="Voicemail"  value={calls.voicemail}      tone="indigo"  testId="calls-voicemail" outcome="voicemail"        period={period} />
+          <CallChip icon={PhoneMissed}   label="No answer"  value={calls.noAnswer}       tone="slate"   testId="calls-no-answer" outcome="no_answer"        period={period} />
+          <CallChip icon={MessageSquare} label="Texts sent" value={calls.textsSent}      tone="sky"     testId="calls-texts" />
+        </div>
+      </div>
     </div>
   );
 }
