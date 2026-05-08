@@ -388,7 +388,13 @@ export default function HomePage() {
       <div className="border-t border-border/60 -mx-4 sm:-mx-6 lg:-mx-8" />
 
       {/* Outreach Activity — full width */}
-      <OutreachCallsCard />
+      <OutreachCallsCard
+        closeRate={summary.closeRate}
+        apptSetRate={summary.apptSetRate}
+        soldCount={summary.soldCount}
+        appointmentsSet={summary.appointmentsSet}
+        totalCalls={summary.totalCalls}
+      />
 
       {/* Sales tiles — compact KPI row + a big "Earnings" card below
           that mirrors the Lead Spend layout (5xl/6xl headline numbers).
@@ -404,22 +410,6 @@ export default function HomePage() {
           loading={isLoading}
           testId="tile-sold"
           onClick={() => goToSalesBreakdown("sold")}
-          bottomStats={[
-            {
-              label: "Close rate",
-              value: summary.closeRate !== null
-                ? `${summary.closeRate.toFixed(1)}% (${summary.soldCount}/${summary.appointmentsSet} appts)`
-                : summary.appointmentsSet === 0
-                ? `— / ${summary.appointmentsSet} appts`
-                : `0% (0/${summary.appointmentsSet} appts)`,
-            },
-            {
-              label: "Appt set rate",
-              value: summary.apptSetRate !== null
-                ? `${summary.apptSetRate.toFixed(1)}% (${summary.appointmentsSet}/${summary.totalCalls} calls)`
-                : `— / ${summary.totalCalls} calls`,
-            },
-          ]}
         />
         <Tile
           label="Cancellations"
@@ -1133,7 +1123,19 @@ function ActivityPeriodSelect() {
 }
 
 /** Phone-call breakdown card (formerly the top half of ActivitySection). */
-function OutreachCallsCard() {
+function OutreachCallsCard({
+  closeRate,
+  apptSetRate,
+  soldCount,
+  appointmentsSet,
+  totalCalls,
+}: {
+  closeRate: number | null;
+  apptSetRate: number | null;
+  soldCount: number;
+  appointmentsSet: number;
+  totalCalls: number;
+}) {
   const { period, subTitle, calls, isLoading } = useActivity();
   return (
     <div className="space-y-3">
@@ -1157,6 +1159,32 @@ function OutreachCallsCard() {
             <CallChip icon={Voicemail}     label="Voicemail"    value={calls.voicemail}      tone="indigo"  testId="calls-voicemail"  outcome="voicemail"       period={period} />
             <CallChip icon={PhoneMissed}   label="No answer"    value={calls.noAnswer}       tone="slate"   testId="calls-no-answer"  outcome="no_answer"       period={period} />
             <CallChip icon={MessageSquare} label="Texts sent"   value={calls.textsSent}      tone="sky"     testId="calls-texts" />
+          </div>
+
+          {/* Ratio stats pinned below the chips */}
+          <div className="mt-3 pt-3 border-t grid grid-cols-2 gap-3">
+            <div className="rounded-lg bg-muted/40 px-3 py-2">
+              <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-0.5">Close Rate</div>
+              <div className="text-sm font-semibold text-foreground tabular-nums">
+                {closeRate !== null
+                  ? `${closeRate.toFixed(1)}%`
+                  : "—"}
+              </div>
+              <div className="text-[11px] text-muted-foreground mt-0.5">
+                {soldCount} sold / {appointmentsSet} appts
+              </div>
+            </div>
+            <div className="rounded-lg bg-muted/40 px-3 py-2">
+              <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-0.5">Appt Set Rate</div>
+              <div className="text-sm font-semibold text-foreground tabular-nums">
+                {apptSetRate !== null
+                  ? `${apptSetRate.toFixed(1)}%`
+                  : "—"}
+              </div>
+              <div className="text-[11px] text-muted-foreground mt-0.5">
+                {appointmentsSet} appts / {totalCalls} calls
+              </div>
+            </div>
           </div>
         </div>
     </div>
