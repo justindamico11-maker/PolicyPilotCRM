@@ -205,6 +205,69 @@
     background-size: 24px 24px;
   }
 
+  /* Paper-airplane fold effect — at every corner of a card, two opposite
+     corners look "tucked under" (subtle shadow triangle) and the other
+     two look "popped over" (subtle highlight triangle), so the borders
+     read as woven/folded paper rather than a flat rectangle.
+
+     Applied globally to every bordered, rounded surface. We exclude
+     Radix popper portals, ARIA overlays, and Tailwind-positioned
+     elements so dropdowns, dialogs, tooltips, menus, and toasts stay
+     untouched. Add `.no-fold` to opt out on any other element.
+
+     Pointer-events: none + z-index 0 keeps it purely decorative and
+     behind text content (it still paints above the element's own
+     background since pseudo-elements stack after the element box). */
+  :where(.rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl).border:not(.no-fold):not(.absolute):not(.fixed):not(.sticky):not([role="dialog"]):not([role="menu"]):not([role="listbox"]):not([role="tooltip"]):not([role="alertdialog"]):not([data-radix-popper-content-wrapper]):not([data-radix-popper-content-wrapper] *):not([data-state]),
+  .paper-fold {
+    position: relative;
+  }
+  :where(.rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl).border:not(.no-fold):not(.absolute):not(.fixed):not(.sticky):not([role="dialog"]):not([role="menu"]):not([role="listbox"]):not([role="tooltip"]):not([role="alertdialog"]):not([data-radix-popper-content-wrapper]):not([data-radix-popper-content-wrapper] *):not([data-state])::before,
+  :where(.rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl).border:not(.no-fold):not(.absolute):not(.fixed):not(.sticky):not([role="dialog"]):not([role="menu"]):not([role="listbox"]):not([role="tooltip"]):not([role="alertdialog"]):not([data-radix-popper-content-wrapper]):not([data-radix-popper-content-wrapper] *):not([data-state])::after,
+  .paper-fold::before,
+  .paper-fold::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    z-index: 0;
+  }
+  /* "Over" — light highlight at top-right and bottom-left corners */
+  :where(.rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl).border:not(.no-fold):not(.absolute):not(.fixed):not(.sticky):not([role="dialog"]):not([role="menu"]):not([role="listbox"]):not([role="tooltip"]):not([role="alertdialog"]):not([data-radix-popper-content-wrapper]):not([data-radix-popper-content-wrapper] *):not([data-state])::before,
+  .paper-fold::before {
+    background:
+      linear-gradient(225deg, hsl(0 0% 100% / 0.95) 0 11px, transparent 12px) top right / 22px 22px no-repeat,
+      linear-gradient(45deg, hsl(0 0% 100% / 0.95) 0 11px, transparent 12px) bottom left / 22px 22px no-repeat;
+    mix-blend-mode: overlay;
+  }
+  /* "Under" — soft shadow at top-left and bottom-right corners */
+  :where(.rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl).border:not(.no-fold):not(.absolute):not(.fixed):not(.sticky):not([role="dialog"]):not([role="menu"]):not([role="listbox"]):not([role="tooltip"]):not([role="alertdialog"]):not([data-radix-popper-content-wrapper]):not([data-radix-popper-content-wrapper] *):not([data-state])::after,
+  .paper-fold::after {
+    background:
+      linear-gradient(135deg, hsl(220 25% 15% / 0.18) 0 11px, transparent 12px) top left / 22px 22px no-repeat,
+      linear-gradient(315deg, hsl(220 25% 15% / 0.18) 0 11px, transparent 12px) bottom right / 22px 22px no-repeat;
+  }
+  /* Dark mode: invert the contrast so folds still read against deep slate. */
+  .dark :where(.rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl).border:not(.no-fold):not(.absolute):not(.fixed):not(.sticky):not([role="dialog"]):not([role="menu"]):not([role="listbox"]):not([role="tooltip"]):not([role="alertdialog"]):not([data-radix-popper-content-wrapper]):not([data-radix-popper-content-wrapper] *):not([data-state])::before,
+  .dark .paper-fold::before {
+    background:
+      linear-gradient(225deg, hsl(0 0% 100% / 0.16) 0 11px, transparent 12px) top right / 22px 22px no-repeat,
+      linear-gradient(45deg, hsl(0 0% 100% / 0.16) 0 11px, transparent 12px) bottom left / 22px 22px no-repeat;
+    mix-blend-mode: normal;
+  }
+  .dark :where(.rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl).border:not(.no-fold):not(.absolute):not(.fixed):not(.sticky):not([role="dialog"]):not([role="menu"]):not([role="listbox"]):not([role="tooltip"]):not([role="alertdialog"]):not([data-radix-popper-content-wrapper]):not([data-radix-popper-content-wrapper] *):not([data-state])::after,
+  .dark .paper-fold::after {
+    background:
+      linear-gradient(135deg, hsl(0 0% 0% / 0.45) 0 11px, transparent 12px) top left / 22px 22px no-repeat,
+      linear-gradient(315deg, hsl(0 0% 0% / 0.45) 0 11px, transparent 12px) bottom right / 22px 22px no-repeat;
+  }
+  /* Buttons / chips: half-size folds so they stay crisp instead of loud. */
+  button:where(.rounded-md, .rounded-lg).border:not(.no-fold):not(.absolute):not(.fixed):not(.sticky)::before,
+  button:where(.rounded-md, .rounded-lg).border:not(.no-fold):not(.absolute):not(.fixed):not(.sticky)::after {
+    background-size: 11px 11px;
+  }
+
   /* Blinking colon for the digital clock display */
   @keyframes blink-colon {
     0%, 49%  { opacity: 1; }
