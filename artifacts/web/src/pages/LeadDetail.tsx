@@ -1165,88 +1165,83 @@ export default function LeadDetail({
             <Maximize2 className="w-3.5 h-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
           </button>
         );
+        // Compact one-row layout: tiny header label on the left, the
+        // primary script as a small pill, then a "+N more" dropdown that
+        // exposes everything else without taking vertical space. Keeps
+        // the Activity Timeline visible immediately below the action row.
+        const otherCount =
+          secondary.items.length + objections.length + autoReply.length + others.length;
+        const primaryExtras = primaryGroup.items.slice(1);
         return (
-          <div className="px-5 py-4">
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-2">
-                <FileText className="w-3.5 h-3.5" />
-                Call Scripts
-                <span className="text-[10px] font-medium uppercase tracking-wider px-1.5 py-0.5 rounded border border-border text-muted-foreground normal-case">
-                  {isAged ? "Aged" : "Fresh"}
-                </span>
-              </h3>
-            </div>
-            {/* Primary group — matches the lead's freshness. */}
-            <div className="mb-3">
-              <Label className="text-[10px] uppercase tracking-wide text-muted-foreground mb-2 block">
-                {primaryGroup.label} ({primaryGroup.items.length})
-              </Label>
-              {primaryGroup.items.length === 0 ? (
-                <p className="text-xs italic text-muted-foreground px-1">
-                  No {primaryGroup.label.toLowerCase()} yet — add some on the Scripts page.
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {primaryGroup.items.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => setViewingScript(s)}
-                      className="w-full flex items-center gap-3 px-4 py-3 text-left rounded-lg border border-border bg-muted/40 hover:bg-muted/70 transition-colors group"
-                      data-testid={`open-script-${s.id}`}
-                    >
-                      <FileText className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-                      <span className="text-sm font-medium text-foreground truncate flex-1">{s.name}</span>
-                      <Maximize2 className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            {/* Other relevant scripts collapsed into a details element so
-                the panel stays compact. */}
-            {(secondary.items.length > 0 ||
-              objections.length > 0 ||
-              autoReply.length > 0 ||
-              others.length > 0) && (
-              <details className="group">
-                <summary className="cursor-pointer list-none text-xs font-medium text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
-                  <ChevronRight className="w-3.5 h-3.5 transition-transform group-open:rotate-90" />
-                  Show other scripts (
-                  {secondary.items.length + objections.length + autoReply.length + others.length}
-                  )
+          <div className="px-5 py-2 flex items-center gap-2 flex-wrap">
+            <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1 flex-shrink-0">
+              <FileText className="w-3 h-3" />
+              Scripts
+              <span className="ml-0.5 text-[9px] font-medium uppercase tracking-wider px-1 py-0 rounded border border-border text-muted-foreground normal-case">
+                {isAged ? "Aged" : "Fresh"}
+              </span>
+            </span>
+            {primaryGroup.items.length === 0 ? (
+              <span className="text-[11px] italic text-muted-foreground">
+                No {primaryGroup.label.toLowerCase()} yet
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setViewingScript(primaryGroup.items[0])}
+                className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full border border-border bg-muted/50 hover:bg-muted text-foreground transition-colors max-w-[14rem]"
+                data-testid={`open-script-${primaryGroup.items[0].id}`}
+                title={primaryGroup.items[0].name}
+              >
+                <FileText className="w-3 h-3 flex-shrink-0" />
+                <span className="truncate">{primaryGroup.items[0].name}</span>
+              </button>
+            )}
+            {(primaryExtras.length > 0 || otherCount > 0) && (
+              <details className="group relative">
+                <summary className="cursor-pointer list-none text-[11px] font-medium text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded hover:bg-muted/60">
+                  +{primaryExtras.length + otherCount} more
+                  <ChevronRight className="w-3 h-3 transition-transform group-open:rotate-90" />
                 </summary>
-                <div className="mt-2 space-y-3">
+                <div className="absolute z-20 mt-1 left-0 w-72 max-h-[60vh] overflow-y-auto rounded-lg border border-border bg-popover shadow-lg p-2 space-y-2">
+                  {primaryExtras.length > 0 && (
+                    <div>
+                      <Label className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1 block px-1">
+                        More {primaryGroup.label.toLowerCase()} ({primaryExtras.length})
+                      </Label>
+                      <div className="space-y-1">{primaryExtras.map(ScriptButton)}</div>
+                    </div>
+                  )}
                   {secondary.items.length > 0 && (
                     <div>
-                      <Label className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1.5 block">
+                      <Label className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1 block px-1">
                         {secondary.label} ({secondary.items.length})
                       </Label>
-                      <div className="space-y-1.5">{secondary.items.map(ScriptButton)}</div>
+                      <div className="space-y-1">{secondary.items.map(ScriptButton)}</div>
                     </div>
                   )}
                   {objections.length > 0 && (
                     <div>
-                      <Label className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1.5 block">
+                      <Label className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1 block px-1">
                         Objection Rebuttals ({objections.length})
                       </Label>
-                      <div className="space-y-1.5">{objections.map(ScriptButton)}</div>
+                      <div className="space-y-1">{objections.map(ScriptButton)}</div>
                     </div>
                   )}
                   {autoReply.length > 0 && (
                     <div>
-                      <Label className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1.5 block">
+                      <Label className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1 block px-1">
                         Auto-Reply Prompts ({autoReply.length})
                       </Label>
-                      <div className="space-y-1.5">{autoReply.map(ScriptButton)}</div>
+                      <div className="space-y-1">{autoReply.map(ScriptButton)}</div>
                     </div>
                   )}
                   {others.length > 0 && (
                     <div>
-                      <Label className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1.5 block">
+                      <Label className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1 block px-1">
                         Other ({others.length})
                       </Label>
-                      <div className="space-y-1.5">{others.map(ScriptButton)}</div>
+                      <div className="space-y-1">{others.map(ScriptButton)}</div>
                     </div>
                   )}
                 </div>
