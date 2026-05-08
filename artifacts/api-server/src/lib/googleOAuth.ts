@@ -31,9 +31,24 @@ const SCOPES = [
   "https://www.googleapis.com/auth/userinfo.email",
 ];
 
-/** Public base URL of the Repl (or custom prod domain). */
+/** Public base URL of the Repl (or custom prod domain).
+ *
+ * Priority:
+ *  1. PUBLIC_BASE_URL — explicit override (set this once you've pointed
+ *     pilotpolicyai.com at the deployment so OAuth lands on the brand
+ *     domain instead of the .replit.app one).
+ *  2. REPLIT_DOMAINS — set on Replit *deployments* (production). May be
+ *     a comma-separated list; we take the first entry.
+ *  3. REPLIT_DEV_DOMAIN — set in the dev workspace only.
+ *  4. localhost fallback (last resort, only useful for local CLI runs).
+ */
 function publicBaseUrl(): string {
   if (process.env["PUBLIC_BASE_URL"]) return process.env["PUBLIC_BASE_URL"]!;
+  const prod = process.env["REPLIT_DOMAINS"];
+  if (prod) {
+    const first = prod.split(",")[0]?.trim();
+    if (first) return `https://${first}`;
+  }
   const dev = process.env["REPLIT_DEV_DOMAIN"];
   if (dev) return `https://${dev}`;
   return "http://localhost:8080";

@@ -38,6 +38,11 @@ const SCOPES = [
 
 function publicBaseUrl(): string {
   if (process.env["PUBLIC_BASE_URL"]) return process.env["PUBLIC_BASE_URL"]!;
+  const prod = process.env["REPLIT_DOMAINS"];
+  if (prod) {
+    const first = prod.split(",")[0]?.trim();
+    if (first) return `https://${first}`;
+  }
   const dev = process.env["REPLIT_DEV_DOMAIN"];
   if (dev) return `https://${dev}`;
   return "http://localhost:8080";
