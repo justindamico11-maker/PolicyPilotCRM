@@ -303,7 +303,7 @@ export default function TimeClockPage() {
           className={
             isClockedIn
               ? "w-full h-12 text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm"
-              : "w-full h-12 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+              : "w-full h-12 text-sm font-semibold shadow-sm"
           }
         >
           {isClockedIn ? <LogOut className="w-4 h-4 mr-2" /> : <LogIn className="w-4 h-4 mr-2" />}
