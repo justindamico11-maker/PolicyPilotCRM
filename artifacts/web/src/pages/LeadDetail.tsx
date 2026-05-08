@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useLocation } from "wouter";
-import { ArrowLeft, Phone, MessageSquare, Calendar, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles, Clock, Pencil, Check, CheckCircle2, XCircle, Loader2, Tag, FileText, Maximize2, ChevronRight, Activity as ActivityIcon } from "lucide-react";
+import { ArrowLeft, Phone, MessageSquare, Calendar, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles, Clock, Pencil, Check, CheckCircle2, XCircle, Loader2, Tag, FileText, Maximize2, ChevronRight, Activity as ActivityIcon, Shield, DollarSign } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -949,7 +949,73 @@ export default function LeadDetail({
                 );
               })()}
             </p>
-            {/* Lead-age line: shows when this lead first landed in the CRM
+            {/* Policy summary strip — only renders when at least one of
+                carrier / application date / premium is populated (i.e.
+                this is a sold lead or one with an existing policy on
+                file). Sits directly under the name+phone line so the
+                agent sees the policy details at a glance, before
+                drilling into Customer Details. */}
+            {(() => {
+              const carrier = (lead as { carrier?: string | null }).carrier?.trim();
+              const appDate = (lead as { applicationDate?: string | null }).applicationDate?.trim();
+              const premium =
+                (lead as { premiumAmount?: string | null }).premiumAmount?.trim() ||
+                (() => {
+                  const cents = (lead as { annualPremiumCents?: number | null }).annualPremiumCents;
+                  return cents && cents > 0
+                    ? `$${(cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                    : "";
+                })();
+              const product = (lead as { productType?: string | null }).productType?.trim();
+              if (!carrier && !appDate && !premium && !product) return null;
+
+              let appDateLabel = appDate ?? "";
+              if (appDate) {
+                const d = new Date(appDate);
+                if (!Number.isNaN(d.getTime())) {
+                  appDateLabel = d.toLocaleDateString([], {
+                    month: "short", day: "numeric", year: "numeric",
+                  });
+                }
+              }
+
+              return (
+                <div
+                  className="mt-2 flex flex-wrap items-center gap-1.5"
+                  data-testid="lead-policy-summary"
+                >
+                  {carrier && (
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900 px-2.5 py-0.5 text-xs font-semibold"
+                      data-testid="lead-carrier-pill"
+                    >
+                      <Shield className="w-3 h-3" />
+                      {carrier}
+                      {product ? <span className="opacity-70">· {product}</span> : null}
+                    </span>
+                  )}
+                  {premium && (
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900 px-2.5 py-0.5 text-xs font-semibold"
+                      data-testid="lead-premium-pill"
+                    >
+                      <DollarSign className="w-3 h-3" />
+                      {premium}<span className="opacity-70">/yr</span>
+                    </span>
+                  )}
+                  {appDateLabel && (
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-900 px-2.5 py-0.5 text-xs font-semibold"
+                      data-testid="lead-appdate-pill"
+                    >
+                      <Calendar className="w-3 h-3" />
+                      Applied {appDateLabel}
+                    </span>
+                  )}
+                </div>
+              );
+            })()}
+            {/* Lead-age line: shows when this lead first landed in the CRM,
                 plus a plain-English "X days ago" so the agent can tell at a
                 glance how stale it is without doing math on the date. */}
             {lead.createdAt && (() => {

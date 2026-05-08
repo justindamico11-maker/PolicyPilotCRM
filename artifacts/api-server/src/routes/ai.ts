@@ -232,16 +232,26 @@ Map every header. Multiple columns CAN map to the same field (e.g. two notes col
     const cleaned = content.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
     const parsed = JSON.parse(cleaned) as { mappings: Mapping[] };
 
-    // Backstop: if GPT returned "unknown" for a header that our value
-    // heuristic can confidently guess, override with the heuristic result.
-    // This way a flaky GPT call never makes things WORSE than the fallback.
-    const mappings = parsed.mappings.map((m, i) => {
-      if (m.field !== "unknown") return m;
-      const headerField = fieldFromHeader(headers[i] ?? m.header);
-      if (headerField !== "unknown") return { ...m, field: headerField, confidence: 0.7 };
+    // Local heuristic ALWAYS wins over GPT when it produces a confident
+    // match. GPT-4o-mini frequently confuses "Company" (insurance carrier)
+    // with mortgageCompany, or guesses Notes for the product-code column.
+    // Our header heuristic is deterministic and tuned to this domain, so
+    // we trust it first and only fall back to GPT for headers it can't
+    // classify. Same for the value-based heuristic.
+    const mappings: Mapping[] = headers.map((h, i) => {
+      const headerField = fieldFromHeader(h);
+      if (headerField !== "unknown") {
+        return { header: h, field: headerField, confidence: 0.9 };
+      }
+      const gptGuess = parsed.mappings[i];
+      if (gptGuess && gptGuess.field && gptGuess.field !== "unknown") {
+        return { header: h, field: gptGuess.field, confidence: gptGuess.confidence ?? 0.7 };
+      }
       const valueGuess = fieldFromSamples(safeSamples[i] ?? []);
-      if (valueGuess.field !== "unknown") return { ...m, field: valueGuess.field, confidence: valueGuess.confidence };
-      return m;
+      if (valueGuess.field !== "unknown") {
+        return { header: h, field: valueGuess.field, confidence: valueGuess.confidence };
+      }
+      return { header: h, field: "unknown", confidence: 0 };
     });
 
     res.json({ mappings });
