@@ -191,10 +191,11 @@ export default function TimeClockPage() {
   const isClockedIn = !!current;
   const elapsedSeconds = current ? entryDuration(current, now) : 0;
 
-  // Today's seconds includes the live elapsed if currently clocked in
-  const todayDisplay = summary
-    ? fmtHm((summary.todaySeconds || 0) + (isClockedIn ? elapsedSeconds : 0))
-    : "—";
+  // The server already counts the open session up to "now"
+  // (`end = clockedOut ?? now` in /time/summary), so we render the
+  // raw value here. Adding `elapsedSeconds` again would double-count
+  // the live shift and balloon Today to ~2× the real total.
+  const todayDisplay = summary ? fmtHm(summary.todaySeconds || 0) : "—";
   const weekDisplay = summary ? fmtHm(summary.weekSeconds || 0) : "—";
   const monthDisplay = summary ? fmtHm(summary.monthSeconds || 0) : "—";
 
