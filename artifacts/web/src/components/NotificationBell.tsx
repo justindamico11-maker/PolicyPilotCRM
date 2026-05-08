@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Bell, AtSign, MessageSquare, Check } from "lucide-react";
+import { Bell, AtSign, MessageSquare, Check, BellRing } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   fetchNotifications,
@@ -124,7 +124,14 @@ export default function NotificationBell() {
             ) : (
               <ul>
                 {notifications.map((n) => {
-                  const Icon = n.type === "mention" ? AtSign : MessageSquare;
+                  const Icon =
+                    n.type === "mention" ? AtSign :
+                    n.type === "task_due" ? BellRing :
+                    MessageSquare;
+                  const iconBg =
+                    n.type === "mention" ? "bg-primary/15 text-primary" :
+                    n.type === "task_due" ? "bg-amber-500/15 text-amber-600" :
+                    "bg-emerald-500/15 text-emerald-600";
                   const isUnread = !n.readAt;
                   return (
                     <li key={n.id}>
@@ -139,9 +146,7 @@ export default function NotificationBell() {
                         <span
                           className={cn(
                             "w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0",
-                            n.type === "mention"
-                              ? "bg-primary/15 text-primary"
-                              : "bg-emerald-500/15 text-emerald-600",
+                            iconBg,
                           )}
                         >
                           <Icon className="w-3.5 h-3.5" />

@@ -15,6 +15,7 @@ import googleCalendarRouter, { publicGoogleCalendarRouter } from "./googleCalend
 import activityRouter from "./activity";
 import teamsRouter from "./teams";
 import notesRouter from "./notes";
+import leadTasksRouter from "./leadTasks";
 import scriptsRouter from "./scripts";
 import callsRouter from "./calls";
 import usersRouter from "./users";
@@ -77,6 +78,7 @@ router.use(googleCalendarRouter);
 router.use(activityRouter);
 router.use(teamsRouter);
 router.use(notesRouter);
+router.use(leadTasksRouter);
 router.use(scriptsRouter);
 router.use(callsRouter);
 router.use(usersRouter);

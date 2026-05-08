@@ -3,7 +3,7 @@ import { customFetch } from "@workspace/api-client-react";
 export type Notification = {
   id: number;
   userId: string;
-  type: "mention" | "sms_in";
+  type: "mention" | "sms_in" | "task_due";
   leadId: string | null;
   noteId: number | null;
   title: string;

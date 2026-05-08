@@ -18,3 +18,4 @@ export * from "./lead_medical_conditions";
 export * from "./links";
 export * from "./time_entries";
 export * from "./user_state_licenses";
+export * from "./lead_tasks";

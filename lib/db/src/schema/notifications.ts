@@ -17,7 +17,7 @@ export const notifications = pgTable(
     id: serial("id").primaryKey(),
     /** Clerk user id of the recipient. */
     userId: text("user_id").notNull(),
-    type: text("type", { enum: ["mention", "sms_in"] }).notNull(),
+    type: text("type", { enum: ["mention", "sms_in", "task_due"] }).notNull(),
     leadId: text("lead_id"),
     noteId: integer("note_id"),
     title: text("title").default("").notNull(),

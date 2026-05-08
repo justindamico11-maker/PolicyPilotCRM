@@ -14,6 +14,7 @@ import EmailComposeDialog from "@/components/EmailComposeDialog";
 import { DatePicker, TimePicker } from "@/components/DatePicker";
 import LiveCallCoach from "@/components/LiveCallCoach";
 import CallSessionsList from "@/components/CallSessionsList";
+import LeadFollowUpTasks from "@/components/LeadFollowUpTasks";
 import MentionTextarea from "@/components/MentionTextarea";
 import CopyButton from "@/components/CopyButton";
 import { AtSign } from "lucide-react";
@@ -814,7 +815,7 @@ export default function LeadDetail({
            the page reads as one calm surface against the background.
            Sections are separated by hairline dividers — no colored
            borders or gradients. */}
-      <div className="rounded-2xl border bg-card shadow-sm overflow-hidden mb-5 divide-y divide-border">
+      <div className="rounded-2xl border border-border/80 bg-card shadow-md ring-1 ring-black/5 dark:ring-white/10 overflow-hidden mb-5 divide-y divide-border">
 
         {/* Profile header */}
         <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-4">
@@ -1189,9 +1190,11 @@ export default function LeadDetail({
           indigo→sky gradient header band, and a tinted body so the eye
           lands here first when an agent opens a lead. */}
       <div>
-        <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-2">
-            <ActivityIcon className="w-3.5 h-3.5" />
+        <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
+          <h3 className="text-base font-bold tracking-tight text-foreground flex items-center gap-2">
+            <span className="w-7 h-7 rounded-md bg-primary/10 text-primary flex items-center justify-center">
+              <ActivityIcon className="w-4 h-4" />
+            </span>
             Activity Timeline
           </h3>
           <span className="text-[11px] font-medium px-2 py-0.5 rounded-full border border-border text-muted-foreground">
@@ -1200,29 +1203,36 @@ export default function LeadDetail({
         </div>
         <div className="px-5 pb-4">
 
-        {/* Note composer */}
-        <div className="flex gap-2 mb-1">
-          <MentionTextarea
-            value={newNote}
-            onChange={setNewNote}
-            mentionedUserIds={newNoteMentionIds}
-            onMentionedUserIdsChange={setNewNoteMentionIds}
-            onSubmit={submitNote}
-            placeholder="Add a note for your team... type @ to tag a teammate. (Cmd/Ctrl+Enter to save)"
-          />
-          <Button
-            size="sm"
-            className="self-end"
-            onClick={submitNote}
-            disabled={!newNote.trim() || addNote.isPending}
-          >
-            <Send className="w-4 h-4" />
-          </Button>
+        {/* Note composer — sits inside its own bordered surface so the
+            agent can clearly see "this is where I type a note." */}
+        <div className="rounded-lg border border-border bg-muted/30 p-2.5 mb-3">
+          <Label className="text-[11px] font-medium text-muted-foreground mb-1.5 block flex items-center gap-1">
+            <StickyNote className="w-3 h-3" />
+            Add a team note
+          </Label>
+          <div className="flex gap-2">
+            <MentionTextarea
+              value={newNote}
+              onChange={setNewNote}
+              mentionedUserIds={newNoteMentionIds}
+              onMentionedUserIdsChange={setNewNoteMentionIds}
+              onSubmit={submitNote}
+              placeholder="Type @ to tag a teammate. Cmd/Ctrl+Enter to save."
+            />
+            <Button
+              size="sm"
+              className="self-end"
+              onClick={submitNote}
+              disabled={!newNote.trim() || addNote.isPending}
+            >
+              <Send className="w-4 h-4" />
+            </Button>
+          </div>
+          <p className="text-[11px] text-muted-foreground/70 mt-1.5 flex items-center gap-1">
+            <AtSign className="w-3 h-3" />
+            Calls and texts also appear in the timeline below automatically.
+          </p>
         </div>
-        <p className="text-[11px] text-muted-foreground/70 mb-3 flex items-center gap-1">
-          <AtSign className="w-3 h-3" />
-          Type <span className="font-mono">@</span> to tag a teammate. Calls and texts also appear below automatically.
-        </p>
 
         {/* Lifecycle controls — Pipeline Stage, Outcome, and Policy Status
             live inside the Activity card so every flip sits right next to
@@ -1738,6 +1748,12 @@ export default function LeadDetail({
         )}
         </div>
       </div>
+
+      {/* Follow-up reminders — sits between the timeline and lead info
+          so the agent can drop a "ping me later" right after reading
+          the recent activity. Fires an in-app notification at the
+          chosen lead time. */}
+      <LeadFollowUpTasks leadId={id!} />
 
       {/* Lead info */}
       <div className="px-5 py-4 space-y-3">
