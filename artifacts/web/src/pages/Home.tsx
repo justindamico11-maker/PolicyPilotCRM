@@ -486,7 +486,7 @@ export default function HomePage() {
           </div>
           <div
             className={`pt-4 mt-4 border-t grid gap-4 ${
-              summary.cancelledPremium > 0 ? "grid-cols-2" : "grid-cols-1"
+              summary.cancelledPremium > 0 ? "grid-cols-3" : "grid-cols-2"
             }`}
           >
             <div>
@@ -495,6 +495,14 @@ export default function HomePage() {
               </div>
               <div className="text-lg font-semibold tabular-nums text-emerald-700 dark:text-emerald-300 mt-1">
                 {fmtMoney(summary.soldPremium)}
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                Avg policy
+              </div>
+              <div className="text-lg font-semibold tabular-nums text-indigo-700 dark:text-indigo-300 mt-1">
+                {summary.avgPremium !== null ? fmtMoney(summary.avgPremium) : "—"}
               </div>
             </div>
             {/* Cancellations row only renders when there's actually a
