@@ -245,6 +245,7 @@ export default function HomePage() {
     const cancelledCount = dashboard?.cancelledCount ?? 0;
     const soldPremium = dashboard?.soldPremium ?? 0;
     const leadsContacted = activity?.leadsContacted ?? 0;
+    const appointmentsSet = activity?.calls?.appointmentSet ?? 0;
     return {
       soldCount,
       cancelledCount,
@@ -258,10 +259,10 @@ export default function HomePage() {
       overrideSold: dashboard?.overrideSold ?? 0,
       overrideCancelled: dashboard?.overrideCancelled ?? 0,
       overridesByTeammate: dashboard?.overridesByTeammate ?? [],
-      /** Leads contacted in the same window (from activity API). */
       leadsContacted,
-      /** soldCount / leadsContacted as a percentage, or null when no contacts yet. */
-      closeRate: leadsContacted > 0 ? (soldCount / leadsContacted) * 100 : null,
+      appointmentsSet,
+      /** soldCount / appointmentsSet as a percentage, or null when no appointments yet. */
+      closeRate: appointmentsSet > 0 ? (soldCount / appointmentsSet) * 100 : null,
       /** Average annual premium per sold policy, or null when no sales yet. */
       avgPremium: soldCount > 0 ? soldPremium / soldCount : null,
     };
