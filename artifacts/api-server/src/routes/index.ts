@@ -28,6 +28,8 @@ import leadInsuranceRouter from "./lead_insurance";
 import leadMedicalConditionsRouter from "./lead_medical_conditions";
 import linksRouter from "./links";
 import timeRouter from "./time";
+import stateLicensesRouter from "./stateLicenses";
+import storageRouter from "./storage";
 
 declare global {
   namespace Express {
@@ -87,5 +89,7 @@ router.use(leadInsuranceRouter);
 router.use(leadMedicalConditionsRouter);
 router.use(linksRouter);
 router.use(timeRouter);
+router.use(stateLicensesRouter);
+router.use(storageRouter);
 
 export default router;

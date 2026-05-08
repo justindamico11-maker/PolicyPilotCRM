@@ -63,6 +63,7 @@ import {
   updateLicenseNumber,
   type UserProfile,
 } from "@/lib/api-users";
+import { StateLicenseSelector } from "@/components/StateLicenseSelector";
 
 type Period = "day" | "week" | "month";
 
@@ -391,47 +392,9 @@ export default function HomePage() {
           <OutreachCallsCard />
         </div>
 
-        {/* Life insurance license number — click pencil to edit inline */}
+        {/* Per-state insurance license selector */}
         <div className="shrink-0 text-right">
-          {editingLicense ? (
-            <div className="flex items-center gap-1.5 justify-end">
-              <Input
-                autoFocus
-                value={licenseDraft}
-                onChange={(e) => setLicenseDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") saveLicense();
-                  if (e.key === "Escape") setEditingLicense(false);
-                }}
-                placeholder="License number"
-                className="h-8 w-44 text-sm font-mono"
-              />
-              <Button size="icon" className="h-8 w-8" onClick={saveLicense} disabled={savingLicense} title="Save">
-                <Check className="w-3.5 h-3.5" />
-              </Button>
-              <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setEditingLicense(false)} disabled={savingLicense} title="Cancel">
-                <X className="w-3.5 h-3.5" />
-              </Button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setEditingLicense(true)}
-              className="group flex items-center gap-1.5 justify-end hover:opacity-80 transition-opacity"
-              title="Edit license number"
-            >
-              {profile?.insuranceLicenseNumber ? (
-                <span className="text-sm font-bold text-foreground tracking-wide">
-                  License #: {profile.insuranceLicenseNumber}
-                </span>
-              ) : (
-                <span className="text-sm text-muted-foreground italic">
-                  Add license #
-                </span>
-              )}
-              <Pencil className="w-3 h-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-            </button>
-          )}
+          <StateLicenseSelector />
         </div>
       </div>
 
@@ -485,7 +448,7 @@ export default function HomePage() {
               : `No policies delivered ${windowSubLabel}`
           }
           value={summary.avgPremium !== null ? fmtMoney(summary.avgPremium) : "—"}
-          accent="sky"
+          accent="amber"
           Icon={ReceiptText}
           loading={isLoading}
           testId="tile-avg-premium"

@@ -55,6 +55,10 @@ export const users = pgTable(
     commissionPercent: real("commission_percent").default(0).notNull(),
     /** State-issued life insurance license number displayed on the dashboard. */
     insuranceLicenseNumber: text("insurance_license_number").default("").notNull(),
+    /** Object path for the agent's digital business card image (sent as MMS). */
+    businessCardUrl: text("business_card_url").default("").notNull(),
+    /** Object path for the agent's insurance license document image (sent as MMS). */
+    insuranceLicenseUrl: text("insurance_license_url").default("").notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({

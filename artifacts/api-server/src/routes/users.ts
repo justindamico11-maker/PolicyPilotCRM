@@ -117,6 +117,32 @@ router.patch("/users/me/commission", async (req, res) => {
   }
 });
 
+/** Save business card and/or insurance license object paths after upload. */
+router.patch("/users/me/media", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    const update: { businessCardUrl?: string; insuranceLicenseUrl?: string; updatedAt: Date } = {
+      updatedAt: new Date(),
+    };
+    if (typeof req.body?.businessCardUrl === "string") {
+      update.businessCardUrl = req.body.businessCardUrl.trim().slice(0, 500);
+    }
+    if (typeof req.body?.insuranceLicenseUrl === "string") {
+      update.insuranceLicenseUrl = req.body.insuranceLicenseUrl.trim().slice(0, 500);
+    }
+    await upsertUserFromClerk(userId);
+    const [row] = await db
+      .update(users)
+      .set(update)
+      .where(eq(users.clerkUserId, userId))
+      .returning();
+    res.json(toPublicProfile(row!));
+  } catch (err) {
+    req.log.error({ err }, "Failed to update media URLs");
+    res.status(500).json({ error: "Failed to update media URLs" });
+  }
+});
+
 /** Save the agent's life insurance license number. */
 router.patch("/users/me/license", async (req, res) => {
   try {

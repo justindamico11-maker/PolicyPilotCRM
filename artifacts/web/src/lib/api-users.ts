@@ -10,17 +10,24 @@ export type UserProfile = {
   tutorialSeenAt: string | null;
   aiAutoReplyEnabled: boolean;
   aiAutoBookEnabled: boolean;
-  /** When true, suppress the spoken "this call may be recorded" disclosure on coached calls. */
   skipRecordingDisclosure: boolean;
-  /** Default outbound channel: "twilio" (green SMS) or "sendblue" (blue iMessage). */
   defaultMessageChannel: "twilio" | "sendblue";
-  /** Agent's commission share of net annual premium (0-100). */
   commissionPercent: number;
-  /** State-issued life insurance license number. */
   insuranceLicenseNumber: string;
+  businessCardUrl: string;
+  insuranceLicenseUrl: string;
 };
 
-/** Update the agent's commission percentage shown on the dashboard. */
+export type StateLicense = {
+  id: number;
+  clerkUserId: string;
+  stateAbbr: string;
+  stateName: string;
+  licenseNumber: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export function updateCommission(commissionPercent: number): Promise<UserProfile> {
   return customFetch("/api/users/me/commission", {
     method: "PATCH",
@@ -70,12 +77,42 @@ export function updateLicenseNumber(insuranceLicenseNumber: string): Promise<Use
   });
 }
 
+export function updateMediaUrls(input: {
+  businessCardUrl?: string;
+  insuranceLicenseUrl?: string;
+}): Promise<UserProfile> {
+  return customFetch("/api/users/me/media", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export function fetchStateLicenses(): Promise<StateLicense[]> {
+  return customFetch("/api/users/me/state-licenses");
+}
+
+export function upsertStateLicense(
+  stateAbbr: string,
+  stateName: string,
+  licenseNumber: string,
+): Promise<StateLicense> {
+  return customFetch(`/api/users/me/state-licenses/${stateAbbr}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ stateName, licenseNumber }),
+  });
+}
+
+export function deleteStateLicense(stateAbbr: string): Promise<void> {
+  return customFetch(`/api/users/me/state-licenses/${stateAbbr}`, { method: "DELETE" });
+}
+
 export function searchUsers(q: string): Promise<UserProfile[]> {
   const params = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
   return customFetch(`/api/users/search${params}`);
 }
 
-/** Returns true if the profile has the minimum fields the app requires. */
 export function isProfileComplete(p: UserProfile | null | undefined): boolean {
   if (!p) return false;
   return Boolean(p.firstName && p.lastName && p.phoneNumber);

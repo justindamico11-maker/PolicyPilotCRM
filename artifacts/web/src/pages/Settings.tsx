@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { Save, RotateCcw, Phone, Bot, CalendarCheck2, MessageSquare } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Save, RotateCcw, Phone, Bot, CalendarCheck2, MessageSquare, CreditCard, FileText, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -12,7 +12,7 @@ import {
   getGetTemplatesQueryKey,
   useUpdateTemplates,
 } from "@workspace/api-client-react";
-import { fetchMyProfile, updateAiSettings, type UserProfile } from "@/lib/api-users";
+import { fetchMyProfile, updateAiSettings, updateMediaUrls, type UserProfile } from "@/lib/api-users";
 
 const TEMPLATE_KEYS = [
   {
@@ -38,6 +38,181 @@ const TEMPLATE_KEYS = [
 ] as const;
 
 type TemplateKey = (typeof TEMPLATE_KEYS)[number]["key"];
+
+function MediaUploadSection({
+  profile,
+  onSaved,
+}: {
+  profile: UserProfile | undefined;
+  onSaved: (next: UserProfile) => void;
+}) {
+  const { toast } = useToast();
+  const cardInputRef = useRef<HTMLInputElement>(null);
+  const licenseInputRef = useRef<HTMLInputElement>(null);
+
+  const saveMut = useMutation({
+    mutationFn: updateMediaUrls,
+    onSuccess: (next) => {
+      onSaved(next);
+      toast({ title: "Attachment saved" });
+    },
+    onError: () => toast({ title: "Failed to save attachment", variant: "destructive" }),
+  });
+
+  const uploadFile = async (
+    file: File,
+    field: "businessCardUrl" | "insuranceLicenseUrl",
+  ) => {
+    try {
+      const urlRes = await fetch("/api/storage/uploads/request-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
+      });
+      if (!urlRes.ok) throw new Error("Failed to get upload URL");
+      const { uploadURL, objectPath } = await urlRes.json();
+      const putRes = await fetch(uploadURL, {
+        method: "PUT",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+      if (!putRes.ok) throw new Error("Upload failed");
+      saveMut.mutate({ [field]: objectPath });
+    } catch (err) {
+      toast({
+        title: "Upload failed",
+        description: err instanceof Error ? err.message : "Try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const clearField = (field: "businessCardUrl" | "insuranceLicenseUrl") => {
+    saveMut.mutate({ [field]: "" });
+  };
+
+  return (
+    <div className="bg-card border rounded-xl p-4">
+      <div className="flex items-center gap-2 mb-1">
+        <Upload className="w-4 h-4 text-primary" />
+        <Label className="text-sm font-semibold text-foreground">Quick-Send Attachments</Label>
+      </div>
+      <p className="text-xs text-muted-foreground mb-4">
+        Upload your business card and insurance license images once. Then send them as MMS to any lead directly from the Messages tab.
+      </p>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {/* Business card */}
+        <div className="border rounded-lg p-3 space-y-2">
+          <div className="flex items-center gap-1.5">
+            <CreditCard className="w-3.5 h-3.5 text-muted-foreground" />
+            <span className="text-xs font-medium text-foreground">Business Card</span>
+          </div>
+          {profile?.businessCardUrl ? (
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-emerald-600 font-medium flex-1 truncate">Uploaded</span>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                onClick={() => clearField("businessCardUrl")}
+                disabled={saveMut.isPending}
+                title="Remove"
+              >
+                <X className="w-3 h-3" />
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-6 text-xs px-2"
+                onClick={() => cardInputRef.current?.click()}
+                disabled={saveMut.isPending}
+              >
+                Replace
+              </Button>
+            </div>
+          ) : (
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-full h-8 text-xs gap-1.5"
+              onClick={() => cardInputRef.current?.click()}
+              disabled={saveMut.isPending}
+            >
+              <Upload className="w-3 h-3" />
+              Upload image
+            </Button>
+          )}
+          <input
+            ref={cardInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) uploadFile(f, "businessCardUrl");
+              e.target.value = "";
+            }}
+          />
+        </div>
+
+        {/* Insurance license */}
+        <div className="border rounded-lg p-3 space-y-2">
+          <div className="flex items-center gap-1.5">
+            <FileText className="w-3.5 h-3.5 text-muted-foreground" />
+            <span className="text-xs font-medium text-foreground">Insurance License</span>
+          </div>
+          {profile?.insuranceLicenseUrl ? (
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-emerald-600 font-medium flex-1 truncate">Uploaded</span>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                onClick={() => clearField("insuranceLicenseUrl")}
+                disabled={saveMut.isPending}
+                title="Remove"
+              >
+                <X className="w-3 h-3" />
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-6 text-xs px-2"
+                onClick={() => licenseInputRef.current?.click()}
+                disabled={saveMut.isPending}
+              >
+                Replace
+              </Button>
+            </div>
+          ) : (
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-full h-8 text-xs gap-1.5"
+              onClick={() => licenseInputRef.current?.click()}
+              disabled={saveMut.isPending}
+            >
+              <Upload className="w-3 h-3" />
+              Upload image
+            </Button>
+          )}
+          <input
+            ref={licenseInputRef}
+            type="file"
+            accept="image/*,application/pdf"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) uploadFile(f, "insuranceLicenseUrl");
+              e.target.value = "";
+            }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function SettingsPage() {
   const { toast } = useToast();
@@ -141,6 +316,9 @@ export default function SettingsPage() {
         <div className="text-center py-12 text-muted-foreground text-sm">Loading...</div>
       ) : (
         <div className="space-y-6">
+          {/* Quick-Send Attachments */}
+          <MediaUploadSection profile={profile} onSaved={(next) => qc.setQueryData(["me"], next)} />
+
           {/* Agent Phone Number */}
           <div className="bg-card border rounded-xl p-4">
             <div className="flex items-center gap-2 mb-1">

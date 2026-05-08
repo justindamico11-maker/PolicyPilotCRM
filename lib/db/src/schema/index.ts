@@ -17,3 +17,4 @@ export * from "./lead_insurance_policies";
 export * from "./lead_medical_conditions";
 export * from "./links";
 export * from "./time_entries";
+export * from "./user_state_licenses";

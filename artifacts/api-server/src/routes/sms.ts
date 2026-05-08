@@ -5,6 +5,7 @@ import { logger } from "../lib/logger";
 import { twilioRateLimit } from "../middleware/rateLimit";
 import { getVisibleUserIds } from "../lib/team";
 import { sendMessage } from "../lib/messageSend";
+import { sendMmsViaTwilio } from "../lib/twilioSend";
 import { getUserDefaultChannel, normalizeChannel } from "../lib/userChannel";
 import { isSendblueConfigured } from "../lib/sendblueSend";
 
@@ -94,6 +95,55 @@ router.post(
         content: message,
         success: result.success,
       }).catch((e: unknown) => logger.warn({ err: e }, "Failed to log SMS activity"));
+    }
+  },
+);
+
+router.post(
+  "/sms/mms",
+  twilioRateLimit(20, 60_000),
+  async (req, res) => {
+    const { to, body, mediaUrl, leadId } = req.body as {
+      to: string;
+      body?: string;
+      mediaUrl: string;
+      leadId?: string;
+    };
+
+    if (!to || !mediaUrl) {
+      res.status(400).json({ error: "to and mediaUrl are required" });
+      return;
+    }
+
+    if (leadId) {
+      const userId = req.userId!;
+      const visibleIds = await getVisibleUserIds(userId);
+      const [lead] = await db
+        .select({ id: leads.id })
+        .from(leads)
+        .where(and(eq(leads.id, leadId), inArray(leads.userId, visibleIds)));
+      if (!lead) {
+        res.status(404).json({ error: "Lead not found" });
+        return;
+      }
+    }
+
+    const result = await sendMmsViaTwilio(to, body ?? "", mediaUrl);
+
+    if (result.success) {
+      res.json({ success: true, messageSid: result.messageSid });
+    } else {
+      res.status(500).json({ success: false, error: result.error || "Failed to send MMS" });
+    }
+
+    if (leadId && result.success) {
+      db.insert(leadActivity).values({
+        leadId,
+        userId: req.userId ?? null,
+        type: "sms_out",
+        content: body ? `${body} [attachment]` : "[attachment]",
+        success: true,
+      }).catch((e: unknown) => logger.warn({ err: e }, "Failed to log MMS activity"));
     }
   },
 );

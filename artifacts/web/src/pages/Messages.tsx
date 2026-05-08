@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MessageCircle, Send, ChevronRight, Search, Inbox, User, Users, Bot, Sparkles, Zap, Settings as SettingsIcon } from "lucide-react";
+import { MessageCircle, Send, ChevronRight, Search, Inbox, User, Users, Bot, Sparkles, Zap, Settings as SettingsIcon, FileText, CreditCard, ChevronDown } from "lucide-react";
 import {
   customFetch,
   useSendSms,
   useListMessageThreads,
   useGetMessageThread,
+  useGetTemplates,
+  getGetTemplatesQueryKey,
   getListMessageThreadsQueryKey,
   getGetMessageThreadQueryKey,
 } from "@workspace/api-client-react";
@@ -15,9 +17,15 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { fetchMyProfile, updateAiSettings, type UserProfile } from "@/lib/api-users";
+import { buildScriptMergeMap, applyScriptMerge } from "@/lib/script-merge";
 
 type Tab = "inbox" | "ai";
 
@@ -262,11 +270,19 @@ export default function MessagesPage() {
   );
 }
 
+const TEMPLATE_LABEL: Record<string, string> = {
+  initialOutreach: "Initial Outreach",
+  followUp: "Follow Up",
+  appointmentReminder: "Appt Reminder",
+  appointmentConfirmation: "Appt Confirmation",
+};
+
 function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => void }) {
   const { toast } = useToast();
   const smsMut = useSendSms();
   const [draft, setDraft] = useState("");
   const [channel, setChannel] = useState<"twilio" | "sendblue">("twilio");
+  const [templateOpen, setTemplateOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const { data: profile } = useQuery<UserProfile>({
@@ -275,7 +291,10 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
     staleTime: 60_000,
   });
 
-  // Initialize the per-message channel from the agent's saved default.
+  const { data: templates } = useGetTemplates({
+    query: { queryKey: getGetTemplatesQueryKey(), staleTime: 60_000 },
+  });
+
   useEffect(() => {
     if (profile?.defaultMessageChannel) setChannel(profile.defaultMessageChannel);
   }, [profile?.defaultMessageChannel]);
@@ -287,7 +306,6 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
     },
   });
 
-  // Auto-scroll to bottom whenever messages change.
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -315,8 +333,44 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
     );
   };
 
-  // Generate an AI suggestion (reply if there's an inbound, first-touch otherwise)
-  // and drop it into the composer for the agent to edit + send.
+  const applyTemplate = (key: string, text: string) => {
+    const lead = data?.lead ?? {};
+    const mergeMap = buildScriptMergeMap(lead as any, profile ?? null);
+    const { merged } = applyScriptMerge(text, mergeMap);
+    setDraft(merged);
+    setTemplateOpen(false);
+    toast({ title: `"${TEMPLATE_LABEL[key] ?? key}" loaded` });
+  };
+
+  const mmsMut = useMutation({
+    mutationFn: ({ mediaUrl, body }: { mediaUrl: string; body: string }) =>
+      customFetch<{ success: boolean }>("/api/sms/mms", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to: data?.lead.phone, body, mediaUrl, leadId }),
+      }),
+    onSuccess: (_, vars) => {
+      onSent();
+      toast({ title: vars.body.includes("business card") ? "Business card sent" : "License image sent" });
+    },
+    onError: (e: unknown) =>
+      toast({
+        title: "Failed to send attachment",
+        description: e instanceof Error ? e.message : "Try again.",
+        variant: "destructive",
+      }),
+  });
+
+  const sendAttachment = (objectPath: string, label: string) => {
+    if (!data?.lead.phone) return;
+    const mediaUrl = `${window.location.origin}/api/storage${objectPath}`;
+    mmsMut.mutate({ mediaUrl, body: label });
+  };
+
+  const hasBusinessCard = Boolean(profile?.businessCardUrl);
+  const hasLicense = Boolean(profile?.insuranceLicenseUrl);
+  const hasAttachments = hasBusinessCard || hasLicense;
+
   const aiMut = useMutation({
     mutationFn: () =>
       customFetch<{ message: string; mode: "reply" | "first_touch" }>(
@@ -393,7 +447,9 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
 
       {/* Composer */}
       <div className="border-t bg-card px-6 py-4 space-y-2">
+        {/* Toolbar row */}
         <div className="flex items-center gap-2 flex-wrap">
+          {/* Channel picker */}
           <div className="flex items-center gap-1 rounded-lg bg-muted p-1 text-xs w-fit">
             <button
               type="button"
@@ -420,6 +476,44 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
               SMS (green)
             </button>
           </div>
+
+          {/* Template picker */}
+          <Popover open={templateOpen} onOpenChange={setTemplateOpen}>
+            <PopoverTrigger asChild>
+              <Button type="button" variant="outline" size="sm" className="gap-1">
+                <FileText className="w-3.5 h-3.5" />
+                Templates
+                <ChevronDown className="w-3 h-3 text-muted-foreground" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-64 p-1" sideOffset={4}>
+              {templates ? (
+                Object.entries(TEMPLATE_LABEL).map(([key, label]) => {
+                  const text = (templates as any)[key] as string | undefined;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      disabled={!text}
+                      onClick={() => text && applyTemplate(key, text)}
+                      className="w-full text-left px-3 py-2 rounded-md text-sm hover:bg-muted transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <div className="font-medium text-foreground">{label}</div>
+                      {text ? (
+                        <div className="text-xs text-muted-foreground truncate mt-0.5">{text}</div>
+                      ) : (
+                        <div className="text-xs text-muted-foreground italic mt-0.5">Not set — edit in Settings</div>
+                      )}
+                    </button>
+                  );
+                })
+              ) : (
+                <p className="text-xs text-muted-foreground px-3 py-4 text-center">Loading templates…</p>
+              )}
+            </PopoverContent>
+          </Popover>
+
+          {/* AI Draft button */}
           <Button
             type="button"
             variant="outline"
@@ -433,6 +527,44 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
             {aiMut.isPending ? "Drafting…" : "Draft with AI"}
           </Button>
         </div>
+
+        {/* Quick-send attachments row */}
+        {hasAttachments && (
+          <div className="flex items-center gap-2 flex-wrap border-t pt-2">
+            <span className="text-xs text-muted-foreground">Send as MMS:</span>
+            {hasBusinessCard && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 text-xs gap-1"
+                disabled={mmsMut.isPending || !data?.lead.phone}
+                onClick={() => sendAttachment(profile!.businessCardUrl, "Here's my business card")}
+              >
+                <CreditCard className="w-3 h-3" />
+                Business Card
+              </Button>
+            )}
+            {hasLicense && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 text-xs gap-1"
+                disabled={mmsMut.isPending || !data?.lead.phone}
+                onClick={() => sendAttachment(profile!.insuranceLicenseUrl, "Here's my insurance license")}
+              >
+                <FileText className="w-3 h-3" />
+                Insurance License
+              </Button>
+            )}
+            {!hasAttachments && (
+              <span className="text-xs text-muted-foreground italic">Upload files in Settings to enable quick-send</span>
+            )}
+          </div>
+        )}
+
+        {/* Text area + Send button */}
         <div className="flex gap-2 items-end">
           <Textarea
             rows={2}
