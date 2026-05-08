@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, createContext, useContext, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import policyPilotLogo from "@assets/generated_images/policypilot_logo.png";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import Logo from "@/components/Logo";
 import {
   TrendingUp,
   TrendingDown,
@@ -305,11 +305,7 @@ export default function HomePage() {
       {/* Page header */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-3">
-          <img
-            src={policyPilotLogo}
-            alt="PolicyPilot"
-            className="h-10 w-auto object-contain"
-          />
+          <Logo size={40} />
           <span className="text-2xl font-bold tracking-tight text-foreground">PolicyPilot</span>
         </div>
         {/* Top-right cluster: period picker. (The global lead search
