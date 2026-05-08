@@ -154,6 +154,55 @@ router.get("/time/entries", async (req, res) => {
   }
 });
 
+router.patch("/time/entries/:id", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    const { clockedIn, clockedOut } = req.body ?? {};
+
+    const update: { clockedIn?: Date; clockedOut?: Date | null; updatedAt: Date } = {
+      updatedAt: new Date(),
+    };
+
+    if (clockedIn !== undefined) {
+      const d = new Date(clockedIn);
+      if (isNaN(d.getTime())) {
+        res.status(400).json({ error: "Invalid clockedIn value" });
+        return;
+      }
+      update.clockedIn = d;
+    }
+
+    if (clockedOut !== undefined) {
+      if (clockedOut === null) {
+        update.clockedOut = null;
+      } else {
+        const d = new Date(clockedOut);
+        if (isNaN(d.getTime())) {
+          res.status(400).json({ error: "Invalid clockedOut value" });
+          return;
+        }
+        update.clockedOut = d;
+      }
+    }
+
+    const [row] = await db
+      .update(timeEntries)
+      .set(update)
+      .where(and(eq(timeEntries.id, req.params.id), eq(timeEntries.userId, userId)))
+      .returning();
+
+    if (!row) {
+      res.status(404).json({ error: "Entry not found" });
+      return;
+    }
+
+    res.json(serializeEntry(row));
+  } catch (err) {
+    logger.error({ err }, "Failed to update time entry");
+    res.status(500).json({ error: "Failed to update time entry" });
+  }
+});
+
 router.delete("/time/entries/:id", async (req, res) => {
   try {
     const userId = req.userId!;
