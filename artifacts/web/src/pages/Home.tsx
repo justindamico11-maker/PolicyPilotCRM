@@ -389,9 +389,7 @@ export default function HomePage() {
 
       {/* Outreach Activity — full width */}
       <OutreachCallsCard
-        closeRate={summary.closeRate}
         apptSetRate={summary.apptSetRate}
-        soldCount={summary.soldCount}
         appointmentsSet={summary.appointmentsSet}
         totalCalls={summary.totalCalls}
       />
@@ -410,6 +408,16 @@ export default function HomePage() {
           loading={isLoading}
           testId="tile-sold"
           onClick={() => goToSalesBreakdown("sold")}
+          bottomStats={[
+            {
+              label: "Close rate",
+              value: summary.closeRate !== null
+                ? `${summary.closeRate.toFixed(1)}% (${summary.soldCount}/${summary.appointmentsSet} appts)`
+                : summary.appointmentsSet === 0
+                ? `— / ${summary.appointmentsSet} appts`
+                : `0% (0/${summary.appointmentsSet} appts)`,
+            },
+          ]}
         />
         <Tile
           label="Cancellations"
@@ -1124,15 +1132,11 @@ function ActivityPeriodSelect() {
 
 /** Phone-call breakdown card (formerly the top half of ActivitySection). */
 function OutreachCallsCard({
-  closeRate,
   apptSetRate,
-  soldCount,
   appointmentsSet,
   totalCalls,
 }: {
-  closeRate: number | null;
   apptSetRate: number | null;
-  soldCount: number;
   appointmentsSet: number;
   totalCalls: number;
 }) {
@@ -1161,20 +1165,9 @@ function OutreachCallsCard({
             <CallChip icon={MessageSquare} label="Texts sent"   value={calls.textsSent}      tone="sky"     testId="calls-texts" />
           </div>
 
-          {/* Ratio stats pinned below the chips */}
-          <div className="mt-3 pt-3 border-t grid grid-cols-2 gap-3">
-            <div className="rounded-lg bg-muted/40 px-3 py-2">
-              <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-0.5">Close Rate</div>
-              <div className="text-sm font-semibold text-foreground tabular-nums">
-                {closeRate !== null
-                  ? `${closeRate.toFixed(1)}%`
-                  : "—"}
-              </div>
-              <div className="text-[11px] text-muted-foreground mt-0.5">
-                {soldCount} sold / {appointmentsSet} appts
-              </div>
-            </div>
-            <div className="rounded-lg bg-muted/40 px-3 py-2">
+          {/* Appt set rate pinned below the chips */}
+          <div className="mt-3 pt-3 border-t">
+            <div className="rounded-lg bg-muted/40 px-3 py-2 inline-block">
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-0.5">Appt Set Rate</div>
               <div className="text-sm font-semibold text-foreground tabular-nums">
                 {apptSetRate !== null
