@@ -2,6 +2,9 @@ import { useState, useEffect, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Clock, LogIn, LogOut, Trash2, CalendarDays, Pencil, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { customFetch } from "@workspace/api-client-react";
 
@@ -81,17 +84,16 @@ function fromDatetimeLocal(val: string): string {
 
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
-    <div
-      className="flex-1 rounded-xl px-4 py-3 text-center"
-      style={{ background: "rgba(0,255,65,0.04)", border: "1px solid rgba(0,255,65,0.1)" }}
-    >
-      <div className="text-[10px] uppercase tracking-widest mb-1" style={{ color: "#00ff4155", fontFamily: "'VT323', monospace", fontSize: "0.8rem" }}>
-        {label}
-      </div>
-      <div className="text-xl font-bold tabular-nums" style={{ color: "#00ff41cc", fontFamily: "'VT323', monospace", fontSize: "1.5rem", letterSpacing: "0.05em" }}>
-        {value}
-      </div>
-    </div>
+    <Card className="flex-1">
+      <CardContent className="px-4 py-3 text-center">
+        <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium mb-1">
+          {label}
+        </div>
+        <div className="text-2xl font-semibold tabular-nums text-foreground">
+          {value}
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -197,32 +199,25 @@ export default function TimeClockPage() {
   const monthDisplay = summary ? fmtHm(summary.monthSeconds || 0) : "—";
 
   return (
-    <div
-      className="min-h-full"
-      style={{ background: "linear-gradient(160deg, #060a06 0%, #080c08 60%, #0a0a0a 100%)" }}
-    >
+    <div className="min-h-full bg-background">
       <div className="max-w-2xl mx-auto px-6 py-8 space-y-6">
 
         {/* ── Page header ── */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-xl font-bold tracking-tight" style={{ color: "#00ff4199" }}>Time Clock</h1>
-            <p className="text-xs mt-0.5" style={{ color: "#00ff4140" }}>Track your work sessions</p>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">Time Clock</h1>
+            <p className="text-sm text-muted-foreground mt-0.5">Track your work sessions</p>
           </div>
-          <div
-            className="text-[10px] uppercase tracking-widest px-3 py-1 rounded-full"
-            style={{
-              fontFamily: "'VT323', monospace",
-              fontSize: "0.75rem",
-              color: isClockedIn ? "#00ff41" : "#00ff4144",
-              background: isClockedIn ? "rgba(0,255,65,0.1)" : "rgba(0,255,65,0.04)",
-              border: isClockedIn ? "1px solid rgba(0,255,65,0.3)" : "1px solid rgba(0,255,65,0.1)",
-            }}
-          >
-            {isClockedIn
-              ? <><span className="inline-block w-1.5 h-1.5 rounded-full bg-[#00ff41] mr-1.5 align-middle" style={{ boxShadow: "0 0 6px #00ff41" }} />ON SHIFT</>
-              : "OFF SHIFT"}
-          </div>
+          {isClockedIn ? (
+            <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5 animate-pulse" />
+              On Shift
+            </Badge>
+          ) : (
+            <Badge variant="secondary" className="px-3 py-1 text-xs font-semibold uppercase tracking-wider">
+              Off Shift
+            </Badge>
+          )}
         </div>
 
         {/* ── Hours summary bar ── */}
@@ -232,10 +227,14 @@ export default function TimeClockPage() {
           <StatCard label="This Month" value={monthDisplay} />
         </div>
 
-        {/* ── Clock face panel ── */}
+        {/* ── Floating neon clock face — kept intentionally retro ── */}
         <div
           className="rounded-2xl overflow-hidden"
-          style={{ background: "rgba(0,255,65,0.02)", border: "1px solid rgba(0,255,65,0.08)" }}
+          style={{
+            background: "linear-gradient(160deg, #060a06 0%, #080c08 60%, #0a0a0a 100%)",
+            border: "1px solid rgba(0,255,65,0.08)",
+            boxShadow: "0 20px 60px -15px rgba(0,255,65,0.15), 0 8px 25px -8px rgba(0,0,0,0.4)",
+          }}
         >
           {/* Thin accent bar at top */}
           <div style={{ height: 2, background: "linear-gradient(90deg, transparent, rgba(0,255,65,0.4), transparent)" }} />
@@ -328,172 +327,146 @@ export default function TimeClockPage() {
         </div>
 
         {/* ── Recent Sessions ── */}
-        <div className="rounded-2xl overflow-hidden" style={{ background: "#0c0c0c", border: "1px solid rgba(0,255,65,0.08)" }}>
-          {/* Header */}
-          <div className="flex items-center justify-between px-5 py-3.5" style={{ borderBottom: "1px solid rgba(0,255,65,0.07)" }}>
-            <div className="flex items-center gap-2">
-              <CalendarDays className="w-4 h-4" style={{ color: "#00ff4155" }} />
-              <span className="text-sm font-semibold" style={{ color: "#00ff4188" }}>Recent Sessions</span>
-            </div>
-            <span
-              className="text-[11px] px-2.5 py-0.5 rounded-full"
-              style={{
-                color: "#00ff4155",
-                background: "rgba(0,255,65,0.05)",
-                border: "1px solid rgba(0,255,65,0.1)",
-                fontFamily: "'VT323', monospace",
-                fontSize: "0.85rem",
-              }}
-            >
-              {entries.length === 0 ? "NO SESSIONS" : `${entries.length} SESSIONS`}
-            </span>
-          </div>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3 pt-4 px-5">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <CalendarDays className="w-4 h-4 text-muted-foreground" />
+              Recent Sessions
+            </CardTitle>
+            <Badge variant="secondary" className="text-[11px] font-medium">
+              {entries.length === 0 ? "No sessions" : `${entries.length} session${entries.length === 1 ? "" : "s"}`}
+            </Badge>
+          </CardHeader>
 
-          {entries.length === 0 ? (
-            <div className="px-5 py-12 text-center">
-              <Clock className="w-8 h-8 mx-auto mb-3" style={{ color: "#00ff4118" }} />
-              <p className="text-sm" style={{ color: "#00ff4133" }}>Clock in to start tracking your hours.</p>
-            </div>
-          ) : (
-            <div>
-              {entries.map((entry, idx) => {
-                const dur = entryDuration(entry, now);
-                const isOpen = !entry.clockedOut;
-                const isEditing = editingId === entry.id;
+          <CardContent className="p-0">
+            {entries.length === 0 ? (
+              <div className="px-5 py-12 text-center">
+                <Clock className="w-8 h-8 mx-auto mb-3 text-muted-foreground/40" />
+                <p className="text-sm text-muted-foreground">Clock in to start tracking your hours.</p>
+              </div>
+            ) : (
+              <div>
+                {entries.map((entry, idx) => {
+                  const dur = entryDuration(entry, now);
+                  const isOpen = !entry.clockedOut;
+                  const isEditing = editingId === entry.id;
 
-                return (
-                  <div
-                    key={entry.id}
-                    className="px-5 py-4"
-                    style={{
-                      borderBottom: idx < entries.length - 1 ? "1px solid rgba(0,255,65,0.05)" : "none",
-                      background: isOpen ? "rgba(0,255,65,0.025)" : "transparent",
-                    }}
-                  >
-                    {isEditing ? (
-                      <div className="space-y-3">
-                        <div className="grid grid-cols-2 gap-3">
-                          <div>
-                            <label className="block mb-1.5" style={{ color: "#00ff4155", fontFamily: "'VT323', monospace", fontSize: "0.8rem", letterSpacing: "0.12em" }}>
-                              CLOCK IN
-                            </label>
-                            <input
-                              type="datetime-local"
-                              value={editDraft.clockedIn}
-                              onChange={(e) => setEditDraft(d => ({ ...d, clockedIn: e.target.value }))}
-                              className="w-full rounded-lg px-3 py-2 text-xs"
-                              style={{ background: "#141414", border: "1px solid rgba(0,255,65,0.2)", color: "#00ff41aa", outline: "none" }}
-                            />
+                  return (
+                    <div
+                      key={entry.id}
+                      className={`px-5 py-4 ${idx < entries.length - 1 ? "border-b border-border/60" : ""} ${isOpen ? "bg-emerald-500/5" : ""}`}
+                    >
+                      {isEditing ? (
+                        <div className="space-y-3">
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <label className="block mb-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                                Clock In
+                              </label>
+                              <Input
+                                type="datetime-local"
+                                value={editDraft.clockedIn}
+                                onChange={(e) => setEditDraft(d => ({ ...d, clockedIn: e.target.value }))}
+                                className="h-9 text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="block mb-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                                Clock Out {isOpen && <span className="text-muted-foreground/60 normal-case">(active)</span>}
+                              </label>
+                              <Input
+                                type="datetime-local"
+                                value={editDraft.clockedOut}
+                                onChange={(e) => setEditDraft(d => ({ ...d, clockedOut: e.target.value }))}
+                                disabled={isOpen}
+                                className="h-9 text-xs"
+                              />
+                            </div>
                           </div>
-                          <div>
-                            <label className="block mb-1.5" style={{ color: "#00ff4155", fontFamily: "'VT323', monospace", fontSize: "0.8rem", letterSpacing: "0.12em" }}>
-                              CLOCK OUT {isOpen && <span style={{ color: "#00ff4128" }}>(active)</span>}
-                            </label>
-                            <input
-                              type="datetime-local"
-                              value={editDraft.clockedOut}
-                              onChange={(e) => setEditDraft(d => ({ ...d, clockedOut: e.target.value }))}
-                              disabled={isOpen}
-                              className="w-full rounded-lg px-3 py-2 text-xs disabled:opacity-30"
-                              style={{ background: "#141414", border: "1px solid rgba(0,255,65,0.2)", color: "#00ff41aa", outline: "none" }}
-                            />
+                          <div className="flex items-center gap-2 justify-end">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-8 px-3 text-xs"
+                              onClick={() => setEditingId(null)}
+                              disabled={patchMut.isPending}
+                            >
+                              <X className="w-3 h-3 mr-1" /> Cancel
+                            </Button>
+                            <Button
+                              size="sm"
+                              className="h-8 px-3 text-xs"
+                              onClick={() => saveEdit(entry)}
+                              disabled={patchMut.isPending || !editDraft.clockedIn}
+                            >
+                              <Check className="w-3 h-3 mr-1" />
+                              {patchMut.isPending ? "Saving…" : "Save Changes"}
+                            </Button>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2 justify-end">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="h-7 px-3 text-xs"
-                            style={{ color: "#ffffff44" }}
-                            onClick={() => setEditingId(null)}
-                            disabled={patchMut.isPending}
-                          >
-                            <X className="w-3 h-3 mr-1" /> Cancel
-                          </Button>
-                          <button
-                            onClick={() => saveEdit(entry)}
-                            disabled={patchMut.isPending || !editDraft.clockedIn}
-                            className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-medium transition-all disabled:opacity-40"
-                            style={{ background: "rgba(0,255,65,0.08)", border: "1px solid rgba(0,255,65,0.25)", color: "#00ff41" }}
-                          >
-                            <Check className="w-3 h-3" />
-                            {patchMut.isPending ? "Saving…" : "Save Changes"}
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-4">
-                        {/* Left: date + time range */}
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-0.5">
-                            <span className="text-sm font-medium" style={{ color: "#00ff4199" }}>
-                              {formatDate(entry.clockedIn)}
-                            </span>
-                            {isOpen && (
-                              <span
-                                className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full"
-                                style={{ background: "rgba(0,255,65,0.1)", color: "#00ff41", border: "1px solid rgba(0,255,65,0.2)" }}
-                              >
-                                Live
+                      ) : (
+                        <div className="flex items-center gap-4">
+                          {/* Left: date + time range */}
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 mb-0.5">
+                              <span className="text-sm font-medium text-foreground">
+                                {formatDate(entry.clockedIn)}
                               </span>
-                            )}
+                              {isOpen && (
+                                <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/10 text-[10px] font-semibold uppercase tracking-wider px-2 py-0">
+                                  Live
+                                </Badge>
+                              )}
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              {formatTime(entry.clockedIn)}
+                              <span className="text-muted-foreground/50"> — </span>
+                              {entry.clockedOut ? formatTime(entry.clockedOut) : "now"}
+                            </div>
                           </div>
-                          <div className="text-xs" style={{ color: "#00ff4144" }}>
-                            {formatTime(entry.clockedIn)}
-                            <span style={{ color: "#00ff4122" }}> — </span>
-                            {entry.clockedOut ? formatTime(entry.clockedOut) : "now"}
+
+                          {/* Center: duration pill */}
+                          <div
+                            className={`text-sm font-semibold tabular-nums px-3 py-1 rounded-full min-w-[5rem] text-center ${
+                              isOpen
+                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+                                : "bg-muted text-foreground border border-border"
+                            }`}
+                          >
+                            {formatHmLong(dur)}
+                          </div>
+
+                          {/* Actions */}
+                          <div className="flex items-center gap-1 flex-shrink-0">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                              onClick={() => startEdit(entry)}
+                              title="Edit times"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10"
+                              onClick={() => deleteMut.mutate(entry.id)}
+                              disabled={deleteMut.isPending}
+                              title="Delete session"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
                           </div>
                         </div>
-
-                        {/* Center: duration pill */}
-                        <div
-                          className="text-xs font-semibold tabular-nums px-3 py-1 rounded-full"
-                          style={{
-                            color: isOpen ? "#00ff41" : "#00ff4188",
-                            background: isOpen ? "rgba(0,255,65,0.1)" : "rgba(0,255,65,0.05)",
-                            border: isOpen ? "1px solid rgba(0,255,65,0.2)" : "1px solid rgba(0,255,65,0.08)",
-                            fontFamily: "'VT323', monospace",
-                            fontSize: "0.9rem",
-                            letterSpacing: "0.05em",
-                            minWidth: "4.5rem",
-                            textAlign: "center",
-                          }}
-                        >
-                          {formatHmLong(dur)}
-                        </div>
-
-                        {/* Actions */}
-                        <div className="flex items-center gap-1 flex-shrink-0">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 rounded-lg"
-                            style={{ color: "#00ff4144" }}
-                            onClick={() => startEdit(entry)}
-                            title="Edit times"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 rounded-lg hover:bg-rose-950/40"
-                            style={{ color: "#ffffff22" }}
-                            onClick={() => deleteMut.mutate(entry.id)}
-                            disabled={deleteMut.isPending}
-                            title="Delete session"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </div>
   );
