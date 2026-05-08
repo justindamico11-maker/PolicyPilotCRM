@@ -30,6 +30,7 @@ import linksRouter from "./links";
 import timeRouter from "./time";
 import stateLicensesRouter from "./stateLicenses";
 import storageRouter from "./storage";
+import exportRouter from "./export";
 
 declare global {
   namespace Express {
@@ -91,5 +92,6 @@ router.use(linksRouter);
 router.use(timeRouter);
 router.use(stateLicensesRouter);
 router.use(storageRouter);
+router.use(exportRouter);
 
 export default router;
