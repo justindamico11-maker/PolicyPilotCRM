@@ -246,6 +246,7 @@ export default function HomePage() {
     const soldPremium = dashboard?.soldPremium ?? 0;
     const leadsContacted = activity?.leadsContacted ?? 0;
     const appointmentsSet = activity?.calls?.appointmentSet ?? 0;
+    const totalCalls = activity?.calls?.total ?? 0;
     return {
       soldCount,
       cancelledCount,
@@ -261,8 +262,11 @@ export default function HomePage() {
       overridesByTeammate: dashboard?.overridesByTeammate ?? [],
       leadsContacted,
       appointmentsSet,
+      totalCalls,
       /** soldCount / appointmentsSet as a percentage, or null when no appointments yet. */
       closeRate: appointmentsSet > 0 ? (soldCount / appointmentsSet) * 100 : null,
+      /** appointmentsSet / totalCalls as a percentage, or null when no calls yet. */
+      apptSetRate: totalCalls > 0 ? (appointmentsSet / totalCalls) * 100 : null,
       /** Average annual premium per sold policy, or null when no sales yet. */
       avgPremium: soldCount > 0 ? soldPremium / soldCount : null,
     };
@@ -400,14 +404,22 @@ export default function HomePage() {
           loading={isLoading}
           testId="tile-sold"
           onClick={() => goToSalesBreakdown("sold")}
-          bottomStat={{
-            label: "Close rate",
-            value: summary.closeRate !== null
-              ? `${summary.closeRate.toFixed(1)}% (${summary.soldCount}/${summary.leadsContacted})`
-              : summary.leadsContacted > 0
-              ? `0% (0/${summary.leadsContacted})`
-              : "No contacts yet",
-          }}
+          bottomStats={[
+            {
+              label: "Close rate",
+              value: summary.closeRate !== null
+                ? `${summary.closeRate.toFixed(1)}% (${summary.soldCount}/${summary.appointmentsSet} appts)`
+                : summary.appointmentsSet === 0
+                ? `— / ${summary.appointmentsSet} appts`
+                : `0% (0/${summary.appointmentsSet} appts)`,
+            },
+            {
+              label: "Appt set rate",
+              value: summary.apptSetRate !== null
+                ? `${summary.apptSetRate.toFixed(1)}% (${summary.appointmentsSet}/${summary.totalCalls} calls)`
+                : `— / ${summary.totalCalls} calls`,
+            },
+          ]}
         />
         <Tile
           label="Cancellations"
@@ -1508,7 +1520,7 @@ function Tile({
   loading,
   testId,
   onClick,
-  bottomStat,
+  bottomStats,
 }: {
   label: string;
   sub: string;
@@ -1521,8 +1533,8 @@ function Tile({
    *  dialog. The hover/focus styles only kick in when clickable so
    *  read-only tiles still look static. */
   onClick?: () => void;
-  /** Optional extra stat shown in a small bordered row at the bottom. */
-  bottomStat?: { label: string; value: string };
+  /** Optional extra stats shown in small bordered rows at the bottom. */
+  bottomStats?: { label: string; value: string }[];
 }) {
   const accentClass = {
     emerald: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
@@ -1561,10 +1573,14 @@ function Tile({
         {loading ? "—" : value}
       </div>
       <div className="text-xs text-muted-foreground mt-0.5">{sub}</div>
-      {bottomStat && (
-        <div className="mt-3 pt-3 border-t flex items-center justify-between">
-          <span className="text-[11px] uppercase tracking-wide text-muted-foreground">{bottomStat.label}</span>
-          <span className="text-sm font-semibold tabular-nums text-violet-700 dark:text-violet-300">{bottomStat.value}</span>
+      {bottomStats && bottomStats.length > 0 && (
+        <div className="mt-3 pt-3 border-t space-y-1.5">
+          {bottomStats.map((stat) => (
+            <div key={stat.label} className="flex items-center justify-between">
+              <span className="text-[11px] uppercase tracking-wide text-muted-foreground">{stat.label}</span>
+              <span className="text-sm font-semibold tabular-nums text-violet-700 dark:text-violet-300">{stat.value}</span>
+            </div>
+          ))}
         </div>
       )}
     </Wrap>
