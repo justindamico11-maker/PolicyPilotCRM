@@ -6,7 +6,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  useMapColumns,
   useImportLeads,
   getListLeadsQueryKey,
   getGetPipelineStatsQueryKey,
@@ -147,29 +146,56 @@ export default function ImportPage({ embedded = false, onDone }: ImportPageProps
   // Applied to every lead in this batch. Defaults to "fresh".
   const [batchFreshness, setBatchFreshness] = useState<"fresh" | "aged">("fresh");
 
-  const mapMut = useMapColumns();
   const importMut = useImportLeads();
+  // Tracks the in-flight AI column-mapping call so we can show a spinner.
+  // Read-only at the moment; reserved for a future loading indicator.
+  const [, setAiMapping] = useState(false);
 
-  const runAiMapping = (hdrs: string[]) => {
-    mapMut.mutate(
-      { data: { headers: hdrs } },
-      {
-        onSuccess: (res) => {
-          const m: Record<string, FieldName> = {};
-          for (const col of res.mappings) {
-            m[col.header] = (FIELDS.includes(col.field as any) ? col.field : "skip") as FieldName;
-          }
-          setMapping(m);
-          setStep("mapping");
-        },
-        onError: () => {
-          const m: Record<string, FieldName> = {};
-          hdrs.forEach(h => { m[h] = "skip"; });
-          setMapping(m);
-          setStep("mapping");
-        },
+  /**
+   * Pull up to 5 non-empty sample values per column from the just-loaded
+   * rows. We send these to /api/ai/map-columns alongside the headers so
+   * the mapper can recognise opaque headers (e.g. a column literally
+   * titled "s" containing "MOO IULE" / "AMERICO IULE") by their values
+   * instead of just their text.
+   */
+  const collectSamples = (hdrs: string[], dataRows: string[][]): string[][] => {
+    return hdrs.map((_, colIdx) => {
+      const out: string[] = [];
+      for (const row of dataRows) {
+        const v = (row[colIdx] ?? "").toString().trim();
+        if (v) out.push(v);
+        if (out.length >= 5) break;
       }
-    );
+      return out;
+    });
+  };
+
+  const runAiMapping = async (hdrs: string[], dataRows: string[][]) => {
+    setAiMapping(true);
+    const samples = collectSamples(hdrs, dataRows);
+    try {
+      const resp = await fetch("/api/ai/map-columns", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ headers: hdrs, samples }),
+      });
+      const res = await resp.json() as { mappings: { header: string; field: string }[] };
+      const m: Record<string, FieldName> = {};
+      for (const col of res.mappings ?? []) {
+        m[col.header] = (FIELDS.includes(col.field as any) ? col.field : "skip") as FieldName;
+      }
+      // Make sure every header has an entry, even if the API skipped it.
+      hdrs.forEach(h => { if (!(h in m)) m[h] = "skip"; });
+      setMapping(m);
+      setStep("mapping");
+    } catch {
+      const m: Record<string, FieldName> = {};
+      hdrs.forEach(h => { m[h] = "skip"; });
+      setMapping(m);
+      setStep("mapping");
+    } finally {
+      setAiMapping(false);
+    }
   };
 
   const parseFile = async (file: File) => {
@@ -200,7 +226,26 @@ export default function ImportPage({ embedded = false, onDone }: ImportPageProps
 
   const handleFile = async (file: File) => {
     const hdrs = await parseFile(file);
-    runAiMapping(hdrs);
+    // parseFile has already populated `rows` via setRows, but React state
+    // updates are async — re-derive the rows synchronously from the file
+    // so we can pass them into runAiMapping for sample-value detection.
+    const samplesSource = await sniffRowsForSamples(file);
+    runAiMapping(hdrs, samplesSource);
+  };
+
+  /** Re-read the file just to grab the first ~10 data rows for sampling. */
+  const sniffRowsForSamples = async (file: File): Promise<string[][]> => {
+    if (file.name.endsWith(".csv")) {
+      const text = await file.text();
+      const lines = text.trim().split("\n").slice(1, 11);
+      return lines.map(l => l.split(",").map(c => c.trim().replace(/^"|"$/g, "")));
+    }
+    const XLSX = await import("xlsx");
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf);
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const data = XLSX.utils.sheet_to_json<string[]>(ws, { header: 1 }) as string[][];
+    return data.slice(1, 11) as string[][];
   };
 
   const handleSheetsImport = async () => {
@@ -220,7 +265,7 @@ export default function ImportPage({ embedded = false, onDone }: ImportPageProps
       setHeaders(data.headers);
       setRows(data.rows);
       setTotalRows(data.total);
-      runAiMapping(data.headers);
+      runAiMapping(data.headers, data.rows);
     } catch {
       toast({ title: "Network error fetching sheet", variant: "destructive" });
     } finally {
