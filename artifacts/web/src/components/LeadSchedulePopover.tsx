@@ -50,13 +50,9 @@ const KIND_OPTIONS: Array<{
   { value: "appointment", label: "Appt", Icon: CalendarIcon },
 ];
 
-function defaultTime(): string {
-  const d = new Date();
-  d.setMinutes(d.getMinutes() + 60 - (d.getMinutes() % 30));
-  d.setSeconds(0, 0);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
+// Time intentionally starts blank so the agent has to deliberately pick
+// one before Next unlocks — otherwise it's too easy to accidentally
+// accept "right now" as the reminder time on a far-off day.
 
 type Step = "menu" | "calendar" | "details";
 
@@ -87,7 +83,7 @@ export default function LeadSchedulePopover({
 
   // Day + time, picked across steps 1 and 2.
   const [day, setDay] = useState<Date | undefined>(undefined);
-  const [time, setTime] = useState<string>(defaultTime);
+  const [time, setTime] = useState<string>("");
 
   // Step 3 form state.
   const [kind, setKind] = useState<LeadTaskKind>("call");
@@ -109,7 +105,7 @@ export default function LeadSchedulePopover({
     if (!open) {
       setStep("menu");
       setDay(undefined);
-      setTime(defaultTime());
+      setTime("");
       setKind("call");
       setTitle("");
       setNotifyMin("15");
@@ -234,14 +230,20 @@ export default function LeadSchedulePopover({
               />
             </div>
             <div className="flex items-center gap-2">
-              <Label className="text-[11px] text-muted-foreground flex-shrink-0">Time</Label>
+              <Label className="text-[11px] text-muted-foreground flex-shrink-0">
+                Time <span className="text-destructive">*</span>
+              </Label>
               <div className="flex-1">
                 <TimePicker value={time} onChange={setTime} />
               </div>
             </div>
             <div className="flex justify-between gap-2 pt-1">
               <p className="text-[11px] text-muted-foreground self-center truncate">
-                {day && time ? `${format(day, "EEE, MMM d")} at ${time}` : "Select a day above"}
+                {!day
+                  ? "Select a day above"
+                  : !time
+                    ? "Now pick a time to continue"
+                    : `${format(day, "EEE, MMM d")} at ${time}`}
               </p>
               <Button
                 size="sm"
