@@ -151,6 +151,23 @@ function ProfileGate() {
     staleTime: 30_000,
   });
 
+  // Lead-profile drilldown renders as a modal overlay on top of
+  // whatever page the user came from (pipeline, dashboard, messages,
+  // etc.) so dismissing the overlay returns them to that page in the
+  // exact state they left it. We track the most recent non-lead
+  // location and feed it as the "background" location to the Switch.
+  // Hooks must run unconditionally — keep them above the early returns.
+  const [location, setLocation] = useLocation();
+  const leadMatch = location.match(/^\/leads\/([^/?#]+)/);
+  const isLeadOverlay = !!leadMatch;
+  const leadId = leadMatch?.[1];
+  const prevLocRef = useRef<string>("/pipeline");
+  useEffect(() => {
+    if (!isLeadOverlay) prevLocRef.current = location;
+  }, [location, isLeadOverlay]);
+  const backgroundLocation = isLeadOverlay ? prevLocRef.current : location;
+  const dismissLead = () => setLocation(prevLocRef.current);
+
   if (isLoading || !profile) {
     return (
       <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">
@@ -165,7 +182,7 @@ function ProfileGate() {
 
   return (
     <Layout>
-      <Switch>
+      <Switch location={backgroundLocation}>
         <Route path="/" component={HomePage} />
         {/* Sales-tile drilldown renders as an overlay on top of the
             dashboard so the Home page stays visible behind a dim
@@ -178,7 +195,6 @@ function ProfileGate() {
         </Route>
         <Route path="/calls/:outcome" component={CallsBreakdownPage} />
         <Route path="/pipeline" component={Pipeline} />
-        <Route path="/leads/:id" component={LeadDetail} />
         {/* Import flow lives inside the Pipeline page now; keep a
             redirect so any bookmarked /import links still land somewhere
             useful instead of 404'ing. */}
@@ -197,6 +213,20 @@ function ProfileGate() {
         <Route path="/history" component={HistoryPage} />
         <Route component={NotFound} />
       </Switch>
+      {isLeadOverlay && leadId && (
+        <div
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-150 flex items-start justify-center p-4"
+          onClick={dismissLead}
+          data-testid="lead-detail-backdrop"
+        >
+          <div
+            className="w-full max-w-2xl my-8 bg-card/95 backdrop-blur-xl border rounded-2xl shadow-2xl animate-in zoom-in-95 duration-150 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <LeadDetail leadIdProp={leadId} embedded onClose={dismissLead} />
+          </div>
+        </div>
+      )}
     </Layout>
   );
 }
