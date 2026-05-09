@@ -89,22 +89,12 @@ function fmtMoney(n: number): string {
 }
 
 /**
- * Renders a dollar amount with the leading "$" sign painted green.
- * The rest of the number stays in whatever color the surrounding
- * text is using. Use anywhere we previously inlined `{fmtMoney(x)}`
- * inside JSX so the dollar sign pops on every dashboard tile.
+ * Renders a dollar amount. Both the "$" sign and the digits inherit
+ * whatever text color the surrounding parent is using, so each tile's
+ * category color carries through the entire amount.
  */
 function Money({ n }: { n: number }) {
-  const s = fmtMoney(n);
-  const i = s.indexOf("$");
-  if (i === -1) return <>{s}</>;
-  return (
-    <>
-      {s.slice(0, i)}
-      <span className="text-emerald-500">$</span>
-      {s.slice(i + 1)}
-    </>
-  );
+  return <>{fmtMoney(n)}</>;
 }
 
 /**

@@ -35,18 +35,9 @@ function fmtMoney(n: number): string {
   });
 }
 
-/** Money with the leading "$" sign painted green. See Home.tsx Money. */
+/** Money: "$" + digits both inherit the parent text color. */
 function Money({ n }: { n: number }) {
-  const s = fmtMoney(n);
-  const i = s.indexOf("$");
-  if (i === -1) return <>{s}</>;
-  return (
-    <>
-      {s.slice(0, i)}
-      <span className="text-emerald-500">$</span>
-      {s.slice(i + 1)}
-    </>
-  );
+  return <>{fmtMoney(n)}</>;
 }
 
 function monthWindow(year: number, monthIndex: number): { start: Date; end: Date } {
