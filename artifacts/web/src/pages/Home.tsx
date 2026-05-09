@@ -1564,7 +1564,7 @@ function Tile({
       {bottomStats && bottomStats.length > 0 && (
         <div className="mt-3 pt-3 border-t space-y-1.5">
           {bottomStats.map((stat) => (
-            <div key={stat.label} className="flex items-center justify-between">
+            <div key={stat.label} className="flex items-center gap-2">
               <span className="text-[11px] uppercase tracking-wide text-muted-foreground">{stat.label}</span>
               <span className="text-sm font-semibold tabular-nums text-violet-700 dark:text-violet-300">{stat.value}</span>
             </div>
