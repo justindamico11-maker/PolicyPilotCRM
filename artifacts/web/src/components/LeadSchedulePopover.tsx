@@ -168,7 +168,7 @@ export default function LeadSchedulePopover({
           <CalendarPlus className="w-5 h-5" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[22rem] p-3">
+      <PopoverContent align="end" className="w-[26rem] p-3">
         {step === "menu" && (
           <div className="space-y-1">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground px-1 pb-1">
@@ -224,12 +224,13 @@ export default function LeadSchedulePopover({
               <p className="text-sm font-semibold text-foreground">Pick a day &amp; time</p>
               <div className="w-12" />
             </div>
-            <div className="rounded-md border border-border">
+            <div className="rounded-md border border-border w-full [&_table]:w-full [&_.rdp]:w-full [&_.rdp-month]:w-full [&_.rdp-table]:w-full [&_.rdp-cell]:p-0 [&_.rdp-day]:w-full [&_.rdp-day]:h-9">
               <Calendar
                 mode="single"
                 selected={day}
                 onSelect={(d) => setDay(d ?? undefined)}
                 initialFocus
+                className="w-full p-2"
               />
             </div>
             <div className="flex items-center gap-2">
