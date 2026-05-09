@@ -142,6 +142,13 @@ function monthWindow(year: number, monthIndex: number): { start: Date; end: Date
   return { start, end };
 }
 
+/** Returns the [start, end) window for a single calendar day. */
+function dayWindow(year: number, monthIndex: number, day: number): { start: Date; end: Date } {
+  const start = new Date(year, monthIndex, day, 0, 0, 0, 0);
+  const end = new Date(year, monthIndex, day + 1, 0, 0, 0, 0);
+  return { start, end };
+}
+
 export default function HomePage() {
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -156,11 +163,18 @@ export default function HomePage() {
   // Activity / sidebar task count below — one knob, one window.
   const period = useActivityPeriod();
   const setPeriod = (p: Period) => setActivityPeriod(p);
-  const [pickedMonth, setPickedMonth] = useState<{ year: number; month: number } | null>(null);
+  // pickedMonth optionally carries a `day` so the calendar can drill
+  // from "April 2025" down to "April 15, 2025" — same window machinery,
+  // just narrower. day === undefined means "whole month".
+  const [pickedMonth, setPickedMonth] = useState<{ year: number; month: number; day?: number } | null>(null);
 
   // Build the actual API query input based on the active mode.
   const queryInput: { period: Period; start?: string; end?: string } = useMemo(() => {
     if (pickedMonth) {
+      if (pickedMonth.day != null) {
+        const { start, end } = dayWindow(pickedMonth.year, pickedMonth.month, pickedMonth.day);
+        return { period: "day", start: start.toISOString(), end: end.toISOString() };
+      }
       const { start, end } = monthWindow(pickedMonth.year, pickedMonth.month);
       return { period: "month", start: start.toISOString(), end: end.toISOString() };
     }
@@ -206,6 +220,10 @@ export default function HomePage() {
     if (pickedMonth) {
       const mm = String(pickedMonth.month + 1).padStart(2, "0");
       sp.set("ym", `${pickedMonth.year}-${mm}`);
+      if (pickedMonth.day != null) {
+        const dd = String(pickedMonth.day).padStart(2, "0");
+        sp.set("ymd", `${pickedMonth.year}-${mm}-${dd}`);
+      }
     }
     navigate(`/sales/${tile}?${sp.toString()}`);
   };
@@ -279,15 +297,23 @@ export default function HomePage() {
   // shows e.g. "April 2025" so the agent always knows what they're
   // looking at.
   const windowLabel = pickedMonth
-    ? `${MONTH_NAMES[pickedMonth.month]} ${pickedMonth.year}`
+    ? pickedMonth.day != null
+      ? `${MONTH_NAMES[pickedMonth.month]} ${pickedMonth.day}, ${pickedMonth.year}`
+      : `${MONTH_NAMES[pickedMonth.month]} ${pickedMonth.year}`
     : PERIOD_LABEL[period];
   const windowSubLabel = pickedMonth
     ? windowLabel.toLowerCase()
     : PERIOD_LABEL[period].toLowerCase();
 
-  // Step the picked month by ±1 so the agent can flip through
-  // history without re-opening the calendar each time.
+  // Step the picked window by ±1 — by day when a day is picked, else
+  // by month — so the agent can flip through history without
+  // re-opening the calendar each time.
   const stepMonth = (delta: number) => {
+    if (pickedMonth?.day != null) {
+      const base = new Date(pickedMonth.year, pickedMonth.month, pickedMonth.day + delta);
+      setPickedMonth({ year: base.getFullYear(), month: base.getMonth(), day: base.getDate() });
+      return;
+    }
     const base = pickedMonth
       ? new Date(pickedMonth.year, pickedMonth.month + delta, 1)
       : new Date(new Date().getFullYear(), new Date().getMonth() + delta, 1);
@@ -325,8 +351,16 @@ export default function HomePage() {
                 <Button
                   size="sm" variant="ghost" className="h-8 w-8 p-0"
                   onClick={() => stepMonth(1)}
-                  aria-label="Next month"
+                  aria-label={pickedMonth.day != null ? "Next day" : "Next month"}
                   disabled={(() => {
+                    // Don't let the agent step into the future — the dashboard
+                    // only renders past data so future windows would be empty.
+                    if (pickedMonth.day != null) {
+                      const next = new Date(pickedMonth.year, pickedMonth.month, pickedMonth.day + 1);
+                      const today = new Date();
+                      today.setHours(0, 0, 0, 0);
+                      return next > today;
+                    }
                     const next = new Date(pickedMonth.year, pickedMonth.month + 1, 1);
                     const thisMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
                     return next > thisMonth;
@@ -339,7 +373,9 @@ export default function HomePage() {
             )}
             <MonthPickerPopover
               value={pickedMonth}
-              onPick={(year, month) => setPickedMonth({ year, month })}
+              onPick={(year, month, day) =>
+                setPickedMonth(day != null ? { year, month, day } : { year, month })
+              }
             />
             {pickedMonth && (
               <Button size="sm" variant="outline" onClick={() => setPickedMonth(null)} data-testid="back-to-live">
@@ -804,32 +840,59 @@ export default function HomePage() {
 }
 
 /**
- * Calendar popover — pick any month from the past 6 years up to the
- * current month. Year navigator on top, 12 month buttons below. Custom
- * (rather than react-day-picker) so we get a clean month-only grid
- * without fighting the day picker's interaction model.
+ * Calendar popover — two-stage drill-down. Stage 1: pick a month from
+ * the past 6 years. Stage 2: pick a specific day within that month
+ * (or commit "Whole month"). Custom (rather than react-day-picker) so
+ * we get a clean month-then-day flow without fighting the day picker's
+ * interaction model.
  */
 function MonthPickerPopover({
   value,
   onPick,
 }: {
-  value: { year: number; month: number } | null;
-  onPick: (year: number, month: number) => void;
+  value: { year: number; month: number; day?: number } | null;
+  onPick: (year: number, month: number, day?: number) => void;
 }) {
   const today = new Date();
   const currentYear = today.getFullYear();
   const currentMonth = today.getMonth();
+  const currentDay = today.getDate();
 
   const [open, setOpen] = useState(false);
   const [viewYear, setViewYear] = useState(value?.year ?? currentYear);
+  // Two-stage popover: "month" picks year+month, then we hop to "day"
+  // for the chosen month so the agent can drill in. If they re-open
+  // and a month is already picked, jump straight to the day grid.
+  const [stage, setStage] = useState<"month" | "day">("month");
+  const [dayMonth, setDayMonth] = useState<{ year: number; month: number } | null>(
+    value ? { year: value.year, month: value.month } : null,
+  );
 
-  // Reset the visible year whenever the popover re-opens so users
-  // always start from where they last were (or this year).
+  // Reset the popover state every time it opens so the agent always
+  // returns to a predictable starting point (their current selection,
+  // or the current year if nothing is picked).
   useEffect(() => {
-    if (open) setViewYear(value?.year ?? currentYear);
-  }, [open, value?.year, currentYear]);
+    if (open) {
+      setViewYear(value?.year ?? currentYear);
+      if (value) {
+        setStage("day");
+        setDayMonth({ year: value.year, month: value.month });
+      } else {
+        setStage("month");
+        setDayMonth(null);
+      }
+    }
+  }, [open, value?.year, value?.month, value?.day, currentYear]);
 
   const oldestYear = currentYear - 6;
+
+  // Trigger label reflects the current selection — month only, or
+  // month + day, or the empty "Pick month" prompt.
+  const triggerLabel = value
+    ? value.day != null
+      ? `${SHORT_MONTHS[value.month]} ${value.day}, ${value.year}`
+      : `${SHORT_MONTHS[value.month]} ${value.year}`
+    : "Pick month";
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -841,67 +904,165 @@ function MonthPickerPopover({
           data-testid="open-month-picker"
         >
           <CalendarDays className="w-4 h-4" />
-          {value ? `${SHORT_MONTHS[value.month]} ${value.year}` : "Pick month"}
+          {triggerLabel}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-72 p-3" align="end">
-        <div className="flex items-center justify-between mb-3">
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-7 w-7 p-0"
-            onClick={() => setViewYear((y) => Math.max(oldestYear, y - 1))}
-            disabled={viewYear <= oldestYear}
-            aria-label="Previous year"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </Button>
-          <span className="text-sm font-semibold" data-testid="picker-year">
-            {viewYear}
-          </span>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-7 w-7 p-0"
-            onClick={() => setViewYear((y) => Math.min(currentYear, y + 1))}
-            disabled={viewYear >= currentYear}
-            aria-label="Next year"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </Button>
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          {SHORT_MONTHS.map((label, idx) => {
-            // Disable months that haven't happened yet; the dashboard
-            // only shows past data so future months are meaningless.
-            const isFuture = viewYear === currentYear && idx > currentMonth;
-            const isSelected = value?.year === viewYear && value?.month === idx;
-            const isCurrent = viewYear === currentYear && idx === currentMonth;
-            return (
-              <button
-                key={idx}
-                type="button"
-                disabled={isFuture}
+        {stage === "month" || !dayMonth ? (
+          <>
+            <div className="flex items-center justify-between mb-3">
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 w-7 p-0"
+                onClick={() => setViewYear((y) => Math.max(oldestYear, y - 1))}
+                disabled={viewYear <= oldestYear}
+                aria-label="Previous year"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </Button>
+              <span className="text-sm font-semibold" data-testid="picker-year">
+                {viewYear}
+              </span>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 w-7 p-0"
+                onClick={() => setViewYear((y) => Math.min(currentYear, y + 1))}
+                disabled={viewYear >= currentYear}
+                aria-label="Next year"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </Button>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {SHORT_MONTHS.map((label, idx) => {
+                // Disable months that haven't happened yet; the dashboard
+                // only shows past data so future months are meaningless.
+                const isFuture = viewYear === currentYear && idx > currentMonth;
+                const isSelected = value?.year === viewYear && value?.month === idx;
+                const isCurrent = viewYear === currentYear && idx === currentMonth;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    disabled={isFuture}
+                    onClick={() => {
+                      // Move to day stage instead of committing immediately
+                      // so the agent can drill into a specific day.
+                      setDayMonth({ year: viewYear, month: idx });
+                      setStage("day");
+                    }}
+                    data-testid={`pick-month-${idx}`}
+                    className={cn(
+                      "rounded-md text-sm py-2 transition-colors border",
+                      isSelected
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : isCurrent
+                        ? "border-primary/40 text-foreground hover:bg-muted"
+                        : "border-transparent text-foreground hover:bg-muted",
+                      isFuture && "opacity-40 cursor-not-allowed hover:bg-transparent",
+                    )}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <>
+            {/* Day-grid header: back arrow returns to the month grid,
+                center label shows the active month. */}
+            <div className="flex items-center justify-between mb-3">
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 w-7 p-0"
+                onClick={() => setStage("month")}
+                aria-label="Back to months"
+                data-testid="picker-back-to-months"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </Button>
+              <span className="text-sm font-semibold" data-testid="picker-month-label">
+                {MONTH_NAMES[dayMonth.month]} {dayMonth.year}
+              </span>
+              <span className="w-7" />
+            </div>
+            {/* Weekday header (Sun-first to match common US calendars). */}
+            <div className="grid grid-cols-7 gap-1 mb-1 text-[10px] text-muted-foreground text-center">
+              {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
+                <div key={i}>{d}</div>
+              ))}
+            </div>
+            {/* Day grid: leading blanks for the 1st-of-month offset, then
+                one button per day. Future days disabled. */}
+            <div className="grid grid-cols-7 gap-1">
+              {(() => {
+                const firstDow = new Date(dayMonth.year, dayMonth.month, 1).getDay();
+                const daysInMonth = new Date(dayMonth.year, dayMonth.month + 1, 0).getDate();
+                const cells: React.ReactNode[] = [];
+                for (let i = 0; i < firstDow; i++) {
+                  cells.push(<div key={`b-${i}`} />);
+                }
+                for (let d = 1; d <= daysInMonth; d++) {
+                  const isFuture =
+                    dayMonth.year === currentYear &&
+                    dayMonth.month === currentMonth &&
+                    d > currentDay;
+                  const isSelected =
+                    value?.year === dayMonth.year &&
+                    value?.month === dayMonth.month &&
+                    value?.day === d;
+                  const isToday =
+                    dayMonth.year === currentYear &&
+                    dayMonth.month === currentMonth &&
+                    d === currentDay;
+                  cells.push(
+                    <button
+                      key={d}
+                      type="button"
+                      disabled={isFuture}
+                      onClick={() => {
+                        onPick(dayMonth.year, dayMonth.month, d);
+                        setOpen(false);
+                      }}
+                      data-testid={`pick-day-${d}`}
+                      className={cn(
+                        "rounded-md text-xs py-1.5 transition-colors border",
+                        isSelected
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : isToday
+                          ? "border-primary/40 text-foreground hover:bg-muted"
+                          : "border-transparent text-foreground hover:bg-muted",
+                        isFuture && "opacity-30 cursor-not-allowed hover:bg-transparent",
+                      )}
+                    >
+                      {d}
+                    </button>,
+                  );
+                }
+                return cells;
+              })()}
+            </div>
+            {/* Footer: commit "whole month" without picking a specific day. */}
+            <div className="mt-3 pt-3 border-t border-border">
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-full"
                 onClick={() => {
-                  onPick(viewYear, idx);
+                  onPick(dayMonth.year, dayMonth.month);
                   setOpen(false);
                 }}
-                data-testid={`pick-month-${idx}`}
-                className={cn(
-                  "rounded-md text-sm py-2 transition-colors border",
-                  isSelected
-                    ? "bg-primary text-primary-foreground border-primary"
-                    : isCurrent
-                    ? "border-primary/40 text-foreground hover:bg-muted"
-                    : "border-transparent text-foreground hover:bg-muted",
-                  isFuture && "opacity-40 cursor-not-allowed hover:bg-transparent",
-                )}
+                data-testid="pick-whole-month"
               >
-                {label}
-              </button>
-            );
-          })}
-        </div>
+                Whole month
+              </Button>
+            </div>
+          </>
+        )}
       </PopoverContent>
     </Popover>
   );
