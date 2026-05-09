@@ -714,31 +714,6 @@ export default function HomePage() {
               {isLoading ? "—" : <Money n={summary.yourCut} />}
             </div>
 
-            <div className="pt-4 mt-4 border-t grid grid-cols-2 gap-4">
-              <div>
-                <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  Annual premium
-                </div>
-                <div className={cn(
-                  "text-lg font-semibold tabular-nums mt-1",
-                  numCls(summary.netPremium, "text-blue-700 dark:text-blue-400"),
-                )}>
-                  <Money n={summary.netPremium} />
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  × {summary.commissionPercent}%
-                </div>
-                <div className={cn(
-                  "text-lg font-semibold tabular-nums mt-1",
-                  numCls(summary.yourCut, "text-emerald-700 dark:text-emerald-300"),
-                )}>
-                  <Money n={summary.yourCut} />
-                </div>
-              </div>
-            </div>
-
         </div>
       </div>
 
