@@ -352,7 +352,7 @@ export default function HomePage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Tile
           label="Policies Delivered"
-          sub={<><span className="text-emerald-700 dark:text-emerald-300 font-semibold"><Money n={summary.soldPremium} /></span> {`premium ${windowSubLabel}`}</>}
+          sub={<><span className="text-emerald-700 dark:text-emerald-300 font-semibold"><Money n={summary.soldPremium} /></span> premium</>}
           value={String(summary.soldCount)}
           accent="emerald"
           Icon={TrendingUp}
@@ -1171,14 +1171,6 @@ function LeadSpendCard() {
               </Button>
             )}
           </div>
-          <p className="text-xs text-muted-foreground mb-3">
-            {period === "day"
-              ? "Today's share of this week's lead spend (weekly total ÷ 7)."
-              : period === "week"
-              ? "What you spent acquiring leads this week (Mon–Sun)."
-              : "Sum of weekly spend records overlapping this month."}
-            {" "}You enter the totals weekly — daily/monthly are calculated.
-          </p>
           {editingSpend ? (
             <div className="space-y-3 mb-3">
               {/* Week picker — agent can record spend for past or
