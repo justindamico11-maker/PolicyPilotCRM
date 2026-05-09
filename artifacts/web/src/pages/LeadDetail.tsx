@@ -1414,7 +1414,7 @@ export default function LeadDetail({
           <div className="flex items-center gap-2 mb-2">
             <Label className="text-xs font-bold text-foreground flex items-center gap-1 m-0">
               <StickyNote className="w-3 h-3" />
-              Add a note
+              Notes
             </Label>
           </div>
           <MentionTextarea
