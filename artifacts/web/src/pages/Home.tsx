@@ -277,89 +277,64 @@ export default function HomePage() {
   return (
     <ActivityProvider>
     <div className="p-6 max-w-7xl mx-auto space-y-6">
-      {/* Page header — PolicyPilot logo + name moved into the sidebar
-          per user request, so this row only carries the period picker. */}
-      <div className="flex items-center justify-end gap-4 flex-wrap">
-        {/* Top-right cluster: period picker. (The global lead search
-            now lives in the app-wide top bar in Layout, so it appears
-            on every tab.) */}
-        <div className="flex items-center gap-2 flex-wrap">
-          {/* Period dropdown — only meaningful in live mode. While a
-              historical month is picked we render a stepper instead so
-              the agent's mental model stays consistent. */}
-          {!pickedMonth ? (
-            <Select value={period} onValueChange={(v) => setPeriod(v as Period)}>
-              <SelectTrigger className="w-40" data-testid="period-select">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="day">Today</SelectItem>
-                <SelectItem value="week">This Week</SelectItem>
-                <SelectItem value="month">This Month</SelectItem>
-              </SelectContent>
-            </Select>
-          ) : (
-            <div className="flex items-center gap-1 rounded-md border bg-card">
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-8 w-8 p-0"
-                onClick={() => stepMonth(-1)}
-                aria-label="Previous month"
-                data-testid="prev-month"
-              >
-                <ChevronLeft className="w-4 h-4" />
+      {/* Period picker — used to live in its own page header row;
+          now passed into the Phone Calls tile so it sits in the
+          tile's top-right corner where the appt set rate used to be. */}
+      {(() => {
+        const periodPicker = (
+          <div className="flex items-center gap-2 flex-wrap justify-end">
+            {!pickedMonth ? (
+              <Select value={period} onValueChange={(v) => setPeriod(v as Period)}>
+                <SelectTrigger className="w-40" data-testid="period-select">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="day">Today</SelectItem>
+                  <SelectItem value="week">This Week</SelectItem>
+                  <SelectItem value="month">This Month</SelectItem>
+                </SelectContent>
+              </Select>
+            ) : (
+              <div className="flex items-center gap-1 rounded-md border bg-card">
+                <Button size="sm" variant="ghost" className="h-8 w-8 p-0" onClick={() => stepMonth(-1)} aria-label="Previous month" data-testid="prev-month">
+                  <ChevronLeft className="w-4 h-4" />
+                </Button>
+                <span className="text-sm font-medium px-2 min-w-[10ch] text-center" data-testid="active-month">
+                  {windowLabel}
+                </span>
+                <Button
+                  size="sm" variant="ghost" className="h-8 w-8 p-0"
+                  onClick={() => stepMonth(1)}
+                  aria-label="Next month"
+                  disabled={(() => {
+                    const next = new Date(pickedMonth.year, pickedMonth.month + 1, 1);
+                    const thisMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+                    return next > thisMonth;
+                  })()}
+                  data-testid="next-month"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </Button>
+              </div>
+            )}
+            <MonthPickerPopover
+              value={pickedMonth}
+              onPick={(year, month) => setPickedMonth({ year, month })}
+            />
+            {pickedMonth && (
+              <Button size="sm" variant="outline" onClick={() => setPickedMonth(null)} data-testid="back-to-live">
+                Back to live
               </Button>
-              <span className="text-sm font-medium px-2 min-w-[10ch] text-center" data-testid="active-month">
-                {windowLabel}
-              </span>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-8 w-8 p-0"
-                onClick={() => stepMonth(1)}
-                aria-label="Next month"
-                disabled={(() => {
-                  // Don't let the user step into the future.
-                  const next = new Date(pickedMonth.year, pickedMonth.month + 1, 1);
-                  const thisMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-                  return next > thisMonth;
-                })()}
-                data-testid="next-month"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </Button>
-            </div>
-          )}
-
-          {/* Calendar popover — picks any month from the past few years.
-              Closes on selection. Re-opening shows the most recently
-              picked month so the agent can fine-tune. */}
-          <MonthPickerPopover
-            value={pickedMonth}
-            onPick={(year, month) => setPickedMonth({ year, month })}
+            )}
+          </div>
+        );
+        return (
+          <OutreachCallsCard
+            apptSetRate={summary.apptSetRate}
+            periodPicker={periodPicker}
           />
-
-          {pickedMonth && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setPickedMonth(null)}
-              data-testid="back-to-live"
-            >
-              Back to live
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {/* Visual divider between the Dashboard header and the Outreach
-          Activity section so the two read as separate areas of the
-          page rather than one long scroll. */}
-      <div className="border-t border-border/60 -mx-4 sm:-mx-6 lg:-mx-8" />
-
-      {/* Outreach Activity — full width */}
-      <OutreachCallsCard apptSetRate={summary.apptSetRate} />
+        );
+      })()}
 
       {/* Sales tiles — compact KPI row + a big "Earnings" card below
           that mirrors the Lead Spend layout (5xl/6xl headline numbers).
@@ -1098,15 +1073,18 @@ function ActivityPeriodSelect() {
 /** Phone-call breakdown card (formerly the top half of ActivitySection). */
 function OutreachCallsCard({
   apptSetRate,
+  periodPicker,
 }: {
   apptSetRate: number | null;
+  periodPicker?: React.ReactNode;
 }) {
   const { period, subTitle, calls, isLoading } = useActivity();
   return (
     <div>
       <div className="bg-card border rounded-xl p-4" data-testid="tile-calls-today">
-        {/* Header: title + total count on the left, appt set rate on the right */}
-        <div className="flex items-start justify-between mb-3">
+        {/* Header row: title + total count on the left, period picker on
+            the right (used to be the appt set rate). */}
+        <div className="flex items-start justify-between mb-2 gap-4">
           <div className="flex items-center gap-2">
             <PhoneCall className="w-4 h-4 text-blue-600 dark:text-blue-300 shrink-0" />
             <div className="flex items-baseline gap-2">
@@ -1119,13 +1097,15 @@ function OutreachCallsCard({
               </span>
             </div>
           </div>
-          {/* Appt set rate — top-right stat block */}
-          <div className="text-right shrink-0 ml-4">
-            <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Appt Set Rate</div>
-            <div className="text-lg font-bold text-violet-700 dark:text-violet-300 tabular-nums leading-tight">
-              {apptSetRate !== null ? `${apptSetRate.toFixed(1)}%` : "—"}
-            </div>
-          </div>
+          {periodPicker && <div className="shrink-0">{periodPicker}</div>}
+        </div>
+        {/* Appt set rate — sits right under the "Phone Calls — Today"
+            header line per user request. */}
+        <div className="flex items-baseline gap-2 mb-3 pl-6">
+          <span className="text-[11px] uppercase tracking-wide text-muted-foreground">Appt Set Rate</span>
+          <span className="text-lg font-bold text-violet-700 dark:text-violet-300 tabular-nums leading-tight">
+            {apptSetRate !== null ? `${apptSetRate.toFixed(1)}%` : "—"}
+          </span>
         </div>
         {/* Call outcome chips */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
