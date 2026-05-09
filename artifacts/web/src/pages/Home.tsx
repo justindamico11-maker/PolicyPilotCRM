@@ -413,7 +413,7 @@ export default function HomePage() {
               : `Sold premium ${windowSubLabel}.`}
           </p>
           <div
-            className="text-5xl md:text-6xl font-bold text-indigo-700 dark:text-indigo-300 tabular-nums tracking-tight"
+            className="text-5xl md:text-6xl font-bold text-indigo-800 dark:text-indigo-300 tabular-nums tracking-tight"
             data-testid="tile-net-amount"
           >
             {isLoading ? "—" : <Money n={summary.netPremium} />}
@@ -427,7 +427,7 @@ export default function HomePage() {
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
                 Sold premium
               </div>
-              <div className="text-lg font-semibold tabular-nums text-indigo-700 dark:text-indigo-300 mt-1">
+              <div className="text-lg font-semibold tabular-nums text-indigo-800 dark:text-indigo-300 mt-1">
                 <Money n={summary.soldPremium} />
               </div>
             </div>
@@ -435,7 +435,7 @@ export default function HomePage() {
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
                 Avg policy
               </div>
-              <div className="text-lg font-semibold tabular-nums text-indigo-700 dark:text-indigo-300 mt-1">
+              <div className="text-lg font-semibold tabular-nums text-indigo-800 dark:text-indigo-300 mt-1">
                 <Money n={summary.avgPremium ?? 0} />
               </div>
             </div>
@@ -509,7 +509,7 @@ export default function HomePage() {
                 <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
                   Annual premium
                 </div>
-                <div className="text-lg font-semibold tabular-nums text-indigo-700 dark:text-indigo-300 mt-1">
+                <div className="text-lg font-semibold tabular-nums text-indigo-800 dark:text-indigo-300 mt-1">
                   <Money n={summary.netPremium} />
                 </div>
               </div>
@@ -1380,7 +1380,7 @@ type CallTone = "emerald" | "indigo" | "amber" | "slate" | "rose" | "sky" | "mut
 // the chips don't read as bright white squares on a dark background.
 const CALL_TONE: Record<CallTone, { text: string; bg: string }> = {
   emerald: { text: "text-emerald-700 dark:text-emerald-300", bg: "bg-emerald-50 dark:bg-emerald-500/15" },
-  indigo:  { text: "text-indigo-700 dark:text-indigo-300",   bg: "bg-indigo-50 dark:bg-indigo-500/15"   },
+  indigo:  { text: "text-indigo-800 dark:text-indigo-300",   bg: "bg-indigo-50 dark:bg-indigo-500/15"   },
   amber:   { text: "text-amber-700 dark:text-amber-300",     bg: "bg-amber-50 dark:bg-amber-500/15"     },
   slate:   { text: "text-slate-600 dark:text-slate-300",     bg: "bg-slate-50 dark:bg-slate-500/15"     },
   rose:    { text: "text-rose-700 dark:text-rose-300",       bg: "bg-rose-50 dark:bg-rose-500/15"       },
