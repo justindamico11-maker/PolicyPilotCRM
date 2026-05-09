@@ -859,7 +859,18 @@ export default function LeadDetail({
         ) : (
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-2xl font-bold text-foreground">{lead.name}</h1>
+              {/* The lead name itself is the edit affordance — click it
+                  to drop into the inline editor (replaces the old
+                  separate "Edit" button in the top-right column). */}
+              <button
+                type="button"
+                onClick={startEdit}
+                className="text-2xl font-bold text-foreground text-left hover:underline underline-offset-4 decoration-2 decoration-violet-500/60 cursor-pointer"
+                title="Edit lead"
+                data-testid="lead-name-edit"
+              >
+                {lead.name}
+              </button>
               {/* Note: the Fresh / Aged label dropdown used to live here.
                   Removed per agent preference — freshness is now set once
                   at import time (the label assigned when the lead was
@@ -1134,24 +1145,7 @@ export default function LeadDetail({
                 {updateMut.isPending ? "Saving..." : "Save"}
               </Button>
             </>
-          ) : (
-            <div className="flex flex-col items-stretch gap-1">
-              <Button variant="outline" size="sm" onClick={startEdit} data-testid="button-edit-lead">
-                <Pencil className="w-4 h-4 mr-1" />
-                Edit
-              </Button>
-              <button
-                type="button"
-                onClick={doAiCall}
-                disabled={!!draft}
-                className="inline-flex items-center justify-center gap-1 text-[10px] font-medium text-violet-600 dark:text-violet-300 hover:underline underline-offset-2 disabled:opacity-50"
-                data-testid="button-ai-live-script"
-              >
-                <Sparkles className="w-3 h-3" />
-                AI Live Script
-              </button>
-            </div>
-          )}
+          ) : null}
         </div>
         </div>{/* end header flex */}
 
@@ -1261,6 +1255,13 @@ export default function LeadDetail({
             <Select
               value=""
               onValueChange={(id) => {
+                // Special pseudo-script: the AI Live Script toggle. Picking
+                // it opens the AI call picker (same handler as the old
+                // dedicated button in the top-right column).
+                if (id === "__ai_live__") {
+                  doAiCall();
+                  return;
+                }
                 const found = allScripts.find((s) => s.id === id);
                 if (found) setViewingScript(found);
               }}
@@ -1278,6 +1279,21 @@ export default function LeadDetail({
                 />
               </SelectTrigger>
               <SelectContent className="max-h-[60vh]">
+                {/* AI Live Script — pinned to the top so the agent can
+                    flip on the live coach right from the same dropdown
+                    they pick a script from. */}
+                <SelectGroup>
+                  <SelectItem
+                    value="__ai_live__"
+                    disabled={!!draft}
+                    data-testid="select-script-ai-live"
+                  >
+                    <span className="inline-flex items-center gap-1.5 text-violet-600 dark:text-violet-300 font-semibold">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      AI Live Script
+                    </span>
+                  </SelectItem>
+                </SelectGroup>
                 {primaryGroup.items.length > 0 && (
                   <SelectGroup>
                     <SelectLabel className="text-[10px] uppercase tracking-wide text-muted-foreground">
