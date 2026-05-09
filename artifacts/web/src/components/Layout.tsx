@@ -84,12 +84,13 @@ function LeadOverlayDialog() {
   const { leadId, closeLead } = useLeadOverlay();
   return (
     <Dialog open={!!leadId} onOpenChange={(o) => { if (!o) closeLead(); }}>
-      {/* Mirrors the Pipeline → lead profile page: same muted page
-          background, same max-w-2xl content column. The dialog itself
-          is sized a touch wider so the muted area extends around the
-          content card the way the full page does. */}
+      {/* Mirrors the Pipeline → lead profile page exactly: dialog
+          spans the whole viewport so the scrollbar lands at the
+          right edge (just like the page version) and the muted
+          background fills the screen. The inner LeadDetail keeps
+          its max-w-2xl content column centered. */}
       <DialogContent
-        className="max-w-3xl w-[95vw] max-h-[92vh] overflow-y-auto p-0 gap-0 bg-muted/40 dark:bg-background border-0"
+        className="!max-w-none !w-screen !h-screen !max-h-screen overflow-y-auto p-0 gap-0 bg-muted/40 dark:bg-background border-0 rounded-none translate-x-[-50%] translate-y-[-50%]"
         data-testid="lead-overlay-dialog"
       >
         {/* Visually hidden title for a11y — LeadDetail renders its own
