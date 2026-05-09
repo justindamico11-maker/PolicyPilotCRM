@@ -703,13 +703,11 @@ export default function HomePage() {
           </div>
 
           {summary.recentSold.length === 0 ? (
-            <div className="py-12 text-center text-sm text-muted-foreground">
-              {isLoading
-                ? "Loading…"
-                : pickedMonth
-                ? `No leads marked sold or cancelled in ${windowLabel}.`
-                : `No leads marked sold ${windowSubLabel} yet. Open a lead and tap "Mark Sold" to start tracking.`}
-            </div>
+            isLoading ? (
+              <div className="py-12 text-center text-sm text-muted-foreground">
+                Loading…
+              </div>
+            ) : null
           ) : (
             <ul className="divide-y">
               {summary.recentSold.map((entry) => (
