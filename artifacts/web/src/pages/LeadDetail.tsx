@@ -963,41 +963,11 @@ export default function LeadDetail({
                 }
               }
 
-              return (
-                <div
-                  className="mt-2 flex flex-wrap items-center gap-1.5"
-                  data-testid="lead-policy-summary"
-                >
-                  {carrier && (
-                    <span
-                      className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900 px-2.5 py-0.5 text-xs font-semibold"
-                      data-testid="lead-carrier-pill"
-                    >
-                      <Shield className="w-3 h-3" />
-                      {carrier}
-                      {product ? <span className="opacity-70">· {product}</span> : null}
-                    </span>
-                  )}
-                  {premium && (
-                    <span
-                      className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900 px-2.5 py-0.5 text-xs font-semibold"
-                      data-testid="lead-premium-pill"
-                    >
-                      <DollarSign className="w-3 h-3" />
-                      {premium}<span className="opacity-70">/yr</span>
-                    </span>
-                  )}
-                  {appDateLabel && (
-                    <span
-                      className="inline-flex items-center gap-1 rounded-full bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-900 px-2.5 py-0.5 text-xs font-semibold"
-                      data-testid="lead-appdate-pill"
-                    >
-                      <CalendarIcon className="w-3 h-3" />
-                      Applied {appDateLabel}
-                    </span>
-                  )}
-                </div>
-              );
+              // Pills moved to the top-right column (next to Edit / AI
+              // Live Script) so the policy details sit in their own
+              // stacked block instead of wrapping under the lead name.
+              void carrier; void appDateLabel; void premium; void product;
+              return null;
             })()}
             {/* Lead-age line: shows when this lead first landed in the CRM,
                 plus a plain-English "X days ago" so the agent can tell at a
@@ -1078,13 +1048,13 @@ export default function LeadDetail({
               : appDateRaw;
           }
 
-          // Carrier / premium / applied date are intentionally shown only
-          // as pills under the name; this column just covers state + age.
-          if (!stateAbbr && age == null) return null;
+          const product = (lead as { productType?: string | null }).productType?.trim() ?? "";
+
+          if (!stateAbbr && age == null && !carrier && !premium && !appDateLabel) return null;
 
           return (
             <div
-              className="hidden sm:flex flex-col items-end gap-0.5 text-xs flex-shrink-0 mr-1"
+              className="hidden sm:flex flex-col items-end gap-1.5 text-xs flex-shrink-0 mr-1"
               data-testid="lead-quickinfo"
             >
               {stateAbbr && (
@@ -1098,6 +1068,34 @@ export default function LeadDetail({
                   <span className="text-muted-foreground">Age </span>
                   <span className="font-semibold">{age}</span>
                 </div>
+              )}
+              {carrier && (
+                <span
+                  className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900 px-2.5 py-0.5 text-xs font-semibold"
+                  data-testid="lead-carrier-pill"
+                >
+                  <Shield className="w-3 h-3" />
+                  {carrier}
+                  {product ? <span className="opacity-70">· {product}</span> : null}
+                </span>
+              )}
+              {premium && (
+                <span
+                  className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900 px-2.5 py-0.5 text-xs font-semibold"
+                  data-testid="lead-premium-pill"
+                >
+                  <DollarSign className="w-3 h-3" />
+                  {premium}<span className="opacity-70">/yr</span>
+                </span>
+              )}
+              {appDateLabel && (
+                <span
+                  className="inline-flex items-center gap-1 rounded-full bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-900 px-2.5 py-0.5 text-xs font-semibold"
+                  data-testid="lead-appdate-pill"
+                >
+                  <CalendarIcon className="w-3 h-3" />
+                  Applied {appDateLabel}
+                </span>
               )}
             </div>
           );
