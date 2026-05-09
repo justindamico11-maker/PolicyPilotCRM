@@ -888,6 +888,51 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
         <SaveButton keys={FIELDS.customer} />
       </Section>
 
+      {/* Policy Information — sits directly under Customer Details so
+          the agent reads name → policy in one glance. The lead's
+          current carriers (formerly a separate "Current Insurance"
+          section) are folded in at the top of this section. */}
+      <Section
+        title="Policy Information"
+        icon={FileText}
+        filledCount={filledCount(FIELDS.policy)}
+        totalCount={FIELDS.policy.length}
+        defaultOpen={!hasAnyData || filledCount(FIELDS.policy) > 0}
+      >
+        <div className="mb-5">
+          <Label className="text-xs text-muted-foreground mb-2 block">
+            Current carriers on file
+          </Label>
+          <InsurancePoliciesList leadId={leadId} />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Field label="Policy Number">{textInput("policyNumber")}</Field>
+          <Field label="Carrier">{textInput("carrier", "e.g., MetLife")}</Field>
+          <Field label="Product Type">
+            {selectField("productType", [
+                "Term Life",
+                "Whole Life",
+                "Universal Life",
+                "Indexed Universal Life",
+                "Variable Life",
+                "Final Expense",
+                "Mortgage Protection",
+                "Accidental Death",
+                "Other",
+              ])}
+          </Field>
+          <Field label="Coverage Amount">{textInput("coverageAmount", "$0")}</Field>
+          <Field label="Premium Amount">{textInput("premiumAmount", "$0")}</Field>
+          <Field label="Premium Frequency">
+            {selectField("premiumFrequency", ["Monthly", "Quarterly", "Semi-Annual", "Annual", "Single Pay"])}
+          </Field>
+          <Field label="Application Date">{dateInput("applicationDate")}</Field>
+          <Field label="Effective Date">{dateInput("effectiveDate")}</Field>
+          <Field label="Expiration Date">{dateInput("expirationDate")}</Field>
+        </div>
+        <SaveButton keys={FIELDS.policy} />
+      </Section>
+
       {/* Beneficiary */}
       <Section
         title="Beneficiary"
@@ -946,53 +991,6 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
           </Field>
         </div>
         <SaveButton keys={FIELDS.driversLicense} />
-      </Section>
-
-      {/* Current Insurance — multi-carrier list stored in its own
-          table so the agent can track every policy the lead has. */}
-      <Section
-        title="Current Insurance"
-        icon={ShieldCheck}
-        filledCount={0}
-        totalCount={0}
-        defaultOpen
-      >
-        <InsurancePoliciesList leadId={leadId} />
-      </Section>
-
-      {/* Policy Info */}
-      <Section
-        title="Policy Information"
-        icon={FileText}
-        filledCount={filledCount(FIELDS.policy)}
-        totalCount={FIELDS.policy.length}
-      >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="Policy Number">{textInput("policyNumber")}</Field>
-          <Field label="Carrier">{textInput("carrier", "e.g., MetLife")}</Field>
-          <Field label="Product Type">
-            {selectField("productType", [
-                "Term Life",
-                "Whole Life",
-                "Universal Life",
-                "Indexed Universal Life",
-                "Variable Life",
-                "Final Expense",
-                "Mortgage Protection",
-                "Accidental Death",
-                "Other",
-              ])}
-          </Field>
-          <Field label="Coverage Amount">{textInput("coverageAmount", "$0")}</Field>
-          <Field label="Premium Amount">{textInput("premiumAmount", "$0")}</Field>
-          <Field label="Premium Frequency">
-            {selectField("premiumFrequency", ["Monthly", "Quarterly", "Semi-Annual", "Annual", "Single Pay"])}
-          </Field>
-          <Field label="Application Date">{dateInput("applicationDate")}</Field>
-          <Field label="Effective Date">{dateInput("effectiveDate")}</Field>
-          <Field label="Expiration Date">{dateInput("expirationDate")}</Field>
-        </div>
-        <SaveButton keys={FIELDS.policy} />
       </Section>
 
       {/* Health & Medical */}
