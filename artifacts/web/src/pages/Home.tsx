@@ -397,9 +397,6 @@ export default function HomePage() {
                 Annual Premium
               </h2>
             </div>
-            <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
-              Tap for details
-            </span>
           </div>
           <p className="text-xs text-muted-foreground mb-3">
             {summary.cancelledPremium > 0
@@ -491,28 +488,44 @@ export default function HomePage() {
                 </span>
               </span>
             </div>
-            <p className="text-xs text-muted-foreground mb-3">
-              Your share of every annual premium dollar {windowSubLabel}.
-            </p>
             <div
-              className="text-5xl md:text-6xl font-bold text-foreground tabular-nums tracking-tight"
+              className="text-5xl md:text-6xl font-bold text-foreground tabular-nums tracking-tight mt-2"
               data-testid="tile-cut-amount"
             >
               {isLoading ? "—" : fmtMoney(summary.yourCut)}
             </div>
 
-            {/* Inline commission editor. Compact single-row layout so
-                it doesn't dominate the card — the headline chip carries
-                the prominent percentage now. All buttons stopPropagation
-                so clicks here don't open the breakdown dialog. */}
+            <div className="pt-4 mt-4 border-t grid grid-cols-2 gap-4">
+              <div>
+                <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                  Annual premium
+                </div>
+                <div className="text-lg font-semibold tabular-nums text-foreground mt-1">
+                  {fmtMoney(summary.netPremium)}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                  × {summary.commissionPercent}%
+                </div>
+                <div className="text-lg font-semibold tabular-nums text-amber-700 dark:text-amber-300 mt-1">
+                  {fmtMoney(summary.yourCut)}
+                </div>
+              </div>
+            </div>
+
+            {/* Inline commission editor — pencil icon (no text) parked
+                bottom-right of the tile. Expands to a small inline
+                input + save/cancel when clicked. All handlers
+                stopPropagation so clicks here don't open the
+                breakdown dialog behind the tile. */}
             <div
-              className="mt-3 flex items-center gap-2 text-xs text-muted-foreground"
+              className="mt-3 flex items-center justify-end gap-2"
               onClick={(e) => e.stopPropagation()}
               onKeyDown={(e) => e.stopPropagation()}
             >
               {editingPct ? (
                 <>
-                  <span className="uppercase tracking-wide text-[10px]">Rate</span>
                   <div className="relative w-20">
                     <Input
                       type="number"
@@ -533,10 +546,7 @@ export default function HomePage() {
                   <Button
                     size="icon"
                     className="h-7 w-7"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      savePct();
-                    }}
+                    onClick={(e) => { e.stopPropagation(); savePct(); }}
                     disabled={savingPct}
                     data-testid="commission-save"
                   >
@@ -559,36 +569,14 @@ export default function HomePage() {
               ) : (
                 <button
                   type="button"
-                  className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setEditingPct(true);
-                  }}
+                  aria-label="Edit commission rate"
+                  className="inline-flex items-center justify-center w-7 h-7 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                  onClick={(e) => { e.stopPropagation(); setEditingPct(true); }}
                   data-testid="commission-edit"
                 >
-                  <Pencil className="w-3 h-3" />
-                  Edit commission rate
+                  <Pencil className="w-3.5 h-3.5" />
                 </button>
               )}
-            </div>
-
-            <div className="pt-4 mt-4 border-t grid grid-cols-2 gap-4">
-              <div>
-                <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  Annual premium
-                </div>
-                <div className="text-lg font-semibold tabular-nums text-foreground mt-1">
-                  {fmtMoney(summary.netPremium)}
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  × {summary.commissionPercent}%
-                </div>
-                <div className="text-lg font-semibold tabular-nums text-amber-700 dark:text-amber-300 mt-1">
-                  {fmtMoney(summary.yourCut)}
-                </div>
-              </div>
             </div>
         </div>
       </div>
