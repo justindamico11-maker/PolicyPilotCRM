@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/select";
 import { Calendar } from "@/components/ui/calendar";
 import { TimePicker } from "@/components/DatePicker";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { createLeadTask, type LeadTaskKind } from "@/lib/api-lead-tasks";
 import { searchUsers, type UserProfile } from "@/lib/api-users";
@@ -155,8 +155,8 @@ export default function LeadSchedulePopover({
   const filteredSuggestions = teamSuggestions.filter((u) => !taggedIds.has(u.id));
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
         <Button
           type="button"
           size="sm"
@@ -167,8 +167,8 @@ export default function LeadSchedulePopover({
         >
           <CalendarPlus className="w-5 h-5" />
         </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-[26rem] p-3">
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md p-4">
         {step === "menu" && (
           <div className="space-y-1">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground px-1 pb-1">
@@ -391,7 +391,7 @@ export default function LeadSchedulePopover({
             </div>
           </div>
         )}
-      </PopoverContent>
-    </Popover>
+      </DialogContent>
+    </Dialog>
   );
 }

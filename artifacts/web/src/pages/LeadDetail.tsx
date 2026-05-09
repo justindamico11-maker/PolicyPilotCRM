@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { useParams, useLocation } from "wouter";
-import { ArrowLeft, Phone, MessageSquare, Calendar, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles, Clock, Pencil, Check, CheckCircle2, XCircle, Loader2, Tag, FileText, Maximize2, ChevronRight, Activity as ActivityIcon, Shield, DollarSign } from "lucide-react";
+import { ArrowLeft, Phone, MessageSquare, Calendar as CalendarIcon, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles, Clock, Pencil, Check, CheckCircle2, XCircle, Loader2, Tag, FileText, Maximize2, ChevronRight, Activity as ActivityIcon, Shield, DollarSign } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
@@ -972,7 +973,7 @@ export default function LeadDetail({
                       className="inline-flex items-center gap-1 rounded-full bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-900 px-2.5 py-0.5 text-xs font-semibold"
                       data-testid="lead-appdate-pill"
                     >
-                      <Calendar className="w-3 h-3" />
+                      <CalendarIcon className="w-3 h-3" />
                       Applied {appDateLabel}
                     </span>
                   )}
@@ -1001,7 +1002,7 @@ export default function LeadDetail({
                   className="text-xs text-muted-foreground/80 mt-1 flex items-center gap-1.5"
                   data-testid="lead-created-at"
                 >
-                  <Calendar className="w-3 h-3" />
+                  <CalendarIcon className="w-3 h-3" />
                   Lead added {dateStr} · {ageLabel}
                 </p>
               );
@@ -1198,7 +1199,7 @@ export default function LeadDetail({
             className="flex-1 hover:bg-blue-600 hover:text-white hover:border-blue-600 dark:hover:bg-blue-600 dark:hover:border-blue-600"
             disabled={!!draft}
           >
-            <Calendar className="w-4 h-4 mr-2" />
+            <CalendarIcon className="w-4 h-4 mr-2" />
             Schedule
           </Button>
         </div>
@@ -1442,7 +1443,7 @@ export default function LeadDetail({
                   data-testid={`pinned-appointment-${a.id}`}
                 >
                   <div className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-300">
-                    <Calendar className="w-4 h-4" />
+                    <CalendarIcon className="w-4 h-4" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-foreground flex items-center gap-2 flex-wrap">
@@ -1730,7 +1731,7 @@ export default function LeadDetail({
                     data-testid={`activity-appointment-set-${entry.id}`}
                   >
                     <div className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-300">
-                      <Calendar className="w-4 h-4" />
+                      <CalendarIcon className="w-4 h-4" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-foreground">
@@ -2174,23 +2175,29 @@ export default function LeadDetail({
         </DialogContent>
       </Dialog>
 
-      {/* Appointment dialog */}
+      {/* Appointment dialog — uses a full inline calendar (matches the
+          follow-up reminder picker) so the agent can see the whole month
+          at once instead of opening a tiny date popover. */}
       <Dialog open={apptOpen} onOpenChange={setApptOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-md p-4 max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Schedule Appointment</DialogTitle></DialogHeader>
           <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label className="text-xs text-muted-foreground mb-1 block">Date *</Label>
-                <DatePicker
-                  value={apptDateOnly}
-                  onChange={setApptDateOnly}
-                  placeholder="Pick a date"
-                  data-testid="input-appt-date"
-                />
-              </div>
-              <div>
-                <Label className="text-xs text-muted-foreground mb-1 block">Time *</Label>
+            <div className="rounded-md border border-border w-full [&_table]:w-full [&_.rdp]:w-full [&_.rdp-month]:w-full [&_.rdp-table]:w-full [&_.rdp-cell]:p-0 [&_.rdp-day]:w-full [&_.rdp-day]:h-9">
+              <Calendar
+                mode="single"
+                selected={apptDateOnly ? new Date(`${apptDateOnly}T00:00:00`) : undefined}
+                onSelect={(d) => {
+                  if (!d) { setApptDateOnly(""); return; }
+                  const pad = (n: number) => String(n).padStart(2, "0");
+                  setApptDateOnly(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
+                }}
+                initialFocus
+                className="w-full p-2"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <Label className="text-xs text-muted-foreground flex-shrink-0">Time *</Label>
+              <div className="flex-1">
                 <TimePicker
                   value={apptTimeOnly}
                   onChange={setApptTimeOnly}
@@ -2216,7 +2223,7 @@ export default function LeadDetail({
             </div>
             <div>
               <Label className="text-xs text-muted-foreground mb-1 block">Notes</Label>
-              <Textarea rows={2} value={apptNotes} onChange={e => setApptNotes(e.target.value)} placeholder="Meeting notes..." />
+              <Textarea rows={3} value={apptNotes} onChange={e => setApptNotes(e.target.value)} placeholder="Meeting notes..." />
             </div>
           </div>
           <DialogFooter>
