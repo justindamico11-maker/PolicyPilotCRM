@@ -447,7 +447,7 @@ export default function HomePage() {
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
                 Avg policy
               </div>
-              <div className="text-lg font-semibold tabular-nums text-violet-700 dark:text-violet-400 mt-1">
+              <div className="text-lg font-semibold tabular-nums text-yellow-500 dark:text-yellow-400 mt-1">
                 <Money n={summary.avgPremium ?? 0} />
               </div>
             </div>
