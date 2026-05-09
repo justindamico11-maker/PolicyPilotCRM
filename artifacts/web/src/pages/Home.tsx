@@ -514,12 +514,15 @@ export default function HomePage() {
           valueClassName={numCls(summary.cancelledCount, "text-red-600 dark:text-red-400")}
           bottomStats={[
             {
-              label: "Cancel rate",
+              // Retention rate — share of closed deals that stuck (i.e.
+              // didn't cancel). Higher is better, so it reads as a
+              // positive counterweight inside the Cancellations tile.
+              label: "Retention rate",
               value: (summary.soldCount + summary.cancelledCount) > 0
-                ? `${Math.round((summary.cancelledCount / (summary.soldCount + summary.cancelledCount)) * 100)}%`
+                ? `${Math.round((summary.soldCount / (summary.soldCount + summary.cancelledCount)) * 100)}%`
                 : "0%",
               n: (summary.soldCount + summary.cancelledCount) > 0
-                ? Math.round((summary.cancelledCount / (summary.soldCount + summary.cancelledCount)) * 100)
+                ? Math.round((summary.soldCount / (summary.soldCount + summary.cancelledCount)) * 100)
                 : 0,
             },
           ]}
