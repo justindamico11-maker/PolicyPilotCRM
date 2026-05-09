@@ -230,8 +230,28 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             const { href, label, icon: Icon } = PINNED_TOP;
             const active = location.startsWith("/time-clock");
             return (
+              <Link href={href} className={cn(
+                  "group flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors",
+                  active
+                    ? "bg-sidebar-primary/15 text-sidebar-foreground font-medium"
+                    : "text-sidebar-foreground/65 hover:text-sidebar-foreground hover:bg-sidebar-accent/60"
+                )}>
+                <Icon className={cn(
+                  "w-4 h-4 flex-shrink-0 transition-colors",
+                  active ? "text-sidebar-primary" : "text-sidebar-foreground/50 group-hover:text-sidebar-foreground/80"
+                )} />
+                <span className="flex-1">{label}</span>
+              </Link>
+            );
+          })()}
+          {/* Dashboard is pinned — never draggable. Notification bell
+              sits inline on the right side of this row. */}
+          {(() => {
+            const { href, label, icon: Icon } = PINNED;
+            const active = location === "/";
+            return (
               <div className="flex items-center gap-1">
-                <Link href={href} className={cn(
+                <Link href={href} data-tour="nav-dashboard" className={cn(
                     "group flex flex-1 items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors",
                     active
                       ? "bg-sidebar-primary/15 text-sidebar-foreground font-medium"
@@ -245,25 +265,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 </Link>
                 <NotificationBell />
               </div>
-            );
-          })()}
-          {/* Dashboard is pinned — never draggable. */}
-          {(() => {
-            const { href, label, icon: Icon } = PINNED;
-            const active = location === "/";
-            return (
-              <Link href={href} data-tour="nav-dashboard" className={cn(
-                  "group flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors",
-                  active
-                    ? "bg-sidebar-primary/15 text-sidebar-foreground font-medium"
-                    : "text-sidebar-foreground/65 hover:text-sidebar-foreground hover:bg-sidebar-accent/60"
-                )}>
-                <Icon className={cn(
-                  "w-4 h-4 flex-shrink-0 transition-colors",
-                  active ? "text-sidebar-primary" : "text-sidebar-foreground/50 group-hover:text-sidebar-foreground/80"
-                )} />
-                <span className="flex-1">{label}</span>
-              </Link>
             );
           })()}
           {/* Reorderable items — grips and dragging only enabled in

@@ -84,12 +84,12 @@ export default function NotificationBell() {
         aria-label={hasUnread ? `${unreadCount} unread notifications` : "Notifications"}
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          "relative w-7 h-7 rounded-md flex items-center justify-center transition-colors",
+          "relative w-8 h-8 rounded-md flex items-center justify-center transition-colors",
           "text-violet-400 hover:text-violet-300 hover:bg-violet-500/15",
           open && "text-violet-300 bg-violet-500/20",
         )}
       >
-        <Bell className="w-4 h-4" />
+        <Bell className="w-[18px] h-[18px]" />
         {hasUnread && (
           <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-[10px] font-bold text-white flex items-center justify-center leading-none">
             {unreadCount > 9 ? "9+" : unreadCount}
