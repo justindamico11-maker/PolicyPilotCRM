@@ -1543,7 +1543,7 @@ function Tile({
           {bottomStats.map((stat) => (
             <div key={stat.label} className="flex items-center gap-2">
               <span className="text-[11px] uppercase tracking-wide text-muted-foreground">{stat.label}</span>
-              <span className="text-sm font-semibold tabular-nums text-violet-700 dark:text-violet-300">{stat.value}</span>
+              <span className="text-lg font-bold tabular-nums text-violet-700 dark:text-violet-300 leading-tight">{stat.value}</span>
             </div>
           ))}
         </div>
