@@ -684,7 +684,7 @@ export default function HomePage() {
           Commission Rate card; that editor now lives inline inside
           the "Your Cut" tile above, so the list spans full width. */}
       <div>
-        <div className="bg-card border rounded-xl p-5">
+        <div className="bg-card rounded-xl p-5">
           <div className="flex items-center justify-between mb-3">
             <div>
               <h2 className="text-sm font-semibold text-foreground">
