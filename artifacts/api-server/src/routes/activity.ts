@@ -279,8 +279,14 @@ router.delete("/leads/:id/activity/:activityId", async (req, res) => {
       res.status(404).json({ error: "Activity not found" });
       return;
     }
-    if (row.type !== "status_change" && row.type !== "policy_status_change" && row.type !== "stage_change") {
-      res.status(400).json({ error: "Only status, stage, and policy-status rows can be deleted" });
+    if (
+      row.type !== "status_change" &&
+      row.type !== "policy_status_change" &&
+      row.type !== "stage_change" &&
+      row.type !== "call_out" &&
+      row.type !== "call_in"
+    ) {
+      res.status(400).json({ error: "This row type cannot be deleted" });
       return;
     }
 

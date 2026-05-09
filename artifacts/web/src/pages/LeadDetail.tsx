@@ -1880,11 +1880,11 @@ export default function LeadDetail({
               const iconColor = isInbound ? "text-green-600" : isCall ? "text-blue-600" : "text-accent-foreground";
               const bgColor = isInbound ? "bg-green-50 dark:bg-green-950/30" : isCall ? "bg-blue-50 dark:bg-blue-950/30" : "bg-muted/40";
               return (
-                <div key={`act-${entry.id}`} className={`flex items-start gap-3 rounded-lg p-3 ${bgColor}`}>
+                <div key={`act-${entry.id}`} className={`relative flex items-start gap-3 rounded-lg p-3 ${bgColor}`}>
                   <div className={`mt-0.5 shrink-0 ${iconColor}`}>
                     <Icon className="w-4 h-4" />
                   </div>
-                  <div className="flex-1 min-w-0">
+                  <div className="flex-1 min-w-0 pr-6">
                     <p className={`text-sm font-medium ${isInbound ? "text-green-700" : "text-foreground"}`}>
                       {label}
                       {entry.userName && !isInbound && (
@@ -1902,6 +1902,22 @@ export default function LeadDetail({
                       <CallOutcomePicker leadId={id} activityId={entry.id} current={entry.outcome} />
                     )}
                   </div>
+                  {isCall && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (confirm("Delete this call entry?")) {
+                          deleteStatusActivity.mutate(entry.id);
+                        }
+                      }}
+                      disabled={deleteStatusActivity.isPending}
+                      className="absolute top-2 right-2 inline-flex items-center justify-center w-6 h-6 rounded-full text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50"
+                      title="Delete call entry"
+                      data-testid={`button-delete-call-${entry.id}`}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               );
             })}
