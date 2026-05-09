@@ -377,6 +377,14 @@ export default function HomePage() {
           loading={isLoading}
           testId="tile-cancelled"
           onClick={() => goToSalesBreakdown("cancelled")}
+          bottomStats={[
+            {
+              label: "Cancel rate",
+              value: (summary.soldCount + summary.cancelledCount) > 0
+                ? `${Math.round((summary.cancelledCount / (summary.soldCount + summary.cancelledCount)) * 100)}%`
+                : "0%",
+            },
+          ]}
         />
       </div>
 
