@@ -1190,28 +1190,28 @@ export default function LeadDetail({
           <Button
             variant="outline"
             onClick={doCall}
-            className="flex-1 hover:bg-blue-600 hover:text-white hover:border-blue-600 dark:hover:bg-blue-600 dark:hover:border-blue-600"
+            className="flex-1 hover:bg-green-600 hover:text-white hover:border-green-600 dark:hover:bg-green-600 dark:hover:border-green-600 [&:hover_svg]:text-white"
             disabled={!!draft}
           >
-            <Phone className="w-4 h-4 mr-2" />
+            <Phone className="w-4 h-4 mr-2 text-green-600 dark:text-green-400" />
             Call
           </Button>
           <Button
             variant="outline"
             onClick={() => setSmsOpen(true)}
-            className="flex-1 hover:bg-blue-600 hover:text-white hover:border-blue-600 dark:hover:bg-blue-600 dark:hover:border-blue-600"
+            className="flex-1 hover:bg-green-600 hover:text-white hover:border-green-600 dark:hover:bg-green-600 dark:hover:border-green-600 [&:hover_svg]:text-white"
             disabled={!!draft}
           >
-            <MessageSquare className="w-4 h-4 mr-2" />
+            <MessageSquare className="w-4 h-4 mr-2 text-green-600 dark:text-green-400" />
             SMS
           </Button>
           <Button
             variant="outline"
             onClick={() => setApptOpen(true)}
-            className="flex-1 hover:bg-blue-600 hover:text-white hover:border-blue-600 dark:hover:bg-blue-600 dark:hover:border-blue-600"
+            className="flex-1 hover:bg-red-600 hover:text-white hover:border-red-600 dark:hover:bg-red-600 dark:hover:border-red-600 [&:hover_svg]:text-white"
             disabled={!!draft}
           >
-            <CalendarIcon className="w-4 h-4 mr-2" />
+            <CalendarIcon className="w-4 h-4 mr-2 text-red-600 dark:text-red-400" />
             Schedule
           </Button>
         </div>
@@ -1271,23 +1271,26 @@ export default function LeadDetail({
         // shouting. Square corners (rounded-sm) per UX request.
         const pillLabel = isAged ? "Aged Script" : "Fresh Script";
         return (
-          <div className="px-5 py-2 flex items-center gap-2 flex-wrap">
-            {primaryGroup.items.length === 0 ? (
-              <span className="text-[11px] italic text-muted-foreground">
-                No {pillLabel.toLowerCase()} yet
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setViewingScript(primaryGroup.items[0])}
-                className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded-sm border border-border bg-card hover:bg-muted/60 text-red-300 dark:text-red-300/90 transition-colors"
-                data-testid={`open-script-${primaryGroup.items[0].id}`}
-                title={primaryGroup.items[0].name}
-              >
-                <FileText className="w-3 h-3 flex-shrink-0" />
-                {pillLabel}
-              </button>
-            )}
+          <div className="px-5 py-2 space-y-1">
+            <Label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide block">
+              Script
+            </Label>
+            <details className="group rounded-md border border-border bg-card overflow-hidden">
+              <summary className="cursor-pointer list-none flex items-center gap-2 px-3 py-2 text-sm font-medium text-foreground hover:bg-muted/60 transition-colors">
+                <FileText className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                <span className="flex-1 truncate">
+                  {primaryGroup.items.length === 0
+                    ? `No ${pillLabel.toLowerCase()} yet`
+                    : primaryGroup.items[0].name}
+                </span>
+                <ChevronRight className="w-4 h-4 text-muted-foreground transition-transform group-open:rotate-90 flex-shrink-0" />
+              </summary>
+              {primaryGroup.items.length > 0 && (
+                <div className="border-t border-border p-2">
+                  {ScriptButton(primaryGroup.items[0])}
+                </div>
+              )}
+            </details>
             {(primaryExtras.length > 0 || otherCount > 0) && (
               <details className="group relative">
                 <summary className="cursor-pointer list-none text-[11px] font-medium text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded hover:bg-muted/60">
