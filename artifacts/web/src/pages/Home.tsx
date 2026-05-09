@@ -1102,9 +1102,9 @@ function OutreachCallsCard({
         {/* Appt set rate — sits right under the "Phone Calls — Today"
             header line per user request. */}
         <div className="flex items-baseline gap-2 mb-3 pl-6">
-          <span className="text-[11px] uppercase tracking-wide text-muted-foreground">Appt Set Rate</span>
+          <span className="text-[11px] uppercase tracking-wide text-muted-foreground">Book Rate</span>
           <span className="text-lg font-bold text-violet-700 dark:text-violet-300 tabular-nums leading-tight">
-            {apptSetRate !== null ? `${apptSetRate.toFixed(1)}%` : "—"}
+            {`${(apptSetRate ?? 0).toFixed(1)}%`}
           </span>
         </div>
         {/* Call outcome chips */}
