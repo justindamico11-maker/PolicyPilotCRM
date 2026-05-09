@@ -154,12 +154,9 @@ export default function MentionTextarea({
         return;
       }
     }
-    if (
-      e.key === "Enter" &&
-      (e.metaKey || e.ctrlKey) &&
-      onSubmit &&
-      value.trim()
-    ) {
+    // Plain Enter submits the note. Shift+Enter (or Cmd/Ctrl+Enter)
+    // inserts a newline so multi-line notes are still possible.
+    if (e.key === "Enter" && !e.shiftKey && onSubmit && value.trim()) {
       e.preventDefault();
       onSubmit();
     }
