@@ -35,14 +35,27 @@ export default function ThemeToggle({
         </span>
         <span
           className={cn(
-            "relative w-9 h-5 rounded-full transition-colors flex-shrink-0 shadow-inner",
-            isDark ? "bg-violet-600" : "bg-sidebar-foreground/20",
+            "relative w-10 h-5 rounded-full flex-shrink-0 shadow-inner overflow-hidden",
+            "transition-colors duration-300 ease-out",
+            isDark ? "bg-violet-600" : "bg-sidebar-foreground/25",
           )}
         >
+          {/* Purple fill that grows from the left as the switch turns on,
+              so the gap behind the thumb is filled instead of looking empty. */}
+          <span
+            aria-hidden
+            className={cn(
+              "absolute inset-0 bg-gradient-to-r from-violet-700 to-violet-500",
+              "transition-opacity duration-300 ease-out",
+              isDark ? "opacity-100" : "opacity-0",
+            )}
+          />
+          {/* Thumb — slides left for light mode, right for dark mode. */}
           <span
             className={cn(
-              "absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-transform",
-              isDark ? "translate-x-[1.125rem]" : "translate-x-0.5",
+              "absolute top-0.5 left-0 w-4 h-4 rounded-full bg-white shadow-md ring-1 ring-black/5",
+              "transition-transform duration-300 ease-[cubic-bezier(0.34,1.4,0.64,1)]",
+              isDark ? "translate-x-[1.375rem]" : "translate-x-0.5",
             )}
           />
         </span>
