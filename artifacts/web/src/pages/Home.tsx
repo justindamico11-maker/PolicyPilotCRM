@@ -354,8 +354,8 @@ export default function HomePage() {
             {
               label: "Close rate",
               value: summary.closeRate !== null
-                ? `${summary.closeRate.toFixed(1)}%`
-                : "0.0%",
+                ? `${Math.round(summary.closeRate)}%`
+                : "0%",
             },
           ]}
         />
@@ -1104,7 +1104,7 @@ function OutreachCallsCard({
         <div className="flex items-baseline gap-2 mb-3 pl-6">
           <span className="text-[11px] uppercase tracking-wide text-muted-foreground">Book Rate</span>
           <span className="text-lg font-bold text-violet-700 dark:text-violet-300 tabular-nums leading-tight">
-            {`${(apptSetRate ?? 0).toFixed(1)}%`}
+            {`${Math.round(apptSetRate ?? 0)}%`}
           </span>
         </div>
         {/* Call outcome chips */}
