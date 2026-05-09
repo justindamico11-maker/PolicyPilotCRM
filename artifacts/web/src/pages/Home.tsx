@@ -430,7 +430,7 @@ export default function HomePage() {
                 Avg policy
               </div>
               <div className="text-lg font-semibold tabular-nums text-indigo-700 dark:text-indigo-300 mt-1">
-                {summary.avgPremium !== null ? fmtMoney(summary.avgPremium) : "—"}
+                {fmtMoney(summary.avgPremium ?? 0)}
               </div>
             </div>
             {/* Cancellations row only renders when there's actually a
