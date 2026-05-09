@@ -124,7 +124,7 @@ function MediaUploadSection({
               <Button
                 size="sm"
                 variant="outline"
-                className="h-6 text-xs px-2"
+                className="h-6 text-xs px-2 transition-colors hover:bg-primary hover:text-primary-foreground hover:border-primary cursor-pointer"
                 onClick={() => cardInputRef.current?.click()}
                 disabled={saveMut.isPending}
               >
@@ -135,7 +135,7 @@ function MediaUploadSection({
             <Button
               size="sm"
               variant="outline"
-              className="w-full h-8 text-xs gap-1.5"
+              className="w-full h-8 text-xs gap-1.5 transition-colors hover:bg-primary hover:text-primary-foreground hover:border-primary cursor-pointer"
               onClick={() => cardInputRef.current?.click()}
               disabled={saveMut.isPending}
             >
@@ -178,7 +178,7 @@ function MediaUploadSection({
               <Button
                 size="sm"
                 variant="outline"
-                className="h-6 text-xs px-2"
+                className="h-6 text-xs px-2 transition-colors hover:bg-primary hover:text-primary-foreground hover:border-primary cursor-pointer"
                 onClick={() => licenseInputRef.current?.click()}
                 disabled={saveMut.isPending}
               >
@@ -189,7 +189,7 @@ function MediaUploadSection({
             <Button
               size="sm"
               variant="outline"
-              className="w-full h-8 text-xs gap-1.5"
+              className="w-full h-8 text-xs gap-1.5 transition-colors hover:bg-primary hover:text-primary-foreground hover:border-primary cursor-pointer"
               onClick={() => licenseInputRef.current?.click()}
               disabled={saveMut.isPending}
             >

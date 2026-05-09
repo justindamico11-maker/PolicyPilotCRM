@@ -537,7 +537,7 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-7 text-xs gap-1"
+                className="h-7 text-xs gap-1 transition-colors hover:bg-primary hover:text-primary-foreground hover:border-primary cursor-pointer"
                 disabled={mmsMut.isPending || !data?.lead.phone}
                 onClick={() => sendAttachment(profile!.businessCardUrl, "Here's my business card")}
               >
@@ -550,7 +550,7 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-7 text-xs gap-1"
+                className="h-7 text-xs gap-1 transition-colors hover:bg-primary hover:text-primary-foreground hover:border-primary cursor-pointer"
                 disabled={mmsMut.isPending || !data?.lead.phone}
                 onClick={() => sendAttachment(profile!.insuranceLicenseUrl, "Here's my insurance license")}
               >
