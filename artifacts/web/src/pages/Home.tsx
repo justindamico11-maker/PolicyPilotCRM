@@ -486,7 +486,7 @@ export default function HomePage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-0 divide-y-2 sm:divide-y-0 sm:divide-x-2 divide-violet-500/60">
         <Tile
           label="Policies Delivered"
-          sub={<><span className={cn("font-semibold", numCls(summary.soldPremium, "text-blue-700 dark:text-blue-400"))}><Money n={summary.soldPremium} /></span> premium</>}
+          sub={null}
           value={String(summary.soldCount)}
           accent="emerald"
           Icon={TrendingUp}
@@ -513,69 +513,38 @@ export default function HomePage() {
             },
           ]}
         />
-        {/* Annual Premium — promoted up next to Policies Delivered so
-            sold-count and total premium read together at a glance. */}
-        <div
-          className="bg-card rounded-none p-5 hover:bg-muted/30 cursor-pointer transition-colors"
-          role="button"
-          tabIndex={0}
+        {/* Annual Premium — uses the same Tile component as Policies
+            Delivered so the headers, big numbers, and bottom-stat row
+            sit on the exact same baselines side-by-side. */}
+        <Tile
+          label="Annual Premium"
+          sub={null}
+          value={isLoading ? "—" : <Money n={summary.netPremium} />}
+          accent="indigo"
+          Icon={DollarSign}
+          loading={false}
+          testId="tile-earnings"
           onClick={() => goToSalesBreakdown("net")}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              goToSalesBreakdown("net");
-            }
-          }}
-          data-testid="tile-earnings"
-        >
-          <div className="flex items-center justify-between mb-1">
-            <div className="flex items-center gap-2">
-              <DollarSign className="w-4 h-4 text-indigo-600 dark:text-indigo-300" />
-              <h2 className="text-sm font-semibold text-foreground">
-                Annual Premium
-              </h2>
-            </div>
-          </div>
-          <div
-            className={cn(
-              "text-5xl md:text-6xl font-bold tabular-nums tracking-tight",
-              numCls(summary.netPremium, "text-blue-700 dark:text-blue-400"),
-            )}
-            data-testid="tile-net-amount"
-          >
-            {isLoading ? "—" : <Money n={summary.netPremium} />}
-          </div>
-          <div
-            className={`pt-4 mt-4 border-t grid gap-4 ${
-              summary.cancelledPremium > 0 ? "grid-cols-2" : "grid-cols-1"
-            }`}
-          >
-            <div>
-              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                Avg policy
-              </div>
-              <div className={cn(
-                "text-lg font-semibold tabular-nums mt-1",
-                numCls(summary.avgPremium ?? 0, "text-yellow-500 dark:text-yellow-400"),
-              )}>
-                <Money n={summary.avgPremium ?? 0} />
-              </div>
-            </div>
-            {/* Cancellations row only renders when there's actually a
-                cancellation in the window — avoids showing a noisy
-                red −$0 on clean periods. */}
-            {summary.cancelledPremium > 0 && (
-              <div>
-                <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  Cancelled
-                </div>
-                <div className="text-lg font-semibold tabular-nums text-rose-700 dark:text-rose-300 mt-1">
-                  −<Money n={summary.cancelledPremium} />
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
+          labelClassName={numCls(summary.netPremium, "text-blue-700 dark:text-blue-400")}
+          valueClassName={numCls(summary.netPremium, "text-blue-700 dark:text-blue-400")}
+          bottomStats={[
+            {
+              label: "Avg policy",
+              value: <Money n={summary.avgPremium ?? 0} />,
+              n: summary.avgPremium ?? 0,
+            },
+            // Cancelled premium only joins the row when there's
+            // actually a cancellation — avoids a noisy −$0 on clean
+            // periods.
+            ...(summary.cancelledPremium > 0
+              ? [{
+                  label: "Cancelled",
+                  value: <>−<Money n={summary.cancelledPremium} /></>,
+                  n: summary.cancelledPremium,
+                }]
+              : []),
+          ]}
+        />
 
       </div>
 
