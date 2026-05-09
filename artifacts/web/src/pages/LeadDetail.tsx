@@ -887,7 +887,7 @@ export default function LeadDetail({
               </a>
               <a
                 href={`sms:${lead.phone.replace(/[^\d+]/g, "")}`}
-                className="ml-1 inline-flex items-center justify-center w-6 h-6 rounded-full text-primary hover:bg-primary/10 transition-colors"
+                className="ml-1 inline-flex items-center justify-center w-6 h-6 rounded-full text-green-600 dark:text-green-400 hover:bg-green-500/10 transition-colors"
                 aria-label="Text this number"
                 title="Text this number"
                 data-testid="lead-phone-sms-link"
