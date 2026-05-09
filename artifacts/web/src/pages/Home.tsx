@@ -359,8 +359,8 @@ export default function HomePage() {
           loading={isLoading}
           testId="tile-sold"
           onClick={() => goToSalesBreakdown("sold")}
-          labelClassName="text-emerald-600 dark:text-emerald-300"
-          valueClassName="text-emerald-600 dark:text-emerald-300"
+          labelClassName="text-blue-700 dark:text-blue-400"
+          valueClassName="text-blue-700 dark:text-blue-400"
           bottomStats={[
             {
               label: "Close rate",
