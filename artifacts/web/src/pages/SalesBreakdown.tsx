@@ -225,21 +225,15 @@ export default function SalesBreakdownPage() {
   })();
 
   return (
-    <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-5">
-      {/* Back to dashboard. Also lets the user dismiss this page on
-          mobile where the browser back button isn't always visible. */}
-      <div>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={goBack}
-          className="-ml-2"
-          data-testid="sales-breakdown-back"
-        >
-          <ArrowLeft className="w-4 h-4 mr-1" /> Back to dashboard
-        </Button>
-      </div>
-
+    <div
+      className="min-h-screen"
+      onClick={goBack}
+      data-testid="sales-breakdown-backdrop"
+    >
+      <div
+        className="max-w-3xl mx-auto p-4 sm:p-6 space-y-5"
+        onClick={(e) => e.stopPropagation()}
+      >
       {/* Headline card — same visual language as the tile that was
           clicked, so the page feels like an "expanded" version of it. */}
       <div className="bg-card border rounded-xl p-6">
@@ -408,6 +402,7 @@ export default function SalesBreakdownPage() {
             ))}
           </ul>
         )}
+      </div>
       </div>
     </div>
   );
