@@ -492,7 +492,7 @@ export default function HomePage() {
                   Your Commission
                 </h2>
               </div>
-              <span className="inline-flex items-baseline gap-1 px-2 py-1 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-200 dark:border-emerald-500/30">
+              <span className="inline-flex items-baseline gap-1 px-2 py-1 rounded-md bg-violet-100 text-violet-800 border border-violet-200 dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-500/30">
                 <span className="text-base font-bold tabular-nums leading-none">
                   {summary.commissionPercent}%
                 </span>
@@ -1104,7 +1104,7 @@ function OutreachCallsCard({
             header line per user request. */}
         <div className="flex items-baseline gap-2 mb-3 pl-6">
           <span className="text-[11px] uppercase tracking-wide text-muted-foreground">Book Rate</span>
-          <span className="text-lg font-bold text-violet-700 dark:text-violet-300 tabular-nums leading-tight">
+          <span className="text-lg font-bold text-violet-700 dark:text-violet-400 tabular-nums leading-tight">
             {`${Math.round(apptSetRate ?? 0)}%`}
           </span>
         </div>
@@ -1541,7 +1541,7 @@ function Tile({
           {bottomStats.map((stat) => (
             <div key={stat.label} className="flex items-center gap-2">
               <span className="text-[11px] uppercase tracking-wide text-muted-foreground">{stat.label}</span>
-              <span className="text-lg font-bold tabular-nums text-violet-700 dark:text-violet-300 leading-tight">{stat.value}</span>
+              <span className="text-lg font-bold tabular-nums text-violet-700 dark:text-violet-400 leading-tight">{stat.value}</span>
             </div>
           ))}
         </div>
