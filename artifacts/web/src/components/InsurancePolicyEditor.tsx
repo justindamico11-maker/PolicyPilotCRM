@@ -238,7 +238,12 @@ function SsnField({
   }
 
   return (
-    <div className="flex items-center gap-2 h-9 px-3 rounded-md border bg-background text-sm">
+    <button
+      type="button"
+      onClick={() => setEditing(true)}
+      title="Edit SSN"
+      className="flex items-center gap-2 h-9 px-3 rounded-md border bg-background text-sm w-full text-left hover:bg-muted/40 transition-colors"
+    >
       {masked ? (
         <span className="font-mono tracking-widest flex-1 text-foreground select-none">
           {masked}
@@ -246,15 +251,7 @@ function SsnField({
       ) : (
         <span className="flex-1 text-muted-foreground">Not set</span>
       )}
-      <button
-        type="button"
-        onClick={() => setEditing(true)}
-        className="shrink-0 text-muted-foreground hover:text-foreground transition-colors"
-        title="Edit SSN"
-      >
-        <Pencil className="w-3.5 h-3.5" />
-      </button>
-    </div>
+    </button>
   );
 }
 
