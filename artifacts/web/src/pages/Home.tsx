@@ -483,7 +483,7 @@ export default function HomePage() {
           rows visually connect with the horizontal divider in between
           (forms a clean + cross at the centre). */}
       <div>
-      <div className="grid grid-cols-1 gap-0">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-0 divide-y-2 sm:divide-y-0 sm:divide-x-2 divide-violet-500/60">
         <Tile
           label="Policies Delivered"
           sub={<><span className={cn("font-semibold", numCls(summary.soldPremium, "text-blue-700 dark:text-blue-400"))}><Money n={summary.soldPremium} /></span> premium</>}
@@ -513,16 +513,10 @@ export default function HomePage() {
             },
           ]}
         />
-      </div>
-
-
-      {/* Net Annual Premium + Your Cut — two visually distinct cards
-          side-by-side. Each card is independently clickable and
-          opens its own breakdown page. Stacks vertically on mobile. */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-0 divide-y-2 md:divide-y-0 md:divide-x-2 divide-violet-500/60 border-t-2 border-violet-500/60 pt-0 -mt-px">
-        {/* Net Annual Premium */}
+        {/* Annual Premium — promoted up next to Policies Delivered so
+            sold-count and total premium read together at a glance. */}
         <div
-          className="bg-card rounded-none p-6 hover:bg-muted/30 cursor-pointer transition-colors"
+          className="bg-card rounded-none p-5 hover:bg-muted/30 cursor-pointer transition-colors"
           role="button"
           tabIndex={0}
           onClick={() => goToSalesBreakdown("net")}
@@ -583,11 +577,14 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Your Cut — its own card. The commission editor lives
-            inline under the headline so the agent can tweak their
-            cut without leaving the dashboard. While editing, the
-            card-level click-to-open-page is suppressed so the
-            inputs behave normally. */}
+      </div>
+
+      {/* Your Cut — its own full-width card below the top row. The
+          commission editor lives inline under the headline so the agent
+          can tweak their cut without leaving the dashboard. While
+          editing, the card-level click-to-open-page is suppressed so
+          the inputs behave normally. */}
+      <div className="border-t-2 border-violet-500/60 -mt-px">
         <div
           className={cn(
             "bg-card rounded-none p-6 transition-colors",
