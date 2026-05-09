@@ -163,14 +163,35 @@ export default function HomePage() {
   // Activity / sidebar task count below — one knob, one window.
   const period = useActivityPeriod();
   const setPeriod = (p: Period) => setActivityPeriod(p);
-  // pickedMonth optionally carries a `day` so the calendar can drill
-  // from "April 2025" down to "April 15, 2025" — same window machinery,
-  // just narrower. day === undefined means "whole month".
-  const [pickedMonth, setPickedMonth] = useState<{ year: number; month: number; day?: number } | null>(null);
+  // pickedMonth carries either:
+  //  - just year+month → whole-month window
+  //  - + day → single-day window
+  //  - + day + endYear/endMonth/endDay → multi-day range window (end
+  //    inclusive in display, exclusive in query)
+  // Same window machinery, just narrower / wider as needed.
+  const [pickedMonth, setPickedMonth] = useState<{
+    year: number;
+    month: number;
+    day?: number;
+    endYear?: number;
+    endMonth?: number;
+    endDay?: number;
+  } | null>(null);
 
   // Build the actual API query input based on the active mode.
   const queryInput: { period: Period; start?: string; end?: string } = useMemo(() => {
     if (pickedMonth) {
+      // Range — start day through end day (inclusive). Use [start, end+1day).
+      if (pickedMonth.day != null && pickedMonth.endDay != null) {
+        const start = new Date(pickedMonth.year, pickedMonth.month, pickedMonth.day, 0, 0, 0, 0);
+        const end = new Date(
+          pickedMonth.endYear ?? pickedMonth.year,
+          pickedMonth.endMonth ?? pickedMonth.month,
+          pickedMonth.endDay + 1,
+          0, 0, 0, 0,
+        );
+        return { period: "day", start: start.toISOString(), end: end.toISOString() };
+      }
       if (pickedMonth.day != null) {
         const { start, end } = dayWindow(pickedMonth.year, pickedMonth.month, pickedMonth.day);
         return { period: "day", start: start.toISOString(), end: end.toISOString() };
@@ -223,6 +244,13 @@ export default function HomePage() {
       if (pickedMonth.day != null) {
         const dd = String(pickedMonth.day).padStart(2, "0");
         sp.set("ymd", `${pickedMonth.year}-${mm}-${dd}`);
+      }
+      if (pickedMonth.endDay != null) {
+        const ey = pickedMonth.endYear ?? pickedMonth.year;
+        const em = pickedMonth.endMonth ?? pickedMonth.month;
+        const emm = String(em + 1).padStart(2, "0");
+        const edd = String(pickedMonth.endDay).padStart(2, "0");
+        sp.set("ymd2", `${ey}-${emm}-${edd}`);
       }
     }
     navigate(`/sales/${tile}?${sp.toString()}`);
@@ -297,18 +325,50 @@ export default function HomePage() {
   // shows e.g. "April 2025" so the agent always knows what they're
   // looking at.
   const windowLabel = pickedMonth
-    ? pickedMonth.day != null
-      ? `${MONTH_NAMES[pickedMonth.month]} ${pickedMonth.day}, ${pickedMonth.year}`
-      : `${MONTH_NAMES[pickedMonth.month]} ${pickedMonth.year}`
+    ? pickedMonth.endDay != null
+      ? (() => {
+          // Multi-day range — compact format. Same month: "Apr 10–15, 2025".
+          // Cross month: "Apr 28 – May 3, 2025". Cross year: full both ends.
+          const sM = pickedMonth.month;
+          const sD = pickedMonth.day!;
+          const sY = pickedMonth.year;
+          const eM = pickedMonth.endMonth ?? sM;
+          const eD = pickedMonth.endDay;
+          const eY = pickedMonth.endYear ?? sY;
+          if (sY !== eY) {
+            return `${SHORT_MONTHS[sM]} ${sD}, ${sY} – ${SHORT_MONTHS[eM]} ${eD}, ${eY}`;
+          }
+          if (sM !== eM) {
+            return `${SHORT_MONTHS[sM]} ${sD} – ${SHORT_MONTHS[eM]} ${eD}, ${sY}`;
+          }
+          return `${SHORT_MONTHS[sM]} ${sD}–${eD}, ${sY}`;
+        })()
+      : pickedMonth.day != null
+        ? `${MONTH_NAMES[pickedMonth.month]} ${pickedMonth.day}, ${pickedMonth.year}`
+        : `${MONTH_NAMES[pickedMonth.month]} ${pickedMonth.year}`
     : PERIOD_LABEL[period];
   const windowSubLabel = pickedMonth
     ? windowLabel.toLowerCase()
     : PERIOD_LABEL[period].toLowerCase();
 
-  // Step the picked window by ±1 — by day when a day is picked, else
-  // by month — so the agent can flip through history without
-  // re-opening the calendar each time.
+  // Step the picked window by ±1 — slide the whole range by one day
+  // when a range is picked, by one day when a single day is picked,
+  // by one month otherwise. Lets the agent flip through history
+  // without re-opening the calendar.
   const stepMonth = (delta: number) => {
+    if (pickedMonth?.endDay != null && pickedMonth.day != null) {
+      const s = new Date(pickedMonth.year, pickedMonth.month, pickedMonth.day + delta);
+      const e = new Date(
+        pickedMonth.endYear ?? pickedMonth.year,
+        pickedMonth.endMonth ?? pickedMonth.month,
+        pickedMonth.endDay + delta,
+      );
+      setPickedMonth({
+        year: s.getFullYear(), month: s.getMonth(), day: s.getDate(),
+        endYear: e.getFullYear(), endMonth: e.getMonth(), endDay: e.getDate(),
+      });
+      return;
+    }
     if (pickedMonth?.day != null) {
       const base = new Date(pickedMonth.year, pickedMonth.month, pickedMonth.day + delta);
       setPickedMonth({ year: base.getFullYear(), month: base.getMonth(), day: base.getDate() });
@@ -355,6 +415,15 @@ export default function HomePage() {
                   disabled={(() => {
                     // Don't let the agent step into the future — the dashboard
                     // only renders past data so future windows would be empty.
+                    // For ranges, check whether the *end* would cross today.
+                    if (pickedMonth.endDay != null) {
+                      const eY = pickedMonth.endYear ?? pickedMonth.year;
+                      const eM = pickedMonth.endMonth ?? pickedMonth.month;
+                      const next = new Date(eY, eM, pickedMonth.endDay + 1);
+                      const today = new Date();
+                      today.setHours(0, 0, 0, 0);
+                      return next > today;
+                    }
                     if (pickedMonth.day != null) {
                       const next = new Date(pickedMonth.year, pickedMonth.month, pickedMonth.day + 1);
                       const today = new Date();
@@ -373,9 +442,23 @@ export default function HomePage() {
             )}
             <MonthPickerPopover
               value={pickedMonth}
-              onPick={(year, month, day) =>
-                setPickedMonth(day != null ? { year, month, day } : { year, month })
-              }
+              onPick={(start, end) => {
+                if (!start) {
+                  // Whole-month commit (no day picked).
+                  setPickedMonth(end ? { year: end.year, month: end.month } : null);
+                  return;
+                }
+                if (!end) {
+                  // Single day (no range).
+                  setPickedMonth({ year: start.year, month: start.month, day: start.day });
+                  return;
+                }
+                // Range — start <= end is guaranteed by the popover.
+                setPickedMonth({
+                  year: start.year, month: start.month, day: start.day,
+                  endYear: end.year, endMonth: end.month, endDay: end.day,
+                });
+              }}
             />
             {pickedMonth && (
               <Button size="sm" variant="outline" onClick={() => setPickedMonth(null)} data-testid="back-to-live">
@@ -846,12 +929,24 @@ export default function HomePage() {
  * we get a clean month-then-day flow without fighting the day picker's
  * interaction model.
  */
+type DayPoint = { year: number; month: number; day: number };
+
 function MonthPickerPopover({
   value,
   onPick,
 }: {
-  value: { year: number; month: number; day?: number } | null;
-  onPick: (year: number, month: number, day?: number) => void;
+  value: {
+    year: number;
+    month: number;
+    day?: number;
+    endYear?: number;
+    endMonth?: number;
+    endDay?: number;
+  } | null;
+  // start === null + end set → commit whole month
+  // start set + end === null → single-day commit
+  // both set → range commit (caller can assume start <= end)
+  onPick: (start: DayPoint | null, end: DayPoint | null) => void;
 }) {
   const today = new Date();
   const currentYear = today.getFullYear();
@@ -868,6 +963,11 @@ function MonthPickerPopover({
   const [dayMonth, setDayMonth] = useState<{ year: number; month: number } | null>(
     value ? { year: value.year, month: value.month } : null,
   );
+  // Range picking — first click in the day grid sets pendingStart,
+  // second click commits the range. While pendingStart is set, hovering
+  // a different day previews the range. Reset when the popover closes.
+  const [pendingStart, setPendingStart] = useState<DayPoint | null>(null);
+  const [hoverDay, setHoverDay] = useState<DayPoint | null>(null);
 
   // Reset the popover state every time it opens so the agent always
   // returns to a predictable starting point (their current selection,
@@ -882,8 +982,10 @@ function MonthPickerPopover({
         setStage("month");
         setDayMonth(null);
       }
+      setPendingStart(null);
+      setHoverDay(null);
     }
-  }, [open, value?.year, value?.month, value?.day, currentYear]);
+  }, [open, value?.year, value?.month, value?.day, value?.endDay, currentYear]);
 
   const oldestYear = currentYear - 6;
   // Year list for the "year" stage — newest first so the most recent
@@ -891,13 +993,60 @@ function MonthPickerPopover({
   const yearList: number[] = [];
   for (let y = currentYear; y >= oldestYear; y--) yearList.push(y);
 
-  // Trigger label reflects the current selection — month only, or
-  // month + day, or the empty "Pick month" prompt.
+  // Trigger label reflects the current selection — range, single day,
+  // whole month, or empty prompt.
   const triggerLabel = value
-    ? value.day != null
-      ? `${SHORT_MONTHS[value.month]} ${value.day}, ${value.year}`
-      : `${SHORT_MONTHS[value.month]} ${value.year}`
+    ? value.endDay != null
+      ? value.month === (value.endMonth ?? value.month) && value.year === (value.endYear ?? value.year)
+        ? `${SHORT_MONTHS[value.month]} ${value.day}–${value.endDay}, ${value.year}`
+        : `${SHORT_MONTHS[value.month]} ${value.day} – ${SHORT_MONTHS[value.endMonth ?? value.month]} ${value.endDay}`
+      : value.day != null
+        ? `${SHORT_MONTHS[value.month]} ${value.day}, ${value.year}`
+        : `${SHORT_MONTHS[value.month]} ${value.year}`
     : "Pick month";
+
+  // ---- Day-cell helpers (only meaningful in the day stage) ----
+  // Convert a DayPoint to a comparable serial number so we can range-test
+  // without wrestling with Date timezone edge cases.
+  const serial = (p: DayPoint) => p.year * 10000 + (p.month + 1) * 100 + p.day;
+  // Determine the active range to highlight: a committed range from
+  // `value`, OR a tentative pendingStart + hoverDay preview.
+  const activeRange: { start: DayPoint; end: DayPoint } | null = (() => {
+    if (pendingStart) {
+      const tip = hoverDay ?? pendingStart;
+      const a = serial(pendingStart) <= serial(tip) ? pendingStart : tip;
+      const b = serial(pendingStart) <= serial(tip) ? tip : pendingStart;
+      return { start: a, end: b };
+    }
+    if (value?.day != null && value.endDay != null) {
+      return {
+        start: { year: value.year, month: value.month, day: value.day },
+        end: {
+          year: value.endYear ?? value.year,
+          month: value.endMonth ?? value.month,
+          day: value.endDay,
+        },
+      };
+    }
+    return null;
+  })();
+  const inRange = (p: DayPoint) =>
+    !!activeRange &&
+    serial(p) >= serial(activeRange.start) &&
+    serial(p) <= serial(activeRange.end);
+  const isRangeStart = (p: DayPoint) =>
+    !!activeRange && serial(p) === serial(activeRange.start);
+  const isRangeEnd = (p: DayPoint) =>
+    !!activeRange && serial(p) === serial(activeRange.end);
+
+  // Step the day-grid view by ±1 month while picking, so the agent can
+  // pick a range that crosses months. Disabled when stepping would
+  // cross today.
+  const stepDayView = (delta: number) => {
+    if (!dayMonth) return;
+    const next = new Date(dayMonth.year, dayMonth.month + delta, 1);
+    setDayMonth({ year: next.getFullYear(), month: next.getMonth() });
+  };
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -1022,31 +1171,65 @@ function MonthPickerPopover({
           </>
         ) : (
           <>
-            {/* Day-grid header: month label is clickable (back to month
-                grid for the active year), year label is clickable (back
-                to year grid). No back arrow needed — the labels do it. */}
-            <div className="flex items-center justify-center gap-2 mb-3">
-              <button
-                type="button"
-                onClick={() => setStage("month")}
-                className="text-sm font-semibold px-2 py-0.5 rounded hover:bg-muted transition-colors"
-                data-testid="picker-month-label"
-                aria-label="Back to months"
+            {/* Day-grid header: prev/next month arrows on the sides so
+                the agent can pick a range that crosses months without
+                leaving the day stage. Center label has clickable Mo
+                (→ months) and year (→ years) chunks. */}
+            <div className="flex items-center justify-between mb-3">
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 w-7 p-0"
+                onClick={() => stepDayView(-1)}
+                aria-label="Previous month"
+                data-testid="picker-prev-month-day"
               >
-                {MONTH_NAMES[dayMonth.month]}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setViewYear(dayMonth.year);
-                  setStage("year");
-                }}
-                className="text-sm font-semibold px-2 py-0.5 rounded hover:bg-muted transition-colors"
-                data-testid="picker-year-label"
-                aria-label="Back to years"
+                <ChevronLeft className="w-4 h-4" />
+              </Button>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setStage("month")}
+                  className="text-sm font-semibold px-2 py-0.5 rounded hover:bg-muted transition-colors"
+                  data-testid="picker-month-label"
+                  aria-label="Back to months"
+                >
+                  {MONTH_NAMES[dayMonth.month]}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewYear(dayMonth.year);
+                    setStage("year");
+                  }}
+                  className="text-sm font-semibold px-2 py-0.5 rounded hover:bg-muted transition-colors"
+                  data-testid="picker-year-label"
+                  aria-label="Back to years"
+                >
+                  {dayMonth.year}
+                </button>
+              </div>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 w-7 p-0"
+                onClick={() => stepDayView(1)}
+                aria-label="Next month"
+                disabled={
+                  dayMonth.year === currentYear && dayMonth.month >= currentMonth
+                }
+                data-testid="picker-next-month-day"
               >
-                {dayMonth.year}
-              </button>
+                <ChevronRight className="w-4 h-4" />
+              </Button>
+            </div>
+            {/* Range-pick hint when the agent has set a start but not
+                an end yet. Always reserve the line so the grid below
+                doesn't shift around when the hint appears. */}
+            <div className="text-[11px] text-muted-foreground text-center h-4 mb-1" data-testid="picker-hint">
+              {pendingStart
+                ? "Click another day to set the range, or click the same day to pick just one."
+                : ""}
             </div>
             {/* Weekday header (Sun-first to match common US calendars). */}
             <div className="grid grid-cols-7 gap-1 mb-1 text-[10px] text-muted-foreground text-center">
@@ -1055,7 +1238,8 @@ function MonthPickerPopover({
               ))}
             </div>
             {/* Day grid: leading blanks for the 1st-of-month offset, then
-                one button per day. Future days disabled. */}
+                one button per day. Future days disabled. Two-click range
+                picking; first click sets pendingStart, second commits. */}
             <div className="grid grid-cols-7 gap-1">
               {(() => {
                 const firstDow = new Date(dayMonth.year, dayMonth.month, 1).getDay();
@@ -1065,32 +1249,61 @@ function MonthPickerPopover({
                   cells.push(<div key={`b-${i}`} />);
                 }
                 for (let d = 1; d <= daysInMonth; d++) {
+                  const point: DayPoint = { year: dayMonth.year, month: dayMonth.month, day: d };
                   const isFuture =
                     dayMonth.year === currentYear &&
                     dayMonth.month === currentMonth &&
                     d > currentDay;
-                  const isSelected =
-                    value?.year === dayMonth.year &&
-                    value?.month === dayMonth.month &&
-                    value?.day === d;
                   const isToday =
                     dayMonth.year === currentYear &&
                     dayMonth.month === currentMonth &&
                     d === currentDay;
+                  const within = inRange(point);
+                  const isStart = isRangeStart(point);
+                  const isEnd = isRangeEnd(point);
+                  // Single-day committed selection (no end). Highlights as
+                  // a solo "selected" pill — same look as start/end.
+                  const isSingleSelected =
+                    !activeRange &&
+                    value?.year === dayMonth.year &&
+                    value?.month === dayMonth.month &&
+                    value?.day === d &&
+                    value?.endDay == null;
+                  const isEdge = isStart || isEnd || isSingleSelected;
                   cells.push(
                     <button
                       key={d}
                       type="button"
                       disabled={isFuture}
                       onClick={() => {
-                        onPick(dayMonth.year, dayMonth.month, d);
+                        if (!pendingStart) {
+                          // First click — tentative start, popover stays open.
+                          setPendingStart(point);
+                          setHoverDay(point);
+                          return;
+                        }
+                        // Second click — commit. Auto-order so start <= end.
+                        const a = serial(pendingStart) <= serial(point) ? pendingStart : point;
+                        const b = serial(pendingStart) <= serial(point) ? point : pendingStart;
+                        if (serial(a) === serial(b)) {
+                          // Same day twice → single-day commit.
+                          onPick(a, null);
+                        } else {
+                          onPick(a, b);
+                        }
+                        setPendingStart(null);
+                        setHoverDay(null);
                         setOpen(false);
                       }}
+                      onMouseEnter={() => pendingStart && setHoverDay(point)}
+                      onFocus={() => pendingStart && setHoverDay(point)}
                       data-testid={`pick-day-${d}`}
                       className={cn(
                         "rounded-md text-xs py-1.5 transition-colors border",
-                        isSelected
+                        isEdge
                           ? "bg-primary text-primary-foreground border-primary"
+                          : within
+                          ? "bg-primary/20 text-foreground border-primary/30"
                           : isToday
                           ? "border-primary/40 text-foreground hover:bg-muted"
                           : "border-transparent text-foreground hover:bg-muted",
@@ -1104,20 +1317,36 @@ function MonthPickerPopover({
                 return cells;
               })()}
             </div>
-            {/* Footer: commit "whole month" without picking a specific day. */}
-            <div className="mt-3 pt-3 border-t border-border">
-              <Button
-                size="sm"
-                variant="outline"
-                className="w-full"
-                onClick={() => {
-                  onPick(dayMonth.year, dayMonth.month);
-                  setOpen(false);
-                }}
-                data-testid="pick-whole-month"
-              >
-                Whole month
-              </Button>
+            {/* Footer: when picking a range, offer Cancel; otherwise
+                "Whole month" commits the month without a day. */}
+            <div className="mt-3 pt-3 border-t border-border flex gap-2">
+              {pendingStart ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => {
+                    setPendingStart(null);
+                    setHoverDay(null);
+                  }}
+                  data-testid="pick-cancel-range"
+                >
+                  Cancel range
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => {
+                    onPick(null, { year: dayMonth.year, month: dayMonth.month, day: 1 });
+                    setOpen(false);
+                  }}
+                  data-testid="pick-whole-month"
+                >
+                  Whole month
+                </Button>
+              )}
             </div>
           </>
         )}
