@@ -479,7 +479,7 @@ export default function HomePage() {
           that mirrors the Lead Spend layout (5xl/6xl headline numbers).
           Every tile is a button that opens a per-tile breakdown dialog
           listing the contributing leads with profile + source info. */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-0 divide-y sm:divide-y-0 sm:divide-x divide-border">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-0 divide-y-2 sm:divide-y-0 sm:divide-x-2 divide-violet-500/60">
         <Tile
           label="Policies Delivered"
           sub={<><span className={cn("font-semibold", numCls(summary.soldPremium, "text-blue-700 dark:text-blue-400"))}><Money n={summary.soldPremium} /></span> premium</>}
@@ -533,7 +533,7 @@ export default function HomePage() {
       {/* Net Annual Premium + Your Cut — two visually distinct cards
           side-by-side. Each card is independently clickable and
           opens its own breakdown page. Stacks vertically on mobile. */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-0 divide-y md:divide-y-0 md:divide-x divide-border border-t border-border pt-0">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-0 divide-y-2 md:divide-y-0 md:divide-x-2 divide-violet-500/60 border-t-2 border-violet-500/60 pt-0">
         {/* Net Annual Premium */}
         <div
           className="bg-card rounded-xl p-6 hover:bg-muted/30 cursor-pointer transition-colors"
