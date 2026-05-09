@@ -236,7 +236,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             const { href, label, icon: Icon } = PINNED_TOP;
             const active = location.startsWith("/time-clock");
             return (
-              <Link href={href} className={cn(
+              <Link href={href} data-tour="nav-time-clock" className={cn(
                   "group flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors",
                   active
                     ? "bg-sidebar-primary/15 text-sidebar-foreground font-medium"
@@ -375,6 +375,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <Link
                 key={href}
                 href={href}
+                data-tour={`nav-${href.replace(/\//g, "")}`}
                 className={cn(
                   "group w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors",
                   active
@@ -422,7 +423,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               agent can jump to any lead from every tab without
               navigating away from their current page. */}
           <div className="sticky top-0 z-30 flex items-center gap-3 px-6 py-2 border-b border-violet-500/20 bg-gradient-to-r from-violet-500/15 via-indigo-500/15 to-blue-500/15 backdrop-blur supports-[backdrop-filter]:from-violet-500/10 supports-[backdrop-filter]:via-indigo-500/10 supports-[backdrop-filter]:to-blue-500/10" data-tour="topbar">
-            <StateLicenseSelector />
+            <div data-tour="state-licenses">
+              <StateLicenseSelector />
+            </div>
             <div className="flex-1" />
             <div className="w-80 max-w-[40%]">
               <GlobalLeadSearch />

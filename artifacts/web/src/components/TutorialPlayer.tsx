@@ -55,69 +55,121 @@ const STEPS: Step[] = [
     key: "welcome",
     title: "Welcome to PolicyPilot",
     body:
-      "I'll walk you through the app by pointing at the real buttons. Click whatever's highlighted to move to the next step. You can skip any step or close this any time.",
+      "I'll walk you through the whole app by pointing at the real buttons. Click whatever's highlighted to move to the next step. You can skip any step, jump back, or close this any time.",
     cta: "Start the tour",
+  },
+  {
+    key: "settings",
+    selector: '[data-tour="nav-settings"]',
+    title: "Step 1 — Set up your profile",
+    body:
+      "Open Settings first. This is where you save your phone number (used for call bridging and SMS reminders), your commission rate, your AI assistant settings, and your Google Calendar + Gmail integrations.",
+    cta: "Click Settings",
+  },
+  {
+    key: "savedAttachments",
+    selector: '[data-tour="saved-attachments"]',
+    title: "Save your business card & license",
+    body:
+      "Upload your business card and insurance license once. From then on you can fire either of them off as an MMS to any lead with a single tap from the Messages tab.",
+  },
+  {
+    key: "stateLicenses",
+    selector: '[data-tour="state-licenses"]',
+    title: "Add the states you're licensed in",
+    body:
+      "Top of every page — pick every state you carry a life license in and drop the license number. PolicyPilot uses this to label leads from those states and to populate your e-app links.",
+    cta: "Click the state picker",
+  },
+  {
+    key: "search",
+    selector: '[data-tour="global-search"]',
+    title: "Find any lead instantly",
+    body:
+      "The search bar at the top finds leads by name, phone, policy number, or last 4 of SSN — and opens their profile right on top of whatever page you're on, so you never lose your place.",
+    cta: "Click the search bar",
   },
   {
     key: "pipeline",
     selector: '[data-tour="nav-pipeline"]',
     title: "Your pipeline",
     body:
-      "Every lead lives here, sorted into stages: New, Contacted, Appointment, Closed Won, and Not Interested. Drag a card sideways to move it between stages, or open a lead to mark the outcome as Delivered, Cancelled, or In Progress.",
+      "Every lead lives here, sorted into stages: New, Contacted, Appointment, Closed Won, and Not Interested. Drag a card sideways to move it between stages, or open a lead to mark the sale Delivered, Cancelled, or In Progress.",
     cta: "Click Pipeline",
   },
   {
     key: "addLead",
     selector: '[data-tour="add-lead"]',
-    title: "Add a lead",
+    title: "Add a lead by hand",
     body:
-      "Use this to add a single lead by hand. You can fill in name, phone, email, mortgage company, loan amount, and more.",
+      "Use this to drop a single lead in fast — name, phone, email, mortgage company, loan amount, beneficiary, the works.",
     cta: "Click Add lead",
   },
   {
     key: "import",
     selector: '[data-tour="import-leads"]',
-    title: "Import a list",
+    title: "Import a whole list",
     body:
-      "Got a CSV from a campaign? Drop it in here and PolicyPilot maps the columns and bulk-creates the leads for you.",
+      "Got a CSV from a campaign? Drop it in here and PolicyPilot maps the columns and bulk-creates the leads for you in seconds.",
     cta: "Click Import",
   },
   {
     key: "leadProfile",
-    title: "Lead profile",
+    title: "Inside a lead profile",
     body:
-      "Open any lead to see their full profile. The phone number is a tap-to-call link, and the Text pill next to it opens a pre-addressed SMS. The email address opens a compose popup right on the page — no tab switching needed. Under the Edit button you'll find a small AI Live Script link that starts an AI-coached call.",
+      "Open any lead and you get everything in one screen: tap-to-call phone, an SMS pill, an email link that pops a compose window in place, the AI Live Script button, the lead's pipeline stage selector, the script picker, and a Notes box. The Call / SMS / Schedule action row sits right at the top.",
+  },
+  {
+    key: "scheduleAppt",
+    selector: '[data-tour="schedule-appt"]',
+    title: "Book the appointment",
+    body:
+      "Tap Schedule on any lead to pick a day and time. The appointment is auto-pushed to your connected Google Calendar and an SMS reminder is sent to your phone before it starts.",
   },
   {
     key: "scripts",
     selector: '[data-tour="nav-scripts"]',
-    title: "Call Scripts",
+    title: "Call Scripts library",
     body:
-      "Your library of opening scripts and rebuttals. When you open one from a lead profile, placeholders like {{first_name}} and {{lender_name}} automatically fill in with that lead's real info.",
+      "Your full library of opening scripts and rebuttals. When you open one from a lead profile, placeholders like {{first_name}} and {{lender_name}} fill in automatically with that lead's real info — so you read and they hear their own name.",
     cta: "Click Call Scripts",
   },
   {
     key: "messages",
     selector: '[data-tour="nav-messages"]',
-    title: "Messages",
+    title: "Two-way Messages",
     body:
-      "Two-way SMS with every lead. When a lead replies, the AI drafts a response and can even book the appointment for you.",
+      "Real two-way SMS with every lead. When a lead writes back the AI drafts a response and can even book the appointment for you. iPhone leads route through iMessage when available.",
     cta: "Click Messages",
+  },
+  {
+    key: "messageTemplates",
+    selector: '[data-tour="message-templates"]',
+    title: "Message templates",
+    body:
+      "Tap Templates in the composer to drop in a pre-written first-touch, follow-up, or appointment reminder. Merge tags like {{first_name}} fill in for the lead you're chatting with.",
+  },
+  {
+    key: "quickAttach",
+    selector: '[data-tour="quick-attach"]',
+    title: "One-tap MMS attachments",
+    body:
+      "Once your business card and license are saved in Settings, those buttons appear here — fire either one off as an MMS to the current lead in a single click.",
   },
   {
     key: "appointments",
     selector: '[data-tour="nav-appointments"]',
-    title: "Calendar",
+    title: "Google Calendar",
     body:
-      "Every booked appointment, displayed in a full-width month view and synced to Google Calendar. When scheduling, use the calendar picker and time dropdown — no more typing dates by hand.",
+      "A full-width month view of every booked appointment, kept in sync with Google Calendar both ways. When scheduling, you always use the calendar picker and a time dropdown — no typing dates by hand.",
     cta: "Click Google Calendar",
   },
   {
     key: "email",
     selector: '[data-tour="nav-email"]',
-    title: "Gmail",
+    title: "Gmail inbox",
     body:
-      "Your full Gmail inbox lives inside PolicyPilot. You can also compose a new email directly from a lead profile by clicking their email address — it opens a pre-filled compose popup without leaving the page.",
+      "Your full Gmail inbox lives right inside PolicyPilot. You can also compose a new email straight from a lead profile by clicking their email address — it opens a pre-filled compose popup without leaving the page.",
     cta: "Click Gmail",
   },
   {
@@ -125,46 +177,69 @@ const STEPS: Step[] = [
     selector: '[data-tour="nav-team"]',
     title: "Team & overrides",
     body:
-      "Invite agents and set an override % on your team. When a teammate marks a lead as Delivered, you automatically earn a cut on the dashboard.",
+      "Invite agents and set an override percentage on your team. When a teammate marks a lead as Delivered, you automatically earn a cut and it lands on your dashboard.",
     cta: "Click Team",
   },
   {
-    key: "settings",
-    selector: '[data-tour="nav-settings"]',
-    title: "Settings",
+    key: "links",
+    selector: '[data-tour="nav-links"]',
+    title: "Links",
     body:
-      "Profile, phone number, commission rate, and integrations. You can also toggle Skip Recording Disclosure here if you prefer plain bridged calls without the AI recording prompt.",
-    cta: "Click Settings",
+      "A pinboard of the URLs you use on every call — e-app portals, carrier underwriting tools, rate calculators. Add your own and they'll be one click away from anywhere in the app.",
+    cta: "Click Links",
   },
   {
-    key: "search",
-    selector: '[data-tour="global-search"]',
-    title: "Find any lead instantly",
+    key: "timeClock",
+    selector: '[data-tour="nav-time-clock"]',
+    title: "Time Clock",
     body:
-      "The search bar at the top finds leads by name, phone, policy number, or last 4 of SSN — and opens them right where you are without navigating away.",
-    cta: "Click the search bar",
+      "Pinned at the very top — clock in when you start the day and clock out when you wrap. Useful if you want to see hours-on versus dials-made or share a daily report with a manager.",
+    cta: "Click Time Clock",
   },
   {
     key: "notifications",
     selector: '[data-tour="notifications"]',
-    title: "Stay on top of replies",
+    title: "Notifications bell",
     body:
-      "The bell lights up when a teammate @mentions you or a lead writes back. Click it to see what's new.",
+      "The bell lights up when a teammate @mentions you, when a lead writes back, or when an appointment is about to start. Click it any time to see what's new.",
     cta: "Click the bell",
+  },
+  {
+    key: "tutorialButton",
+    selector: '[data-tour="tutorial-button"]',
+    title: "Replay this tour any time",
+    body:
+      "If you ever want to see this walkthrough again, the Tutorial button sits right above History, Export Data, and Settings on the sidebar. The tour resets to step 1 every time you open it.",
+  },
+  {
+    key: "history",
+    selector: '[data-tour="nav-history"]',
+    title: "History",
+    body:
+      "Every call, text, email, status change, and note across your whole book — searchable and timestamped. Use it to retrace what happened on any lead.",
+    cta: "Click History",
+  },
+  {
+    key: "export",
+    selector: '[data-tour="nav-export"]',
+    title: "Export Data",
+    body:
+      "One-click CSV exports of your leads, sales, calls, and appointments. Hand them off to a manager, a payroll system, or your own spreadsheet.",
+    cta: "Click Export Data",
   },
   {
     key: "dashboard",
     selector: '[data-tour="nav-dashboard"]',
     title: "Back to your dashboard",
     body:
-      "The Dashboard shows delivered premium, cancellations, net, and your commission for the month. Tap any tile to drill into the leads behind it.",
+      "Your Dashboard rolls everything up: delivered premium, cancellations, net, and your commission for the month — plus team override earnings if you're a manager. Tap any tile to drill into the leads behind it.",
     cta: "Click Dashboard",
   },
   {
     key: "done",
     title: "You're all set",
     body:
-      "That's the whole app. Add your first lead, call or text them from their profile, mark a sale as Delivered, and watch your dashboard light up. You can replay this tour any time from the Tutorial tab.",
+      "That's the whole app. Save your profile, license, and attachments in Settings, drop in your first lead, call or text from their profile, book the appointment, and mark the sale Delivered when it pays out. You can replay this tour any time from the Tutorial button on the sidebar.",
     cta: "Start using PolicyPilot",
   },
 ];

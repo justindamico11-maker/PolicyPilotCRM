@@ -480,7 +480,7 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
           {/* Template picker */}
           <Popover open={templateOpen} onOpenChange={setTemplateOpen}>
             <PopoverTrigger asChild>
-              <Button type="button" variant="outline" size="sm" className="gap-1">
+              <Button type="button" variant="outline" size="sm" className="gap-1" data-tour="message-templates">
                 <FileText className="w-3.5 h-3.5" />
                 Templates
                 <ChevronDown className="w-3 h-3 text-muted-foreground" />
@@ -530,7 +530,7 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
 
         {/* Quick-send attachments row */}
         {hasAttachments && (
-          <div className="flex items-center gap-2 flex-wrap border-t pt-2">
+          <div className="flex items-center gap-2 flex-wrap border-t pt-2" data-tour="quick-attach">
             <span className="text-xs text-muted-foreground">Send as MMS:</span>
             {hasBusinessCard && (
               <Button

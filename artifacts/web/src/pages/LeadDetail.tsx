@@ -1210,6 +1210,7 @@ export default function LeadDetail({
           <Button
             variant="outline"
             onClick={() => setApptOpen(true)}
+            data-tour="schedule-appt"
             className="flex-1 hover:bg-red-600 hover:text-white hover:border-red-600 dark:hover:bg-red-600 dark:hover:border-red-600 [&:hover_svg]:text-white"
             disabled={!!draft}
           >

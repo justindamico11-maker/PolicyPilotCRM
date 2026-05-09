@@ -101,7 +101,7 @@ function MediaUploadSection({
         Upload your business card and insurance license images once. Then send them as MMS to any lead directly from the Messages tab.
       </p>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" data-tour="saved-attachments">
         {/* Business card */}
         <div className="border rounded-lg p-3 space-y-2">
           <div className="flex items-center gap-1.5">
