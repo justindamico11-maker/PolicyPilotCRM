@@ -1262,16 +1262,12 @@ export default function LeadDetail({
         const otherCount =
           secondary.items.length + objections.length + autoReply.length + others.length;
         const primaryExtras = primaryGroup.items.slice(1);
-        // Bold freshness-coded pill: red for aged leads (call now / cold),
-        // green for fresh. Drops the redundant "Scripts" label and the
-        // long script name — the color itself signals which script you'd
-        // open, and the agent can click "+N more" to see everything.
-        const pillClass = isAged
-          ? "bg-red-600 hover:bg-red-700 border-red-600 text-white shadow-sm"
-          : "bg-green-600 hover:bg-green-700 border-green-600 text-white shadow-sm";
+        // Compact square chip: bubble stays neutral, only the letters
+        // wear a very light red so the script stands out without
+        // shouting. Square corners (rounded-sm) per UX request.
         const pillLabel = isAged ? "Aged Script" : "Fresh Script";
         return (
-          <div className="px-5 py-2.5 flex items-center gap-2 flex-wrap">
+          <div className="px-5 py-2 flex items-center gap-2 flex-wrap">
             {primaryGroup.items.length === 0 ? (
               <span className="text-[11px] italic text-muted-foreground">
                 No {pillLabel.toLowerCase()} yet
@@ -1280,11 +1276,11 @@ export default function LeadDetail({
               <button
                 type="button"
                 onClick={() => setViewingScript(primaryGroup.items[0])}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold rounded-full border transition-colors ${pillClass}`}
+                className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded-sm border border-border bg-card hover:bg-muted/60 text-red-300 dark:text-red-300/90 transition-colors"
                 data-testid={`open-script-${primaryGroup.items[0].id}`}
                 title={primaryGroup.items[0].name}
               >
-                <FileText className="w-4 h-4 flex-shrink-0" />
+                <FileText className="w-3 h-3 flex-shrink-0" />
                 {pillLabel}
               </button>
             )}
