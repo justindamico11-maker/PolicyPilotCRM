@@ -1550,7 +1550,7 @@ export default function LeadDetail({
                               </button>
                               <button
                                 onClick={() => {
-                                  if (confirm("Delete this note?")) deleteNote.mutate(n.id);
+                                  deleteNote.mutate(n.id);
                                 }}
                                 className="text-muted-foreground hover:text-destructive transition-colors"
                                 aria-label="Delete note"
