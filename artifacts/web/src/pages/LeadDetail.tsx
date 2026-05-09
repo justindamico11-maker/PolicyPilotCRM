@@ -1373,7 +1373,17 @@ export default function LeadDetail({
               : "Nothing here yet. Add the first note above, or call/text the lead."}
           </p>
         ) : (
-          <div className="space-y-2">
+          // Cap visible feed at ~4 most-recent entries; anything beyond
+          // scrolls inside its own bordered box so the lifecycle controls
+          // and lead info below stay reachable without a long scroll.
+          <div
+            className={
+              feed.length > 4
+                ? "space-y-2 max-h-[420px] overflow-y-auto pr-1 rounded-lg border border-border bg-background/30 p-2"
+                : "space-y-2"
+            }
+            data-testid="activity-feed"
+          >
             {feed.map((item) => {
               if (item.kind === "note") {
                 const n = item.data;
