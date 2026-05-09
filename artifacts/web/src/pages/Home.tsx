@@ -1100,14 +1100,6 @@ function OutreachCallsCard({
           </div>
           {periodPicker && <div className="shrink-0">{periodPicker}</div>}
         </div>
-        {/* Book rate — sits right under the "Phone Calls — Today"
-            header line per user request. */}
-        <div className="flex items-baseline gap-2 mb-3 pl-6">
-          <span className="text-[11px] uppercase tracking-wide text-muted-foreground">Book Rate</span>
-          <span className="text-lg font-bold text-violet-700 dark:text-violet-400 tabular-nums leading-tight">
-            {`${Math.round(apptSetRate ?? 0)}%`}
-          </span>
-        </div>
         {/* Call outcome chips */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
           <CallChip icon={PhoneCall}     label="Contacted"  value={calls.contacted}      tone="emerald" testId="calls-contacted" outcome="contacted"        period={period} />
@@ -1115,6 +1107,16 @@ function OutreachCallsCard({
           <CallChip icon={PhoneMissed}   label="No answer"  value={calls.noAnswer}       tone="slate"   testId="calls-no-answer" outcome="no_answer"        period={period} />
           <CallChip icon={MessageSquare} label="Texts sent" value={calls.textsSent}      tone="sky"     testId="calls-texts" href="/messages" />
           <CallChip icon={CalendarCheck} label="Appt set"   value={calls.appointmentSet} tone="amber"   testId="calls-appt"      outcome="appointment_set"  period={period} />
+        </div>
+        {/* Book rate — sits underneath the Contacted chip
+            (first column of the chips grid). */}
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-2">
+          <div className="flex items-baseline gap-2 pl-2">
+            <span className="text-[11px] uppercase tracking-wide text-muted-foreground">Book Rate</span>
+            <span className="text-lg font-bold text-violet-700 dark:text-violet-400 tabular-nums leading-tight">
+              {`${Math.round(apptSetRate ?? 0)}%`}
+            </span>
+          </div>
         </div>
       </div>
     </div>
