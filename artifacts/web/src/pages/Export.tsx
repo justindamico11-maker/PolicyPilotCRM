@@ -36,6 +36,14 @@ const FORMAT_OPTIONS: { value: Format; label: string; desc: string }[] = [
 
 const EXPORTS = [
   {
+    key: "dashboard",
+    icon: BarChart2,
+    title: "Dashboard Snapshot",
+    description:
+      "Everything on the dashboard for the chosen window: sold/cancelled premium, retention, your cut, calls, texts, contact rate, lead spend, and ROI.",
+    accent: "emerald",
+  },
+  {
     key: "summary",
     icon: BarChart2,
     title: "Performance Summary",
@@ -127,21 +135,126 @@ function FormatPicker({
   );
 }
 
+// Window options for the Dashboard Snapshot — mirror the periods the
+// home dashboard supports. Each option resolves to a [start, end) pair
+// (end exclusive). "All time" returns nulls so the API falls through
+// to its default (current month) — replaced inline below with a wide
+// epoch→now window.
+type WindowKey = "thisWeek" | "thisMonth" | "last30" | "thisYear" | "allTime";
+const WINDOW_OPTIONS: { value: WindowKey; label: string }[] = [
+  { value: "thisWeek", label: "This week" },
+  { value: "thisMonth", label: "This month" },
+  { value: "last30", label: "Last 30 days" },
+  { value: "thisYear", label: "This year" },
+  { value: "allTime", label: "All time" },
+];
+
+function resolveWindow(key: WindowKey): { start: Date; end: Date; label: string } {
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const tomorrow = new Date(todayStart);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  switch (key) {
+    case "thisWeek": {
+      // Monday-anchored week to match the rest of the dashboard.
+      const day = todayStart.getDay();
+      const offset = day === 0 ? 6 : day - 1;
+      const start = new Date(todayStart);
+      start.setDate(start.getDate() - offset);
+      return { start, end: tomorrow, label: "This week" };
+    }
+    case "thisMonth":
+      return {
+        start: new Date(now.getFullYear(), now.getMonth(), 1),
+        end: new Date(now.getFullYear(), now.getMonth() + 1, 1),
+        label: "This month",
+      };
+    case "last30": {
+      const start = new Date(todayStart);
+      start.setDate(start.getDate() - 29);
+      return { start, end: tomorrow, label: "Last 30 days" };
+    }
+    case "thisYear":
+      return {
+        start: new Date(now.getFullYear(), 0, 1),
+        end: new Date(now.getFullYear() + 1, 0, 1),
+        label: `${now.getFullYear()} (year to date)`,
+      };
+    case "allTime":
+      return {
+        start: new Date(2000, 0, 1),
+        end: tomorrow,
+        label: "All time",
+      };
+  }
+}
+
+function WindowPicker({
+  value,
+  onChange,
+}: {
+  value: WindowKey;
+  onChange: (v: WindowKey) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const selected = WINDOW_OPTIONS.find((o) => o.value === value)!;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="flex items-center gap-1.5 text-xs border rounded-md px-2.5 py-1.5 bg-background hover:bg-muted transition-colors text-foreground"
+        >
+          <Clock className="w-3.5 h-3.5 text-muted-foreground" />
+          {selected.label}
+          <ChevronDown className="w-3 h-3 text-muted-foreground" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-44 p-1" sideOffset={4}>
+        {WINDOW_OPTIONS.map((opt) => (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => {
+              onChange(opt.value);
+              setOpen(false);
+            }}
+            className="w-full text-left px-3 py-2 rounded-md hover:bg-muted transition-colors flex items-center gap-2"
+          >
+            <Check
+              className={cn(
+                "w-3.5 h-3.5 flex-shrink-0",
+                value === opt.value ? "text-primary" : "text-transparent",
+              )}
+            />
+            <span className="text-sm text-foreground">{opt.label}</span>
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 export default function ExportPage() {
   const { toast } = useToast();
   const { getToken } = useAuth();
   const [formats, setFormats] = useState<Record<ExportKey, Format>>({
+    dashboard: "csv",
     summary: "csv",
     leads: "csv",
     activities: "csv",
     time: "csv",
   });
   const [loading, setLoading] = useState<Record<ExportKey, boolean>>({
+    dashboard: false,
     summary: false,
     leads: false,
     activities: false,
     time: false,
   });
+  // Window selector lives only on the Dashboard Snapshot card; the
+  // other exports are all-time by definition.
+  const [dashboardWindow, setDashboardWindow] = useState<WindowKey>("thisMonth");
 
   const setFormat = (key: ExportKey, fmt: Format) =>
     setFormats((prev) => ({ ...prev, [key]: fmt }));
@@ -151,7 +264,16 @@ export default function ExportPage() {
     setLoading((prev) => ({ ...prev, [key]: true }));
     try {
       const token = await getToken();
-      const url = `${window.location.origin}/api/export/${key}?format=${fmt}`;
+      // Dashboard snapshot needs the active window — every other export
+      // is all-time and ignores the extra params.
+      let qs = `format=${fmt}`;
+      if (key === "dashboard") {
+        const w = resolveWindow(dashboardWindow);
+        qs += `&start=${encodeURIComponent(w.start.toISOString())}`;
+        qs += `&end=${encodeURIComponent(w.end.toISOString())}`;
+        qs += `&windowLabel=${encodeURIComponent(w.label)}`;
+      }
+      const url = `${window.location.origin}/api/export/${key}?${qs}`;
       const res = await fetch(url, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         credentials: "include",
@@ -224,7 +346,15 @@ export default function ExportPage() {
             </div>
 
             {/* Controls */}
-            <div className="flex items-center gap-2 flex-shrink-0">
+            <div className="flex items-center gap-2 flex-shrink-0 flex-wrap justify-end">
+              {/* Dashboard snapshot gets a window picker so the agent can
+                  export "this week", "this month", "this year", etc. */}
+              {key === "dashboard" && (
+                <WindowPicker
+                  value={dashboardWindow}
+                  onChange={setDashboardWindow}
+                />
+              )}
               <FormatPicker
                 value={formats[key]}
                 onChange={(v) => setFormat(key, v)}

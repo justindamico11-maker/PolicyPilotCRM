@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
-import { db, leads, leadActivity, timeEntries, users } from "@workspace/db";
+import { and, desc, eq, gte, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
+import { db, leads, leadActivity, leadSpend, timeEntries, users } from "@workspace/db";
 import { getVisibleUserIds } from "../lib/team";
 import * as XLSX from "xlsx";
 
@@ -338,6 +338,277 @@ router.get("/export/summary", async (req, res) => {
     sendWorkbook(res as any, ws, "Summary", format, `summary_export_${Date.now()}`);
   } catch (err) {
     req.log.error({ err }, "Export summary failed");
+    res.status(500).json({ error: "Export failed" });
+  }
+});
+
+/**
+ * GET /api/export/dashboard?format=csv|xlsx&start=ISO&end=ISO&windowLabel=...
+ *
+ * Snapshot of every metric the home dashboard shows for the given
+ * window: sales (sold/cancelled/net premium/your cut/retention/close
+ * rate), outreach activity (calls by outcome, texts, contact rate,
+ * appt set rate), and lead spend (cost, leads added, cost-per-lead,
+ * ROI).
+ *
+ * Window resolution mirrors /api/dashboard/sales:
+ *   - If both `start` and `end` ISO query params are provided, that
+ *     [start, end) window is used verbatim.
+ *   - Otherwise we default to the current calendar month.
+ *
+ * Output is a two-column "Metric / Value" sheet so the snapshot reads
+ * top-to-bottom like the dashboard itself, rather than per-row data.
+ */
+router.get("/export/dashboard", async (req, res) => {
+  try {
+    const format = getFormat(req.query.format);
+    const userId = req.userId!;
+    const visibleIds = await getVisibleUserIds(userId);
+
+    // Resolve [start, end). Default to the current calendar month so a
+    // bare GET still returns something meaningful.
+    const startRaw = typeof req.query.start === "string" ? req.query.start : null;
+    const endRaw = typeof req.query.end === "string" ? req.query.end : null;
+    let start: Date;
+    let end: Date;
+    if (startRaw && endRaw) {
+      const s = new Date(startRaw);
+      const e = new Date(endRaw);
+      if (isNaN(s.getTime()) || isNaN(e.getTime()) || e <= s) {
+        res.status(400).json({ error: "Invalid start/end window" });
+        return;
+      }
+      start = s;
+      end = e;
+    } else {
+      const now = new Date();
+      start = new Date(now.getFullYear(), now.getMonth(), 1);
+      end = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    }
+    const windowLabel =
+      typeof req.query.windowLabel === "string" && req.query.windowLabel.length > 0
+        ? req.query.windowLabel
+        : `${fmtDate(start)} – ${fmtDate(new Date(end.getTime() - 1))}`;
+
+    // The agent's commission rate, used for "Your cut" — same field
+    // the home dashboard reads.
+    const [me] = await db
+      .select({ commissionPercent: users.commissionPercent })
+      .from(users)
+      .where(eq(users.clerkUserId, userId));
+    const commissionPercent = me?.commissionPercent ?? 0;
+
+    // Sold/cancelled rows in the window — single scan, bucket in JS.
+    const dealRows = await db
+      .select({
+        annualPremiumCents: leads.annualPremiumCents,
+        soldAt: leads.soldAt,
+        cancelledAt: leads.cancelledAt,
+      })
+      .from(leads)
+      .where(
+        and(
+          isNotNull(leads.userId),
+          inArray(leads.userId, visibleIds),
+          or(
+            and(gte(leads.soldAt, start), lt(leads.soldAt, end)),
+            and(gte(leads.cancelledAt, start), lt(leads.cancelledAt, end)),
+          ),
+        ),
+      );
+    let soldCount = 0;
+    let cancelledCount = 0;
+    let soldPremiumCents = 0;
+    let cancelledPremiumCents = 0;
+    for (const r of dealRows) {
+      const cents = r.annualPremiumCents ?? 0;
+      if (r.soldAt && r.soldAt >= start && r.soldAt < end) {
+        soldCount += 1;
+        soldPremiumCents += cents;
+      }
+      if (r.cancelledAt && r.cancelledAt >= start && r.cancelledAt < end) {
+        cancelledCount += 1;
+        cancelledPremiumCents += cents;
+      }
+    }
+    const netPremium = (soldPremiumCents - cancelledPremiumCents) / 100;
+    const yourCut = (netPremium * commissionPercent) / 100;
+    const avgPolicy = soldCount > 0 ? soldPremiumCents / 100 / soldCount : 0;
+    const retentionRate =
+      soldCount + cancelledCount > 0
+        ? (soldCount / (soldCount + cancelledCount)) * 100
+        : 0;
+
+    // Outbound calls + texts in the window. Same shape as
+    // /api/dashboard/activity so the export mirrors what's on screen.
+    const callRows = await db
+      .select({ outcome: leadActivity.outcome })
+      .from(leadActivity)
+      .innerJoin(leads, eq(leads.id, leadActivity.leadId))
+      .where(
+        and(
+          isNotNull(leads.userId),
+          inArray(leads.userId, visibleIds),
+          eq(leadActivity.type, "call_out"),
+          gte(leadActivity.createdAt, start),
+          lt(leadActivity.createdAt, end),
+        ),
+      );
+    let callsContacted = 0;
+    let callsVoicemail = 0;
+    let callsNoAnswer = 0;
+    let callsApptSet = 0;
+    let callsWrongNumber = 0;
+    let callsUntagged = 0;
+    for (const r of callRows) {
+      switch (r.outcome) {
+        case "contacted": callsContacted += 1; break;
+        case "voicemail": callsVoicemail += 1; break;
+        case "no_answer": callsNoAnswer += 1; break;
+        case "appointment_set": callsApptSet += 1; break;
+        case "wrong_number": callsWrongNumber += 1; break;
+        default: callsUntagged += 1;
+      }
+    }
+    const callsTotal = callRows.length;
+
+    const [textsSentRow] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(leadActivity)
+      .innerJoin(leads, eq(leads.id, leadActivity.leadId))
+      .where(
+        and(
+          isNotNull(leads.userId),
+          inArray(leads.userId, visibleIds),
+          eq(leadActivity.type, "sms_out"),
+          gte(leadActivity.createdAt, start),
+          lt(leadActivity.createdAt, end),
+        ),
+      );
+    const textsSent = Number(textsSentRow?.count ?? 0);
+
+    const contactedLeadsRows = await db
+      .selectDistinct({ leadId: leadActivity.leadId })
+      .from(leadActivity)
+      .innerJoin(leads, eq(leads.id, leadActivity.leadId))
+      .where(
+        and(
+          isNotNull(leads.userId),
+          inArray(leads.userId, visibleIds),
+          inArray(leadActivity.type, ["call_out", "sms_out"]),
+          gte(leadActivity.createdAt, start),
+          lt(leadActivity.createdAt, end),
+        ),
+      );
+    const leadsContacted = contactedLeadsRows.length;
+    const contactRate = callsTotal > 0 ? (callsContacted / callsTotal) * 100 : 0;
+    const apptSetRate = callsTotal > 0 ? (callsApptSet / callsTotal) * 100 : 0;
+    const closeRate = leadsContacted > 0 ? (soldCount / leadsContacted) * 100 : 0;
+
+    // Lead spend — sum of weekly rows whose week overlaps the window,
+    // prorated by overlap. Mirrors /api/dashboard/activity exactly.
+    const [leadsAddedRow] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(leads)
+      .where(
+        and(
+          isNotNull(leads.userId),
+          inArray(leads.userId, visibleIds),
+          gte(leads.createdAt, start),
+          lt(leads.createdAt, end),
+        ),
+      );
+    const autoLeadsAdded = Number(leadsAddedRow?.count ?? 0);
+
+    const spendRows = await db
+      .select({
+        weekStart: leadSpend.weekStart,
+        amountCents: leadSpend.amountCents,
+        leadsCount: leadSpend.leadsCount,
+      })
+      .from(leadSpend)
+      .where(
+        and(
+          eq(leadSpend.userId, userId),
+          lt(leadSpend.weekStart, end),
+          sql`${leadSpend.weekStart} + interval '7 days' > ${start}`,
+        ),
+      );
+    const MS_PER_DAY = 24 * 60 * 60 * 1000;
+    let spendCents = 0;
+    let manualLeadsProrated = 0;
+    let anyManual = false;
+    for (const r of spendRows) {
+      const weekEnd = new Date(r.weekStart.getTime() + 7 * MS_PER_DAY);
+      const overlapStart = r.weekStart < start ? start : r.weekStart;
+      const overlapEnd = weekEnd > end ? end : weekEnd;
+      const overlapMs = overlapEnd.getTime() - overlapStart.getTime();
+      if (overlapMs <= 0) continue;
+      const f = overlapMs / (7 * MS_PER_DAY);
+      spendCents += (r.amountCents ?? 0) * f;
+      if (typeof r.leadsCount === "number") {
+        anyManual = true;
+        manualLeadsProrated += r.leadsCount * f;
+      }
+    }
+    const leadSpendDollars = spendCents / 100;
+    const leadsAdded = anyManual
+      ? Math.round(manualLeadsProrated)
+      : autoLeadsAdded;
+    const costPerLead = leadsAdded > 0 ? leadSpendDollars / leadsAdded : 0;
+    // ROI = profit ÷ spend, expressed as a percentage. Profit = your cut
+    // minus what you paid for leads. Same definition the dashboard uses.
+    const leadSpendRoi =
+      leadSpendDollars > 0 ? ((yourCut - leadSpendDollars) / leadSpendDollars) * 100 : 0;
+
+    // Rows are intentionally laid out section-by-section (sales, then
+    // outreach, then lead spend) so the spreadsheet reads like the
+    // dashboard top-to-bottom. Blank rows act as section separators.
+    const r2 = (n: number) => parseFloat(n.toFixed(2));
+    const r1 = (n: number) => parseFloat(n.toFixed(1));
+    const rows: Array<{ Metric: string; Value: string | number }> = [
+      { Metric: "Window", Value: windowLabel },
+      { Metric: "", Value: "" },
+
+      { Metric: "— Sales —", Value: "" },
+      { Metric: "Sold deals", Value: soldCount },
+      { Metric: "Sold premium ($)", Value: r2(soldPremiumCents / 100) },
+      { Metric: "Cancellations", Value: cancelledCount },
+      { Metric: "Cancelled premium ($)", Value: r2(cancelledPremiumCents / 100) },
+      { Metric: "Net annual premium ($)", Value: r2(netPremium) },
+      { Metric: "Avg policy ($)", Value: r2(avgPolicy) },
+      { Metric: "Retention rate (%)", Value: r1(retentionRate) },
+      { Metric: "Close rate (%)", Value: r1(closeRate) },
+      { Metric: "Commission rate (%)", Value: commissionPercent },
+      { Metric: "Your cut ($)", Value: r2(yourCut) },
+      { Metric: "", Value: "" },
+
+      { Metric: "— Outreach —", Value: "" },
+      { Metric: "Calls (total)", Value: callsTotal },
+      { Metric: "  Contacted", Value: callsContacted },
+      { Metric: "  Voicemail", Value: callsVoicemail },
+      { Metric: "  No answer", Value: callsNoAnswer },
+      { Metric: "  Appointment set", Value: callsApptSet },
+      { Metric: "  Wrong number", Value: callsWrongNumber },
+      { Metric: "  Untagged", Value: callsUntagged },
+      { Metric: "Texts sent", Value: textsSent },
+      { Metric: "Leads contacted (distinct)", Value: leadsContacted },
+      { Metric: "Contact rate (%)", Value: r1(contactRate) },
+      { Metric: "Appt set rate (%)", Value: r1(apptSetRate) },
+      { Metric: "", Value: "" },
+
+      { Metric: "— Lead spend —", Value: "" },
+      { Metric: "Lead spend ($)", Value: r2(leadSpendDollars) },
+      { Metric: "Leads added", Value: leadsAdded },
+      { Metric: "Cost per lead ($)", Value: r2(costPerLead) },
+      { Metric: "Lead spend ROI (%)", Value: r1(leadSpendRoi) },
+    ];
+
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws["!cols"] = [{ wch: 32 }, { wch: 22 }];
+    sendWorkbook(res as any, ws, "Dashboard", format, `dashboard_snapshot_${Date.now()}`);
+  } catch (err) {
+    req.log.error({ err }, "Export dashboard failed");
     res.status(500).json({ error: "Export failed" });
   }
 });
