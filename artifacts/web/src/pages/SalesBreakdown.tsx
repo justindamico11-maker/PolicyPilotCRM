@@ -265,7 +265,7 @@ export default function SalesBreakdownPage() {
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
                 Annual premium
               </div>
-              <div className="text-lg font-semibold tabular-nums text-emerald-700 dark:text-emerald-300 mt-1">
+              <div className="text-lg font-semibold tabular-nums text-blue-700 dark:text-blue-300 mt-1">
                 <Money n={netPremium} />
               </div>
             </div>
