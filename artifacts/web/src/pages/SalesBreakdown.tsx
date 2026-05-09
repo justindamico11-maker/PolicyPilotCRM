@@ -35,6 +35,20 @@ function fmtMoney(n: number): string {
   });
 }
 
+/** Money with the leading "$" sign painted green. See Home.tsx Money. */
+function Money({ n }: { n: number }) {
+  const s = fmtMoney(n);
+  const i = s.indexOf("$");
+  if (i === -1) return <>{s}</>;
+  return (
+    <>
+      {s.slice(0, i)}
+      <span className="text-emerald-500">$</span>
+      {s.slice(i + 1)}
+    </>
+  );
+}
+
 function monthWindow(year: number, monthIndex: number): { start: Date; end: Date } {
   const start = new Date(year, monthIndex, 1, 0, 0, 0, 0);
   const end = new Date(year, monthIndex + 1, 1, 0, 0, 0, 0);
@@ -238,7 +252,7 @@ export default function SalesBreakdownPage() {
                 Annual premium
               </div>
               <div className="text-lg font-semibold tabular-nums text-foreground mt-1">
-                {fmtMoney(netPremium)}
+                <Money n={netPremium} />
               </div>
             </div>
             <div>
@@ -246,7 +260,7 @@ export default function SalesBreakdownPage() {
                 × {commissionPercent}%
               </div>
               <div className="text-lg font-semibold tabular-nums text-amber-700 mt-1">
-                {fmtMoney(yourCut)}
+                <Money n={yourCut} />
               </div>
             </div>
           </div>
@@ -342,7 +356,7 @@ export default function SalesBreakdownPage() {
                         )}
                       >
                         {e.status === "cancelled" ? "−" : ""}
-                        {fmtMoney(e.annualPremium)}
+                        <Money n={e.annualPremium} />
                       </div>
                       <div className="text-[10px] text-muted-foreground">
                         annual premium
@@ -350,12 +364,14 @@ export default function SalesBreakdownPage() {
                       {tile === "yourCut" && (
                         <div className="text-[10px] text-amber-700 mt-0.5">
                           your cut{" "}
-                          {fmtMoney(
-                            ((e.status === "cancelled" ? -1 : 1) *
-                              e.annualPremium *
-                              commissionPercent) /
-                              100,
-                          )}
+                          <Money
+                            n={
+                              ((e.status === "cancelled" ? -1 : 1) *
+                                e.annualPremium *
+                                commissionPercent) /
+                              100
+                            }
+                          />
                         </div>
                       )}
                       <div className="text-[10px] text-primary mt-1 inline-flex items-center gap-1">

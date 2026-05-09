@@ -89,6 +89,25 @@ function fmtMoney(n: number): string {
 }
 
 /**
+ * Renders a dollar amount with the leading "$" sign painted green.
+ * The rest of the number stays in whatever color the surrounding
+ * text is using. Use anywhere we previously inlined `{fmtMoney(x)}`
+ * inside JSX so the dollar sign pops on every dashboard tile.
+ */
+function Money({ n }: { n: number }) {
+  const s = fmtMoney(n);
+  const i = s.indexOf("$");
+  if (i === -1) return <>{s}</>;
+  return (
+    <>
+      {s.slice(0, i)}
+      <span className="text-emerald-500">$</span>
+      {s.slice(i + 1)}
+    </>
+  );
+}
+
+/**
  * Monday-00:00 of the ISO week containing `d`. Mirrors the server's
  * `weekStartOf` so the lead-spend editor and the API agree on which
  * week a date belongs to (no off-by-one Sunday vs Monday surprises).
@@ -343,7 +362,7 @@ export default function HomePage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Tile
           label="Policies Delivered"
-          sub={`${fmtMoney(summary.soldPremium)} premium ${windowSubLabel}`}
+          sub={<><Money n={summary.soldPremium} /> {`premium ${windowSubLabel}`}</>}
           value={String(summary.soldCount)}
           accent="emerald"
           Icon={TrendingUp}
@@ -361,7 +380,7 @@ export default function HomePage() {
         />
         <Tile
           label="Cancellations"
-          sub={`${fmtMoney(summary.cancelledPremium)} premium`}
+          sub={<><Money n={summary.cancelledPremium} /> premium</>}
           value={String(summary.cancelledCount)}
           accent="rose"
           Icon={TrendingDown}
@@ -407,7 +426,7 @@ export default function HomePage() {
             className="text-5xl md:text-6xl font-bold text-foreground tabular-nums tracking-tight"
             data-testid="tile-net-amount"
           >
-            {isLoading ? "—" : fmtMoney(summary.netPremium)}
+            {isLoading ? "—" : <Money n={summary.netPremium} />}
           </div>
           <div
             className={`pt-4 mt-4 border-t grid gap-4 ${
@@ -419,7 +438,7 @@ export default function HomePage() {
                 Sold premium
               </div>
               <div className="text-lg font-semibold tabular-nums text-emerald-700 dark:text-emerald-300 mt-1">
-                {fmtMoney(summary.soldPremium)}
+                <Money n={summary.soldPremium} />
               </div>
             </div>
             <div>
@@ -427,7 +446,7 @@ export default function HomePage() {
                 Avg policy
               </div>
               <div className="text-lg font-semibold tabular-nums text-indigo-700 dark:text-indigo-300 mt-1">
-                {fmtMoney(summary.avgPremium ?? 0)}
+                <Money n={summary.avgPremium ?? 0} />
               </div>
             </div>
             {/* Cancellations row only renders when there's actually a
@@ -439,7 +458,7 @@ export default function HomePage() {
                   Cancelled
                 </div>
                 <div className="text-lg font-semibold tabular-nums text-rose-700 dark:text-rose-300 mt-1">
-                  −{fmtMoney(summary.cancelledPremium)}
+                  −<Money n={summary.cancelledPremium} />
                 </div>
               </div>
             )}
@@ -492,7 +511,7 @@ export default function HomePage() {
               className="text-5xl md:text-6xl font-bold text-foreground tabular-nums tracking-tight mt-2"
               data-testid="tile-cut-amount"
             >
-              {isLoading ? "—" : fmtMoney(summary.yourCut)}
+              {isLoading ? "—" : <Money n={summary.yourCut} />}
             </div>
 
             <div className="pt-4 mt-4 border-t grid grid-cols-2 gap-4">
@@ -501,7 +520,7 @@ export default function HomePage() {
                   Annual premium
                 </div>
                 <div className="text-lg font-semibold tabular-nums text-foreground mt-1">
-                  {fmtMoney(summary.netPremium)}
+                  <Money n={summary.netPremium} />
                 </div>
               </div>
               <div>
@@ -509,7 +528,7 @@ export default function HomePage() {
                   × {summary.commissionPercent}%
                 </div>
                 <div className="text-lg font-semibold tabular-nums text-amber-700 dark:text-amber-300 mt-1">
-                  {fmtMoney(summary.yourCut)}
+                  <Money n={summary.yourCut} />
                 </div>
               </div>
             </div>
@@ -610,7 +629,7 @@ export default function HomePage() {
             <Tile
               label="Override Earned"
               sub="From teammate sales"
-              value={fmtMoney(summary.overrideEarned)}
+              value={<Money n={summary.overrideEarned} />}
               accent="violet"
               Icon={Banknote}
               loading={isLoading}
@@ -619,7 +638,7 @@ export default function HomePage() {
             <Tile
               label="Override (Sold)"
               sub={`${summary.overridesByTeammate.filter((o) => !o.cancelledAt).length} sales`}
-              value={fmtMoney(summary.overrideSold)}
+              value={<Money n={summary.overrideSold} />}
               accent="emerald"
               Icon={TrendingUp}
               loading={isLoading}
@@ -628,7 +647,7 @@ export default function HomePage() {
             <Tile
               label="Override (Clawed Back)"
               sub="From cancellations"
-              value={fmtMoney(summary.overrideCancelled)}
+              value={<Money n={summary.overrideCancelled} />}
               accent="rose"
               Icon={TrendingDown}
               loading={isLoading}
@@ -648,7 +667,7 @@ export default function HomePage() {
                       {o.sellerEmail || o.sellerUserId}
                     </p>
                     <p className="text-[11px] text-muted-foreground">
-                      {fmtMoney(o.premium)} premium · {o.overridePercent}% override
+                      <Money n={o.premium} /> premium · {o.overridePercent}% override
                       {o.cancelledAt ? " · cancelled" : ""}
                     </p>
                   </div>
@@ -659,7 +678,7 @@ export default function HomePage() {
                         o.cancelledAt ? "text-rose-600 dark:text-rose-300 line-through" : "text-violet-700 dark:text-violet-300",
                       )}
                     >
-                      {fmtMoney(o.override)}
+                      <Money n={o.override} />
                     </p>
                     <p className="text-[11px] text-muted-foreground">
                       {new Date(o.soldAt).toLocaleDateString()}
@@ -749,7 +768,7 @@ export default function HomePage() {
                         )}
                       >
                         {entry.status === "cancelled" ? "−" : ""}
-                        {fmtMoney(entry.annualPremium)}
+                        <Money n={entry.annualPremium} />
                       </div>
                       <div className="text-[10px] text-muted-foreground">
                         annual premium
@@ -1273,7 +1292,7 @@ function LeadSpendCard() {
               className="text-5xl md:text-6xl font-bold text-foreground tabular-nums mb-4 tracking-tight"
               data-testid="lead-spend-amount"
             >
-              {isLoading ? "—" : fmtMoney(spend)}
+              {isLoading ? "—" : <Money n={spend} />}
             </div>
           )}
           <div className="pt-4 border-t grid grid-cols-2 gap-4">
@@ -1290,7 +1309,7 @@ function LeadSpendCard() {
                 Cost per lead
               </div>
               <div className="text-2xl font-semibold tabular-nums text-foreground mt-1">
-                {leadsAdded > 0 ? fmtMoney(costPerLead) : "—"}
+                {leadsAdded > 0 ? <Money n={costPerLead} /> : "—"}
               </div>
             </div>
           </div>
@@ -1313,7 +1332,7 @@ function LeadSpendCard() {
           </DialogHeader>
 
           <div className="rounded-lg border bg-muted/30 p-4 space-y-2 text-sm">
-            <Row label={`Spend ${sub}`} value={fmtMoney(spend)} bold />
+            <Row label={`Spend ${sub}`} value={<Money n={spend} />} bold />
             <Row
               label={
                 manualLeadsCount !== null
@@ -1324,7 +1343,7 @@ function LeadSpendCard() {
             />
             <Row
               label="Cost per lead"
-              value={leadsAdded > 0 ? fmtMoney(costPerLead) : "—"}
+              value={leadsAdded > 0 ? <Money n={costPerLead} /> : "—"}
               bold
             />
           </div>
@@ -1333,7 +1352,7 @@ function LeadSpendCard() {
             <div className="font-medium text-foreground text-sm mb-1">
               Selected week ({fmtWeekRange(selectedWeek)})
             </div>
-            <Row label="Recorded spend" value={fmtMoney(selectedWeekSpend)} />
+            <Row label="Recorded spend" value={<Money n={selectedWeekSpend} />} />
             <Row
               label="Recorded leads"
               value={
@@ -1476,8 +1495,8 @@ function Tile({
   bottomStats,
 }: {
   label: string;
-  sub: string;
-  value: string;
+  sub: React.ReactNode;
+  value: React.ReactNode;
   Icon: typeof TrendingUp;
   accent: "emerald" | "rose" | "indigo" | "amber" | "violet";
   loading: boolean;
@@ -1487,7 +1506,7 @@ function Tile({
    *  read-only tiles still look static. */
   onClick?: () => void;
   /** Optional extra stats shown in small bordered rows at the bottom. */
-  bottomStats?: { label: string; value: string }[];
+  bottomStats?: { label: string; value: React.ReactNode }[];
 }) {
   const accentClass = {
     emerald: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
@@ -1547,7 +1566,7 @@ function Row({
   bold,
 }: {
   label: string;
-  value: string;
+  value: React.ReactNode;
   bold?: boolean;
 }) {
   return (

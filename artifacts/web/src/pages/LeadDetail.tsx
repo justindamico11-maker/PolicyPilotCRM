@@ -1755,10 +1755,20 @@ export default function LeadDetail({
               if (cents == null || (currentStatus !== "sold" && currentStatus !== "cancelled")) return null;
               const dollars = cents / 100;
               const fmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: dollars % 1 === 0 ? 0 : 2 });
+              const formatted = fmt.format(dollars);
+              const i = formatted.indexOf("$");
               return (
                 <p className="mt-2 text-xs text-muted-foreground" data-testid="sale-premium-display">
                   Annual premium recorded:{" "}
-                  <span className="font-semibold text-foreground">{fmt.format(dollars)}</span>
+                  <span className="font-semibold text-foreground">
+                    {i === -1 ? formatted : (
+                      <>
+                        {formatted.slice(0, i)}
+                        <span className="text-emerald-500">$</span>
+                        {formatted.slice(i + 1)}
+                      </>
+                    )}
+                  </span>
                 </p>
               );
             })()}
@@ -2112,12 +2122,23 @@ export default function LeadDetail({
               const annual = premiumType === "monthly" ? n * 12 : n;
               const monthly = premiumType === "monthly" ? n : n / 12;
               const fmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+              const greenDollar = (s: string) => {
+                const i = s.indexOf("$");
+                if (i === -1) return s;
+                return (
+                  <>
+                    {s.slice(0, i)}
+                    <span className="text-emerald-500">$</span>
+                    {s.slice(i + 1)}
+                  </>
+                );
+              };
               return (
                 <p className="text-xs text-muted-foreground" data-testid="sale-premium-preview">
                   {premiumType === "monthly" ? (
-                    <>Annual premium: <span className="font-semibold text-foreground">{fmt.format(annual)}</span></>
+                    <>Annual premium: <span className="font-semibold text-foreground">{greenDollar(fmt.format(annual))}</span></>
                   ) : (
-                    <>Monthly equivalent: <span className="font-semibold text-foreground">{fmt.format(monthly)}</span></>
+                    <>Monthly equivalent: <span className="font-semibold text-foreground">{greenDollar(fmt.format(monthly))}</span></>
                   )}
                 </p>
               );
