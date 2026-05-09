@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useLocation } from "wouter";
 import { ArrowLeft, Phone, MessageSquare, Calendar as CalendarIcon, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles, Clock, Pencil, Check, CheckCircle2, XCircle, Loader2, Tag, FileText, Maximize2, ChevronRight, Activity as ActivityIcon, Shield, DollarSign } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -382,6 +382,18 @@ export default function LeadDetail({
   const [apptDateOnly, setApptDateOnly] = useState("");
   const [apptTimeOnly, setApptTimeOnly] = useState("");
   const apptDate = apptDateOnly && apptTimeOnly ? `${apptDateOnly}T${apptTimeOnly}` : "";
+  // Mirror the follow-up reminder UX: once a day is picked, snap focus
+  // to the time dropdown so the agent can't miss the next required step.
+  const apptTimeWrapRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (apptOpen && apptDateOnly && !apptTimeOnly) {
+      const id = requestAnimationFrame(() => {
+        const sel = apptTimeWrapRef.current?.querySelector("select");
+        sel?.focus();
+      });
+      return () => cancelAnimationFrame(id);
+    }
+  }, [apptOpen, apptDateOnly, apptTimeOnly]);
   const [apptNotes, setApptNotes] = useState("");
   const [agentPhone, setAgentPhone] = useState("");
   const [apptMeetingLink, setApptMeetingLink] = useState("");
@@ -2182,11 +2194,22 @@ export default function LeadDetail({
         <DialogContent className="sm:max-w-md p-4 max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Schedule Appointment</DialogTitle></DialogHeader>
           <div className="space-y-3">
-            <div className="rounded-md border border-border w-full [&_table]:w-full [&_.rdp]:w-full [&_.rdp-month]:w-full [&_.rdp-table]:w-full [&_.rdp-cell]:p-0 [&_.rdp-day]:w-full [&_.rdp-day]:h-9">
+            {/* Once a day is picked but no time yet, fade and lock the
+                calendar so the agent visually understands they're now
+                on the time step. Lifts the moment a time is chosen. */}
+            <div
+              className={`rounded-md border border-border w-full transition-opacity [&_table]:w-full [&_.rdp]:w-full [&_.rdp-month]:w-full [&_.rdp-table]:w-full [&_.rdp-cell]:p-0 [&_.rdp-day]:w-full [&_.rdp-day]:h-9 ${
+                apptDateOnly && !apptTimeOnly ? "opacity-40 pointer-events-none" : ""
+              }`}
+              aria-disabled={apptDateOnly && !apptTimeOnly ? true : undefined}
+            >
               <Calendar
                 mode="single"
                 selected={apptDateOnly ? new Date(`${apptDateOnly}T00:00:00`) : undefined}
                 onSelect={(d) => {
+                  // Picking a new day always clears any prior time so
+                  // a stale time can't silently ride along.
+                  setApptTimeOnly("");
                   if (!d) { setApptDateOnly(""); return; }
                   const pad = (n: number) => String(n).padStart(2, "0");
                   setApptDateOnly(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
@@ -2195,8 +2218,15 @@ export default function LeadDetail({
                 className="w-full p-2"
               />
             </div>
-            <div className="flex items-center gap-2">
-              <Label className="text-xs text-muted-foreground flex-shrink-0">Time *</Label>
+            <div
+              ref={apptTimeWrapRef}
+              className={`flex items-center gap-2 rounded-md p-2 -mx-2 transition-colors ${
+                apptDateOnly && !apptTimeOnly ? "bg-primary/5 ring-1 ring-primary/40" : ""
+              }`}
+            >
+              <Label className="text-xs text-muted-foreground flex-shrink-0">
+                Time <span className="text-destructive">*</span>
+              </Label>
               <div className="flex-1">
                 <TimePicker
                   value={apptTimeOnly}
@@ -2205,6 +2235,11 @@ export default function LeadDetail({
                 />
               </div>
             </div>
+            {apptDateOnly && !apptTimeOnly && (
+              <p className="text-[11px] text-muted-foreground -mt-1">
+                Now pick a time to continue
+              </p>
+            )}
             <p className="text-[11px] text-muted-foreground/80 -mt-1">
               Saved appointments are automatically pushed to your connected Google Calendar.
             </p>
