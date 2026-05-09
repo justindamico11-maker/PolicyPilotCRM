@@ -1090,7 +1090,7 @@ function OutreachCallsCard({
   const { period, subTitle, calls, isLoading } = useActivity();
   return (
     <div>
-      <div className="bg-card border rounded-xl p-4" data-testid="tile-calls-today">
+      <div className="bg-card rounded-xl p-4" data-testid="tile-calls-today">
         {/* Header row: title + total count on the left, period picker on
             the right (used to be the appt set rate). */}
         <div className="flex items-start justify-between mb-2 gap-4">
@@ -1447,9 +1447,9 @@ function CallChip({
     <button
       type={clickable ? "button" : undefined}
       className={cn(
-        "flex items-center gap-2 rounded-lg border bg-background/40 px-2.5 py-2 text-left w-full",
+        "flex items-center gap-2 rounded-lg bg-background/40 px-2.5 py-2 text-left w-full",
         clickable &&
-          "hover:border-primary/40 hover:shadow-sm cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+          "hover:bg-background/70 hover:shadow-sm cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
       )}
       data-testid={testId}
       onClick={clickable ? go : undefined}
