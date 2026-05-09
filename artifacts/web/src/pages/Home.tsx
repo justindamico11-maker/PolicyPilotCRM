@@ -1571,7 +1571,7 @@ function LeadSpendCard() {
           <div className="flex items-center justify-between mb-1">
             <div className="flex items-center gap-2">
               <Banknote className="w-4 h-4 text-emerald-600 dark:text-emerald-300" />
-              <h2 className="text-sm font-semibold text-foreground">Lead Spend — {subTitle}</h2>
+              <h2 className="text-sm font-semibold text-foreground">Lead Spend</h2>
             </div>
             {!editingSpend && (
               <Button
