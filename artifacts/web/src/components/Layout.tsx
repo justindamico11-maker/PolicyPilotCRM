@@ -31,7 +31,9 @@ import TutorialPlayer, { shouldAutoOpenTutorial } from "@/components/TutorialPla
 import GlobalLeadSearch from "@/components/GlobalLeadSearch";
 import { StateLicenseSelector } from "@/components/StateLicenseSelector";
 import LeadDetail from "@/pages/LeadDetail";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogTitle } from "@/components/ui/dialog";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { X } from "lucide-react";
 import { LeadOverlayProvider, useLeadOverlay } from "@/lib/lead-overlay";
 import { fetchMyProfile, type UserProfile } from "@/lib/api-users";
 
@@ -84,22 +86,31 @@ function LeadOverlayDialog() {
   const { leadId, closeLead } = useLeadOverlay();
   return (
     <Dialog open={!!leadId} onOpenChange={(o) => { if (!o) closeLead(); }}>
-      {/* Mirrors the Pipeline → lead profile page exactly: dialog
-          spans the whole viewport so the scrollbar lands at the
-          right edge (just like the page version) and the muted
-          background fills the screen. The inner LeadDetail keeps
-          its max-w-2xl content column centered. */}
-      <DialogContent
-        className="!max-w-none !w-screen !h-screen !max-h-screen overflow-y-auto p-0 gap-0 bg-muted/40 dark:bg-background border-0 rounded-none translate-x-[-50%] translate-y-[-50%]"
-        data-testid="lead-overlay-dialog"
-      >
-        {/* Visually hidden title for a11y — LeadDetail renders its own
-            visible header. */}
-        <DialogTitle className="sr-only">Lead profile</DialogTitle>
-        {leadId && (
-          <LeadDetail leadIdProp={leadId} embedded onClose={closeLead} />
-        )}
-      </DialogContent>
+      {/* No-overlay portal so the rest of the app stays visible behind
+          the lead profile (no dark backdrop). Centered popup sized to
+          match the Pipeline → lead profile content column. */}
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Content
+          data-testid="lead-overlay-dialog"
+          className={cn(
+            "fixed left-[50%] top-[50%] z-50 translate-x-[-50%] translate-y-[-50%]",
+            "w-[95vw] max-w-3xl max-h-[90vh] overflow-y-auto",
+            "bg-muted/40 dark:bg-background border border-border rounded-lg shadow-2xl p-0 gap-0",
+            "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+          )}
+        >
+          <DialogPrimitive.Close className="absolute right-3 top-3 z-10 rounded-sm bg-background/80 p-1 opacity-80 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring">
+            <X className="h-4 w-4" />
+            <span className="sr-only">Close</span>
+          </DialogPrimitive.Close>
+          {/* Visually hidden title for a11y — LeadDetail renders its own
+              visible header. */}
+          <DialogTitle className="sr-only">Lead profile</DialogTitle>
+          {leadId && (
+            <LeadDetail leadIdProp={leadId} embedded onClose={closeLead} />
+          )}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
     </Dialog>
   );
 }
