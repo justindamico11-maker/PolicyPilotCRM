@@ -295,13 +295,13 @@ function HistoryTable({
                   <td className="px-4 py-2 font-medium">{labelOf(r)}</td>
                   <td className="px-4 py-2 text-right tabular-nums">{r.soldCount}</td>
                   <td className="px-4 py-2 text-right tabular-nums">{r.cancelledCount}</td>
-                  <td className="px-4 py-2 text-right tabular-nums text-purple-900 dark:text-purple-300">
+                  <td className="px-4 py-2 text-right tabular-nums text-violet-700 dark:text-violet-400">
                     {fmtMoney(r.soldPremium)}
                   </td>
                   <td className="px-4 py-2 text-right tabular-nums text-rose-700 dark:text-rose-300">
                     {r.cancelledPremium > 0 ? `−${fmtMoney(r.cancelledPremium)}` : fmtMoney(0)}
                   </td>
-                  <td className="px-4 py-2 text-right tabular-nums text-purple-900 dark:text-purple-300 font-semibold">
+                  <td className="px-4 py-2 text-right tabular-nums text-violet-700 dark:text-violet-400 font-semibold">
                     {fmtMoney(r.netPremium)}
                   </td>
                   <td className="px-4 py-2 text-right tabular-nums text-emerald-700 dark:text-emerald-300 font-semibold">
@@ -315,13 +315,13 @@ function HistoryTable({
                 <td className="px-4 py-2">Totals</td>
                 <td className="px-4 py-2 text-right tabular-nums">{totals.soldCount}</td>
                 <td className="px-4 py-2 text-right tabular-nums">{totals.cancelledCount}</td>
-                <td className="px-4 py-2 text-right tabular-nums text-purple-900 dark:text-purple-300">
+                <td className="px-4 py-2 text-right tabular-nums text-violet-700 dark:text-violet-400">
                   {fmtMoney(totals.soldPremium)}
                 </td>
                 <td className="px-4 py-2 text-right tabular-nums text-rose-700 dark:text-rose-300">
                   {totals.cancelledPremium > 0 ? `−${fmtMoney(totals.cancelledPremium)}` : fmtMoney(0)}
                 </td>
-                <td className="px-4 py-2 text-right tabular-nums text-purple-900 dark:text-purple-300">
+                <td className="px-4 py-2 text-right tabular-nums text-violet-700 dark:text-violet-400">
                   {fmtMoney(totals.netPremium)}
                 </td>
                 <td className="px-4 py-2 text-right tabular-nums text-emerald-700 dark:text-emerald-300">

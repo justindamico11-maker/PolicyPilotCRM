@@ -180,7 +180,7 @@ export default function SalesBreakdownPage() {
     if (tile === "cancelled") return String(dashboard.cancelledCount);
     if (tile === "net")
       return (
-        <span className="text-purple-900 dark:text-purple-300">
+        <span className="text-violet-700 dark:text-violet-400">
           <Money n={netPremium} />
         </span>
       );
@@ -265,7 +265,7 @@ export default function SalesBreakdownPage() {
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
                 Annual premium
               </div>
-              <div className="text-lg font-semibold tabular-nums text-purple-900 dark:text-purple-300 mt-1">
+              <div className="text-lg font-semibold tabular-nums text-violet-700 dark:text-violet-400 mt-1">
                 <Money n={netPremium} />
               </div>
             </div>
