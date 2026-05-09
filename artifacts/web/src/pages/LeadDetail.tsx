@@ -1369,11 +1369,12 @@ export default function LeadDetail({
       <div>
         <div className="px-5 pt-4 pb-4">
 
-        {/* Note composer — sits inside its own bordered surface so the
-            agent can clearly see "this is where I type a note." The
-            "Activity Timeline" header that used to live above this was
-            removed; entry count moved into the composer header row. */}
-        <div className="rounded-lg border-2 border-violet-800 dark:border-violet-700 bg-muted/30 p-3 mb-3">
+        {/* Notes + activity feed — wrapped in a single violet-bordered
+            surface so the composer and the entries below it read as one
+            connected panel (no gap between them). Composer sits at the
+            top, separated from the feed by a hairline divider. */}
+        <div className="rounded-lg border-2 border-violet-800 dark:border-violet-700 overflow-hidden mb-3">
+        <div className="bg-muted/30 p-3 border-b border-violet-800/30 dark:border-violet-700/30">
           <div className="flex items-center justify-between gap-2 mb-2">
             <Label className="text-xs font-bold text-foreground flex items-center gap-1 m-0">
               <StickyNote className="w-3 h-3" />
@@ -1420,6 +1421,7 @@ export default function LeadDetail({
             the most recent activity without scrolling past stage/outcome
             toggles every time. */}
 
+        <div className="bg-background/30 p-3">
         {/* Pinned outcome — most recent status_change, always rendered at
             the very top of the feed regardless of its timestamp. */}
         {pinnedOutcome && (() => {
@@ -1478,8 +1480,8 @@ export default function LeadDetail({
           <div
             className={
               feed.length > 4
-                ? "space-y-2 max-h-[420px] overflow-y-auto pr-1 rounded-lg border-2 border-violet-800 dark:border-violet-700 bg-background/30 p-2"
-                : "space-y-2 rounded-lg border-2 border-violet-800 dark:border-violet-700 bg-background/30 p-2"
+                ? "space-y-2 max-h-[420px] overflow-y-auto pr-1"
+                : "space-y-2"
             }
             data-testid="activity-feed"
           >
@@ -1830,6 +1832,8 @@ export default function LeadDetail({
             })}
           </div>
         )}
+        </div>
+        </div>
 
         {/* Lifecycle controls — Pipeline Stage drives everything. The
             standalone "Outcome" toggles were removed because they
