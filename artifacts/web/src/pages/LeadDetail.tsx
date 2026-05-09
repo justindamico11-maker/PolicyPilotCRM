@@ -1050,6 +1050,85 @@ export default function LeadDetail({
             })()}
           </div>
         )}
+        {/* Quick-glance info column — sits between the name/phone block
+            and the Edit/AI buttons. Only renders the rows that actually
+            have data so we never show empty placeholders. */}
+        {!draft && (() => {
+          // State — pulled from the free-text address (US format
+          // "..., City, ST ZIP" or "..., City, ST").
+          const addr = (lead as { address?: string | null }).address ?? "";
+          const stateMatch = addr.match(/,\s*([A-Z]{2})(?:\s+\d{5}(?:-\d{4})?)?\s*$/);
+          const stateAbbr = stateMatch?.[1] ?? "";
+
+          // Age — DOB first, then imported free-text age.
+          const dob = (lead as { dateOfBirth?: string | null }).dateOfBirth;
+          let age: number | null = null;
+          if (dob) {
+            const d = new Date(dob);
+            if (!Number.isNaN(d.getTime())) {
+              const now = new Date();
+              let a = now.getFullYear() - d.getFullYear();
+              const m = now.getMonth() - d.getMonth();
+              if (m < 0 || (m === 0 && now.getDate() < d.getDate())) a--;
+              if (a > 0 && a < 130) age = a;
+            }
+          }
+          if (age == null) {
+            const raw = (lead as { age?: string | null }).age;
+            const parsed = raw ? parseInt(String(raw).replace(/[^0-9]/g, ""), 10) : NaN;
+            if (Number.isFinite(parsed) && parsed > 0 && parsed < 130) age = parsed;
+          }
+
+          const carrier = (lead as { carrier?: string | null }).carrier?.trim() ?? "";
+          const premium =
+            (lead as { premiumAmount?: string | null }).premiumAmount?.trim() ||
+            (() => {
+              const cents = (lead as { annualPremiumCents?: number | null }).annualPremiumCents;
+              return cents && cents > 0
+                ? `$${(cents / 100).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
+                : "";
+            })();
+
+          if (!stateAbbr && age == null && !carrier && !premium) return null;
+
+          return (
+            <div
+              className="hidden sm:flex flex-col items-end gap-0.5 text-xs flex-shrink-0 mr-1"
+              data-testid="lead-quickinfo"
+            >
+              {stateAbbr && (
+                <div className="text-foreground" data-testid="lead-quickinfo-state">
+                  <span className="text-muted-foreground">State </span>
+                  <span className="font-semibold">{stateAbbr}</span>
+                </div>
+              )}
+              {age != null && (
+                <div className="text-foreground" data-testid="lead-quickinfo-age">
+                  <span className="text-muted-foreground">Age </span>
+                  <span className="font-semibold">{age}</span>
+                </div>
+              )}
+              {carrier && (
+                <div
+                  className="text-emerald-700 dark:text-emerald-300 font-semibold max-w-[14rem] truncate"
+                  title={carrier}
+                  data-testid="lead-quickinfo-carrier"
+                >
+                  {carrier}
+                </div>
+              )}
+              {premium && (
+                <div
+                  className="text-amber-700 dark:text-amber-300 font-semibold tabular-nums"
+                  data-testid="lead-quickinfo-premium"
+                >
+                  {premium}
+                  <span className="text-muted-foreground font-normal">/yr</span>
+                </div>
+              )}
+            </div>
+          );
+        })()}
         <div className="flex gap-2 flex-shrink-0">
           {draft ? (
             // Delete only surfaces while the agent is in edit mode — that
