@@ -105,6 +105,9 @@ export function buildScriptMergeMap(
     lender_name: lead.mortgageCompany ?? "",
     bank: lead.mortgageCompany ?? "",
     bank_name: lead.mortgageCompany ?? "",
+    // Short alias used by the seeded SMS templates ("...your mortgage
+    // with {{company}}..."). Resolves to the lender name.
+    company: lead.mortgageCompany ?? "",
     loan_amount: lead.loanAmount ?? "",
     mortgage_amount: lead.loanAmount ?? "",
     original_loan_amount: lead.loanAmount ?? "",
@@ -138,6 +141,9 @@ export function buildScriptMergeMap(
 
     agent_name: agentName,
     agent_first_name: agent?.firstName ?? "",
+    // Short alias used by the seeded SMS templates ("...this is
+    // {{agent}} with PolicyPilot...").
+    agent: agentName,
     // Agents commonly write `{{company_name}}` to mean *their*
     // company. We don't store an org name today, so fall back to the
     // agent's display name — better than leaving the placeholder
