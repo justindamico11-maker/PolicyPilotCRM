@@ -860,10 +860,11 @@ function MonthPickerPopover({
 
   const [open, setOpen] = useState(false);
   const [viewYear, setViewYear] = useState(value?.year ?? currentYear);
-  // Two-stage popover: "month" picks year+month, then we hop to "day"
-  // for the chosen month so the agent can drill in. If they re-open
-  // and a month is already picked, jump straight to the day grid.
-  const [stage, setStage] = useState<"month" | "day">("month");
+  // Three-stage popover: "year" picks a year, "month" picks a month
+  // within that year, "day" picks a day within that month. Each stage's
+  // header label is clickable to walk back up the chain (Mo → months,
+  // year → years), so the agent doesn't have to use the back arrow.
+  const [stage, setStage] = useState<"year" | "month" | "day">("month");
   const [dayMonth, setDayMonth] = useState<{ year: number; month: number } | null>(
     value ? { year: value.year, month: value.month } : null,
   );
@@ -885,6 +886,10 @@ function MonthPickerPopover({
   }, [open, value?.year, value?.month, value?.day, currentYear]);
 
   const oldestYear = currentYear - 6;
+  // Year list for the "year" stage — newest first so the most recent
+  // years are at the top of the grid.
+  const yearList: number[] = [];
+  for (let y = currentYear; y >= oldestYear; y--) yearList.push(y);
 
   // Trigger label reflects the current selection — month only, or
   // month + day, or the empty "Pick month" prompt.
@@ -908,7 +913,44 @@ function MonthPickerPopover({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-72 p-3" align="end">
-        {stage === "month" || !dayMonth ? (
+        {stage === "year" ? (
+          <>
+            {/* Year-grid header — just a static label; no nav arrows
+                because we show every selectable year in the grid. */}
+            <div className="flex items-center justify-center mb-3">
+              <span className="text-sm font-semibold" data-testid="picker-year-header">
+                Pick year
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-2" data-testid="picker-year-grid">
+              {yearList.map((y) => {
+                const isSelected = value?.year === y;
+                const isCurrent = y === currentYear;
+                return (
+                  <button
+                    key={y}
+                    type="button"
+                    onClick={() => {
+                      setViewYear(y);
+                      setStage("month");
+                    }}
+                    data-testid={`pick-year-${y}`}
+                    className={cn(
+                      "rounded-md text-sm py-2 transition-colors border",
+                      isSelected
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : isCurrent
+                        ? "border-primary/40 text-foreground hover:bg-muted"
+                        : "border-transparent text-foreground hover:bg-muted",
+                    )}
+                  >
+                    {y}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        ) : stage === "month" || !dayMonth ? (
           <>
             <div className="flex items-center justify-between mb-3">
               <Button
@@ -921,9 +963,17 @@ function MonthPickerPopover({
               >
                 <ChevronLeft className="w-4 h-4" />
               </Button>
-              <span className="text-sm font-semibold" data-testid="picker-year">
+              {/* Year label is clickable — drops back to the year grid
+                  so the agent can hop years without arrowing. */}
+              <button
+                type="button"
+                onClick={() => setStage("year")}
+                className="text-sm font-semibold px-2 py-0.5 rounded hover:bg-muted transition-colors"
+                data-testid="picker-year"
+                aria-label="Back to years"
+              >
                 {viewYear}
-              </span>
+              </button>
               <Button
                 size="sm"
                 variant="ghost"
@@ -972,23 +1022,31 @@ function MonthPickerPopover({
           </>
         ) : (
           <>
-            {/* Day-grid header: back arrow returns to the month grid,
-                center label shows the active month. */}
-            <div className="flex items-center justify-between mb-3">
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-7 w-7 p-0"
+            {/* Day-grid header: month label is clickable (back to month
+                grid for the active year), year label is clickable (back
+                to year grid). No back arrow needed — the labels do it. */}
+            <div className="flex items-center justify-center gap-2 mb-3">
+              <button
+                type="button"
                 onClick={() => setStage("month")}
+                className="text-sm font-semibold px-2 py-0.5 rounded hover:bg-muted transition-colors"
+                data-testid="picker-month-label"
                 aria-label="Back to months"
-                data-testid="picker-back-to-months"
               >
-                <ChevronLeft className="w-4 h-4" />
-              </Button>
-              <span className="text-sm font-semibold" data-testid="picker-month-label">
-                {MONTH_NAMES[dayMonth.month]} {dayMonth.year}
-              </span>
-              <span className="w-7" />
+                {MONTH_NAMES[dayMonth.month]}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setViewYear(dayMonth.year);
+                  setStage("year");
+                }}
+                className="text-sm font-semibold px-2 py-0.5 rounded hover:bg-muted transition-colors"
+                data-testid="picker-year-label"
+                aria-label="Back to years"
+              >
+                {dayMonth.year}
+              </button>
             </div>
             {/* Weekday header (Sun-first to match common US calendars). */}
             <div className="grid grid-cols-7 gap-1 mb-1 text-[10px] text-muted-foreground text-center">
