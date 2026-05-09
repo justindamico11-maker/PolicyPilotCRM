@@ -2286,30 +2286,14 @@ export default function LeadDetail({
               <Input placeholder="+1 555 000 0000" value={agentPhone} onChange={e => setAgentPhone(e.target.value)} />
             </div>
             <div>
-              <Label className="text-xs text-muted-foreground mb-1 block">Meeting link</Label>
-              <Input
-                type="url"
-                placeholder="https://zoom.us/j/... or https://meet.google.com/..."
-                value={apptMeetingLink}
-                onChange={e => setApptMeetingLink(e.target.value)}
-              />
-            </div>
-            {/* Notes collapsed by default to keep the dialog compact —
-                most appointments don't need them, and the calendar +
-                phone + meeting link cover the essentials. */}
-            <details className="group">
-              <summary className="cursor-pointer list-none inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors">
-                <ChevronRight className="w-3 h-3 transition-transform group-open:rotate-90" />
-                Add a note
-              </summary>
+              <Label className="text-xs text-muted-foreground mb-1 block">Add a note</Label>
               <Textarea
                 rows={3}
                 value={apptNotes}
                 onChange={e => setApptNotes(e.target.value)}
                 placeholder="Meeting notes..."
-                className="mt-1.5"
               />
-            </details>
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" size="sm" onClick={() => setApptOpen(false)}>Cancel</Button>

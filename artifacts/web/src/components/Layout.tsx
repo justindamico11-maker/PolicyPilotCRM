@@ -49,9 +49,6 @@ const REORDERABLE = [
   { href: "/scripts", label: "Call Scripts", icon: ScrollText },
   { href: "/team", label: "Team", icon: UsersRound },
   { href: "/links", label: "Links", icon: Bookmark },
-  { href: "/export", label: "Export Data", icon: Download },
-  { href: "/history", label: "History", icon: HistoryIcon },
-  { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
 type NavItem = (typeof REORDERABLE)[number];
 const NAV_ORDER_KEY = "policypilot.nav.order.v2";
@@ -366,6 +363,33 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               </span>
             )}
           </button>
+          {/* History / Export / Settings — pinned below Tutorial,
+              Settings sits at the very bottom per agent request. */}
+          {[
+            { href: "/history", label: "History", icon: HistoryIcon },
+            { href: "/export", label: "Export Data", icon: Download },
+            { href: "/settings", label: "Settings", icon: Settings },
+          ].map(({ href, label, icon: Icon }) => {
+            const active = location === href;
+            return (
+              <Link
+                key={href}
+                href={href}
+                className={cn(
+                  "group w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors",
+                  active
+                    ? "bg-sidebar-primary/15 text-sidebar-foreground font-medium"
+                    : "text-sidebar-foreground/65 hover:text-sidebar-foreground hover:bg-sidebar-accent/60",
+                )}
+              >
+                <Icon className={cn(
+                  "w-4 h-4 flex-shrink-0",
+                  active ? "text-sidebar-primary" : "text-sidebar-foreground/50 group-hover:text-sidebar-foreground/80",
+                )} />
+                {label}
+              </Link>
+            );
+          })}
         </div>
 
         {/* User */}
