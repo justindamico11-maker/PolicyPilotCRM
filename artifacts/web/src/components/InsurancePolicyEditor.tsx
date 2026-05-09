@@ -888,10 +888,111 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
         <SaveButton keys={FIELDS.customer} />
       </Section>
 
-      {/* Policy Information — sits directly under Customer Details so
-          the agent reads name → policy in one glance. The lead's
-          current carriers (formerly a separate "Current Insurance"
-          section) are folded in at the top of this section. */}
+      {/* Beneficiary — second per the standard life-insurance intake
+          flow: confirm who the payout protects right after the
+          customer's own details. */}
+      <Section
+        title="Beneficiary"
+        icon={Heart}
+        filledCount={filledCount(FIELDS.beneficiary)}
+        totalCount={FIELDS.beneficiary.length}
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Field label="Full Name">{textInput("beneficiaryName")}</Field>
+          <Field label="Relationship">
+            {selectField("beneficiaryRelationship", ["Spouse", "Child", "Parent", "Sibling", "Domestic Partner", "Estate", "Trust", "Other"])}
+          </Field>
+          <Field
+            label="Date of Birth"
+            hint={(() => {
+              const a = ageFromDob(get("beneficiaryDob"));
+              return a !== null ? `Age ${a}` : null;
+            })()}
+          >
+            {dateInput("beneficiaryDob")}
+          </Field>
+        </div>
+        <SaveButton keys={FIELDS.beneficiary} />
+      </Section>
+
+      {/* Driver's License — government ID, used for KYC right after
+          beneficiary capture. */}
+      <Section
+        title="Driver's License"
+        icon={CreditCard}
+        filledCount={filledCount(FIELDS.driversLicense)}
+        totalCount={FIELDS.driversLicense.length}
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Field label="License Number">
+            {textInput("driversLicenseNumber", "e.g., D123456789")}
+          </Field>
+          <Field label="Issuing State">
+            {selectField("driversLicenseState", [
+                "AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA",
+                "HI","ID","IL","IN","IA","KS","KY","LA","ME","MD",
+                "MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ",
+                "NM","NY","NC","ND","OH","OK","OR","PA","RI","SC",
+                "SD","TN","TX","UT","VT","VA","WA","WV","WI","WY",
+                "DC",
+              ])}
+          </Field>
+          <Field label="Status">
+            {selectField("driversLicenseStatus", ["Active", "Expired", "Suspended", "Revoked", "Other"])}
+          </Field>
+          <div />
+          <Field label="Issue Date">
+            {dateInput("driversLicenseIssueDate")}
+          </Field>
+          <Field label="Expiration Date">
+            {dateInput("driversLicenseExpirationDate")}
+          </Field>
+        </div>
+        <SaveButton keys={FIELDS.driversLicense} />
+      </Section>
+
+      {/* Health & Medical — underwriting risk capture, the longest
+          section, sits after ID verification. */}
+      <Section
+        title="Health & Medical"
+        icon={Stethoscope}
+        filledCount={filledCount(FIELDS.health)}
+        totalCount={FIELDS.health.length}
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Field label="Height">{textInput("height", `e.g., 5'10"`)}</Field>
+          <Field label="Weight (lbs)">{textInput("weight", "e.g., 175")}</Field>
+          <Field label="Tobacco Use">
+            {selectField("tobaccoUse", ["Never", "Former (>12 mo)", "Former (<12 mo)", "Current"])}
+          </Field>
+          <Field label="Last Physical Date">{dateInput("lastPhysicalDate")}</Field>
+          <Field label="Doctor Name">{textInput("doctorName")}</Field>
+          <Field label="Doctor Phone">{textInput("doctorPhone", "+1 555 000 0000")}</Field>
+        </div>
+        <div className="mt-4">
+          <Label className="text-xs text-muted-foreground mb-2 block">Diagnosed Conditions</Label>
+          <MedicalConditionsList leadId={leadId} />
+        </div>
+        <div className="grid grid-cols-1 gap-3 mt-4">
+          <Field label="Additional Medical Notes">
+            {textArea("medicalConditions", "Any other relevant health details…")}
+          </Field>
+          <Field label="Current Medications">
+            {textArea("medications", "Name, dosage, frequency")}
+          </Field>
+          <Field label="Prior Surgeries / Hospitalizations">
+            {textArea("priorSurgeries", "Type, year")}
+          </Field>
+          <Field label="Family Medical History">
+            {textArea("familyMedicalHistory", "Heart disease, cancer, stroke, etc. — relation and age of onset")}
+          </Field>
+        </div>
+        <SaveButton keys={FIELDS.health} />
+      </Section>
+
+      {/* Policy Information — final step: write the policy. The
+          lead's current carriers (formerly a separate "Current
+          Insurance" section) are folded in at the top here. */}
       <Section
         title="Policy Information"
         icon={FileText}
@@ -931,104 +1032,6 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
           <Field label="Expiration Date">{dateInput("expirationDate")}</Field>
         </div>
         <SaveButton keys={FIELDS.policy} />
-      </Section>
-
-      {/* Health & Medical */}
-      <Section
-        title="Health & Medical"
-        icon={Stethoscope}
-        filledCount={filledCount(FIELDS.health)}
-        totalCount={FIELDS.health.length}
-      >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="Height">{textInput("height", `e.g., 5'10"`)}</Field>
-          <Field label="Weight (lbs)">{textInput("weight", "e.g., 175")}</Field>
-          <Field label="Tobacco Use">
-            {selectField("tobaccoUse", ["Never", "Former (>12 mo)", "Former (<12 mo)", "Current"])}
-          </Field>
-          <Field label="Last Physical Date">{dateInput("lastPhysicalDate")}</Field>
-          <Field label="Doctor Name">{textInput("doctorName")}</Field>
-          <Field label="Doctor Phone">{textInput("doctorPhone", "+1 555 000 0000")}</Field>
-        </div>
-        <div className="mt-4">
-          <Label className="text-xs text-muted-foreground mb-2 block">Diagnosed Conditions</Label>
-          <MedicalConditionsList leadId={leadId} />
-        </div>
-        <div className="grid grid-cols-1 gap-3 mt-4">
-          <Field label="Additional Medical Notes">
-            {textArea("medicalConditions", "Any other relevant health details…")}
-          </Field>
-          <Field label="Current Medications">
-            {textArea("medications", "Name, dosage, frequency")}
-          </Field>
-          <Field label="Prior Surgeries / Hospitalizations">
-            {textArea("priorSurgeries", "Type, year")}
-          </Field>
-          <Field label="Family Medical History">
-            {textArea("familyMedicalHistory", "Heart disease, cancer, stroke, etc. — relation and age of onset")}
-          </Field>
-        </div>
-        <SaveButton keys={FIELDS.health} />
-      </Section>
-
-      {/* Beneficiary */}
-      <Section
-        title="Beneficiary"
-        icon={Heart}
-        filledCount={filledCount(FIELDS.beneficiary)}
-        totalCount={FIELDS.beneficiary.length}
-      >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="Full Name">{textInput("beneficiaryName")}</Field>
-          <Field label="Relationship">
-            {selectField("beneficiaryRelationship", ["Spouse", "Child", "Parent", "Sibling", "Domestic Partner", "Estate", "Trust", "Other"])}
-          </Field>
-          <Field
-            label="Date of Birth"
-            hint={(() => {
-              const a = ageFromDob(get("beneficiaryDob"));
-              return a !== null ? `Age ${a}` : null;
-            })()}
-          >
-            {dateInput("beneficiaryDob")}
-          </Field>
-        </div>
-        <SaveButton keys={FIELDS.beneficiary} />
-      </Section>
-
-      {/* Driver's License */}
-      <Section
-        title="Driver's License"
-        icon={CreditCard}
-        filledCount={filledCount(FIELDS.driversLicense)}
-        totalCount={FIELDS.driversLicense.length}
-      >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="License Number">
-            {textInput("driversLicenseNumber", "e.g., D123456789")}
-          </Field>
-          <Field label="Issuing State">
-            {selectField("driversLicenseState", [
-                "AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA",
-                "HI","ID","IL","IN","IA","KS","KY","LA","ME","MD",
-                "MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ",
-                "NM","NY","NC","ND","OH","OK","OR","PA","RI","SC",
-                "SD","TN","TX","UT","VT","VA","WA","WV","WI","WY",
-                "DC",
-              ])}
-          </Field>
-          <Field label="Status">
-            {selectField("driversLicenseStatus", ["Active", "Expired", "Suspended", "Revoked", "Other"])}
-          </Field>
-          <div />
-          <Field label="Issue Date">
-            {dateInput("driversLicenseIssueDate")}
-          </Field>
-          <Field label="Expiration Date">
-            {dateInput("driversLicenseExpirationDate")}
-          </Field>
-        </div>
-        <SaveButton keys={FIELDS.driversLicense} />
       </Section>
     </>
   );
