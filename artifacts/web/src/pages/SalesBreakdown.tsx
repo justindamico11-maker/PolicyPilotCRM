@@ -263,7 +263,7 @@ export default function SalesBreakdownPage() {
         </div>
         <div className="text-xs text-muted-foreground mt-1">{headlineSub}</div>
 
-        {(tile === "net" || tile === "yourCut") && (
+        {tile === "net" && (
           <div className="mt-5 pt-4 border-t grid grid-cols-2 gap-4 text-sm">
             <div>
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
@@ -275,7 +275,7 @@ export default function SalesBreakdownPage() {
             </div>
             <div>
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                × {commissionPercent}%
+                Your cut
               </div>
               <div className="text-lg font-semibold tabular-nums text-emerald-700 dark:text-emerald-300 mt-1">
                 <Money n={yourCut} />
