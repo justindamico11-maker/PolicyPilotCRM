@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, appointments, leadActivity } from "@workspace/db";
+import { db, appointments, leadActivity, leads } from "@workspace/db";
 import { eq, gte, and, inArray } from "drizzle-orm";
 import twilio from "twilio";
 import { logger } from "../lib/logger";
@@ -83,6 +83,18 @@ router.post(
         }).catch((err) =>
           logger.warn({ err, leadId: appt.leadId }, "Failed to log appointment_set activity"),
         );
+
+        // Auto-bump pipeline stage to "Appt Set" on the lead. Done here
+        // (server-side, with no extra stage_change activity row) so the
+        // single "Appointment set for ..." entry is the only thing that
+        // lands in the timeline — the frontend used to also call
+        // PATCH /leads with stage="Appt Set" which double-logged.
+        db.update(leads)
+          .set({ stage: "Appt Set", updatedAt: new Date() })
+          .where(eq(leads.id, appt.leadId))
+          .catch((err) =>
+            logger.warn({ err, leadId: appt.leadId }, "Failed to bump lead stage to Appt Set"),
+          );
       }
 
       // Best-effort Google Calendar push. Wrapped so a Google outage

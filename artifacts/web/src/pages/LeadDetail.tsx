@@ -776,7 +776,12 @@ export default function LeadDetail({
           setApptOpen(false);
           setApptDateOnly(""); setApptTimeOnly("");
           setApptNotes(""); setAgentPhone(""); setApptMeetingLink("");
-          changeStage("Appt Set");
+          // Server already bumps the lead's stage to "Appt Set" inside
+          // POST /appointments. Re-flipping it from the client would log
+          // a redundant "Moved to Appt Set" row right next to the
+          // "Appointment set for ..." entry. Just refetch the lead.
+          qc.invalidateQueries({ queryKey: getListLeadsQueryKey() });
+          qc.invalidateQueries({ queryKey: ["lead", id] });
         },
         onError: () => toast({ title: "Failed to schedule", variant: "destructive" }),
       }
