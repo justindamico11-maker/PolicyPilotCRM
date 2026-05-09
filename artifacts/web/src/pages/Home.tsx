@@ -1299,7 +1299,7 @@ function LeadSpendCard() {
                 Cost per lead
               </div>
               <div className="text-2xl font-semibold tabular-nums text-red-600 dark:text-red-400 mt-1">
-                {leadsAdded > 0 ? <Money n={costPerLead} /> : "—"}
+                <Money n={leadsAdded > 0 ? costPerLead : 0} />
               </div>
             </div>
           </div>
