@@ -1402,8 +1402,8 @@ export default function LeadDetail({
             surface so the composer and the entries below it read as one
             connected panel (no gap between them). Composer sits at the
             top, separated from the feed by a hairline divider. */}
-        <div className="rounded-lg border-2 border-violet-800 dark:border-violet-700 overflow-hidden mb-3">
-        <div className="bg-muted/30 p-3 border-b border-violet-800/30 dark:border-violet-700/30">
+        <div className="rounded-lg border border-violet-300/50 dark:border-violet-400/25 overflow-hidden mb-3">
+        <div className="bg-muted/30 p-3 border-b border-violet-300/40 dark:border-violet-400/20">
           <div className="flex items-center gap-2 mb-2">
             <Label className="text-xs font-bold text-foreground flex items-center gap-1 m-0">
               <StickyNote className="w-3 h-3" />
@@ -1426,7 +1426,7 @@ export default function LeadDetail({
             <LeadSchedulePopover leadId={id!} onOpenAppointment={() => setApptOpen(true)} />
             <Button
               size="sm"
-              className="h-9 w-9 p-0"
+              className="h-9 w-9 p-0 bg-blue-700 hover:bg-blue-800 text-white"
               onClick={submitNote}
               disabled={!newNote.trim() || addNote.isPending}
             >
