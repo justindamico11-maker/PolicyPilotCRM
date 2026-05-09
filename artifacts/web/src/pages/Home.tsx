@@ -1107,10 +1107,10 @@ function OutreachCallsCard({
         {/* Call outcome chips */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
           <CallChip icon={PhoneCall}     label="Contacted"  value={calls.contacted}      tone="emerald" testId="calls-contacted" outcome="contacted"        period={period} />
-          <CallChip icon={CalendarCheck} label="Appt set"   value={calls.appointmentSet} tone="amber"   testId="calls-appt"      outcome="appointment_set"  period={period} />
           <CallChip icon={Voicemail}     label="Voicemail"  value={calls.voicemail}      tone="indigo"  testId="calls-voicemail" outcome="voicemail"        period={period} />
           <CallChip icon={PhoneMissed}   label="No answer"  value={calls.noAnswer}       tone="slate"   testId="calls-no-answer" outcome="no_answer"        period={period} />
           <CallChip icon={MessageSquare} label="Texts sent" value={calls.textsSent}      tone="sky"     testId="calls-texts" href="/messages" />
+          <CallChip icon={CalendarCheck} label="Appt set"   value={calls.appointmentSet} tone="amber"   testId="calls-appt"      outcome="appointment_set"  period={period} />
         </div>
       </div>
     </div>
