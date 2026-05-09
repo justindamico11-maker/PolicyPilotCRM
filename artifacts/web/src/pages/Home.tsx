@@ -379,6 +379,8 @@ export default function HomePage() {
           loading={isLoading}
           testId="tile-cancelled"
           onClick={() => goToSalesBreakdown("cancelled")}
+          labelClassName="text-red-600 dark:text-red-400"
+          valueClassName="text-red-600 dark:text-red-400"
           bottomStats={[
             {
               label: "Cancel rate",
