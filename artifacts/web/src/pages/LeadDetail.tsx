@@ -1369,20 +1369,46 @@ export default function LeadDetail({
       <div>
         <div className="px-5 pt-4 pb-4">
 
+        {/* Pipeline Stage — small right-aligned selector that sits
+            directly above the notes panel. Drives all lifecycle
+            behavior (Closed Won routes through the sale dialog, etc.). */}
+        <div className="flex items-center justify-end gap-2 mb-2">
+          <Label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide m-0">
+            Pipeline Stage
+          </Label>
+          <Select value={lead.stage} onValueChange={changeStage}>
+            <SelectTrigger className="h-8 w-[180px] text-xs" data-testid="select-stage-top">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {STAGES.map(s => <SelectItem key={s} value={s}>{stageLabel(s)}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        {(() => {
+          const cents = (lead as unknown as { annualPremiumCents?: number | null }).annualPremiumCents;
+          if (cents == null || (currentStatus !== "sold" && currentStatus !== "cancelled")) return null;
+          const dollars = cents / 100;
+          const fmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: dollars % 1 === 0 ? 0 : 2 });
+          return (
+            <p className="mb-2 text-right text-xs text-muted-foreground" data-testid="sale-premium-display">
+              Annual premium recorded:{" "}
+              <span className="font-semibold text-foreground">{fmt.format(dollars)}</span>
+            </p>
+          );
+        })()}
+
         {/* Notes + activity feed — wrapped in a single violet-bordered
             surface so the composer and the entries below it read as one
             connected panel (no gap between them). Composer sits at the
             top, separated from the feed by a hairline divider. */}
         <div className="rounded-lg border-2 border-violet-800 dark:border-violet-700 overflow-hidden mb-3">
         <div className="bg-muted/30 p-3 border-b border-violet-800/30 dark:border-violet-700/30">
-          <div className="flex items-center justify-between gap-2 mb-2">
+          <div className="flex items-center gap-2 mb-2">
             <Label className="text-xs font-bold text-foreground flex items-center gap-1 m-0">
               <StickyNote className="w-3 h-3" />
               Add a note
             </Label>
-            <span className="text-[11px] font-medium px-2 py-0.5 rounded-full border border-border text-muted-foreground">
-              {feed.length} {feed.length === 1 ? "entry" : "entries"}
-            </span>
           </div>
           <MentionTextarea
             value={newNote}
@@ -1390,7 +1416,7 @@ export default function LeadDetail({
             mentionedUserIds={newNoteMentionIds}
             onMentionedUserIdsChange={setNewNoteMentionIds}
             onSubmit={submitNote}
-            placeholder="@tag"
+            placeholder="Write a note or @tag"
             rows={4}
             className="min-h-[96px]"
           />
@@ -1842,35 +1868,13 @@ export default function LeadDetail({
             routes through the sale dialog so premium is captured.
             Policy Status only appears once the lead is actually sold —
             it's irrelevant before then. */}
+        {currentStatus === "sold" && (
         <div className="rounded-lg border bg-muted/20 p-3 mt-3 space-y-3" data-testid="lifecycle-controls">
-          <div>
-            <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-1.5 block">Pipeline Stage</Label>
-            <Select value={lead.stage} onValueChange={changeStage}>
-              <SelectTrigger className="h-9">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {STAGES.map(s => <SelectItem key={s} value={s}>{stageLabel(s)}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            {(() => {
-              const cents = (lead as unknown as { annualPremiumCents?: number | null }).annualPremiumCents;
-              if (cents == null || (currentStatus !== "sold" && currentStatus !== "cancelled")) return null;
-              const dollars = cents / 100;
-              const fmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: dollars % 1 === 0 ? 0 : 2 });
-              return (
-                <p className="mt-2 text-xs text-muted-foreground" data-testid="sale-premium-display">
-                  Annual premium recorded:{" "}
-                  <span className="font-semibold text-foreground">{fmt.format(dollars)}</span>
-                </p>
-              );
-            })()}
-          </div>
           {/* Policy Status — carrier-side underwriting label. Only shown
               once the lead is actually sold; otherwise it's noise. Tap
               the active pill to clear. Logged as a
               policy_status_change row. */}
-          {currentStatus === "sold" && (
+          {true && (
           <div>
             <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-1.5 block">Policy Status</Label>
             {(() => {
@@ -1921,6 +1925,7 @@ export default function LeadDetail({
           </div>
           )}
         </div>
+        )}
         </div>
       </div>
 
