@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Calendar } from "@/components/ui/calendar";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import InsurancePolicyEditor from "@/components/InsurancePolicyEditor";
@@ -1275,71 +1275,90 @@ export default function LeadDetail({
             <Label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide m-0">
               Script
             </Label>
-            <details className="group inline-block">
-              <summary className="cursor-pointer list-none inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-primary hover:text-primary/80 underline decoration-dotted underline-offset-2 transition-colors">
-                <span className="truncate max-w-[200px] normal-case tracking-normal font-medium">
-                  {primaryGroup.items.length === 0
-                    ? `No ${pillLabel.toLowerCase()} yet`
-                    : primaryGroup.items[0].name}
-                </span>
-                <ChevronRight className="w-3 h-3 transition-transform group-open:rotate-90 flex-shrink-0" />
-              </summary>
-              {primaryGroup.items.length > 0 && (
-                <div className="mt-1.5 w-72 max-w-full">
-                  {ScriptButton(primaryGroup.items[0])}
-                </div>
-              )}
-            </details>
-            {(primaryExtras.length > 0 || otherCount > 0) && (
-              <details className="group relative">
-                <summary className="cursor-pointer list-none text-[11px] font-medium text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded hover:bg-muted/60">
-                  +{primaryExtras.length + otherCount} more
-                  <ChevronRight className="w-3 h-3 transition-transform group-open:rotate-90" />
-                </summary>
-                <div className="absolute z-20 mt-1 left-0 w-72 max-h-[60vh] overflow-y-auto rounded-lg border border-border bg-popover shadow-lg p-2 space-y-2">
-                  {primaryExtras.length > 0 && (
-                    <div>
-                      <Label className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1 block px-1">
-                        More {primaryGroup.label.toLowerCase()} ({primaryExtras.length})
-                      </Label>
-                      <div className="space-y-1">{primaryExtras.map(ScriptButton)}</div>
-                    </div>
-                  )}
-                  {secondary.items.length > 0 && (
-                    <div>
-                      <Label className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1 block px-1">
-                        {secondary.label} ({secondary.items.length})
-                      </Label>
-                      <div className="space-y-1">{secondary.items.map(ScriptButton)}</div>
-                    </div>
-                  )}
-                  {objections.length > 0 && (
-                    <div>
-                      <Label className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1 block px-1">
-                        Objection Rebuttals ({objections.length})
-                      </Label>
-                      <div className="space-y-1">{objections.map(ScriptButton)}</div>
-                    </div>
-                  )}
-                  {autoReply.length > 0 && (
-                    <div>
-                      <Label className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1 block px-1">
-                        Auto-Reply Prompts ({autoReply.length})
-                      </Label>
-                      <div className="space-y-1">{autoReply.map(ScriptButton)}</div>
-                    </div>
-                  )}
-                  {others.length > 0 && (
-                    <div>
-                      <Label className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1 block px-1">
-                        Other ({others.length})
-                      </Label>
-                      <div className="space-y-1">{others.map(ScriptButton)}</div>
-                    </div>
-                  )}
-                </div>
-              </details>
-            )}
+            {/* Single Select picker styled to match the Pipeline Stage
+                selector. Picking any script opens the big reader modal. */}
+            <Select
+              value=""
+              onValueChange={(id) => {
+                const found = allScripts.find((s) => s.id === id);
+                if (found) setViewingScript(found);
+              }}
+            >
+              <SelectTrigger
+                className="h-8 w-[220px] text-xs"
+                data-testid="select-script-top"
+              >
+                <SelectValue
+                  placeholder={
+                    primaryGroup.items.length === 0
+                      ? `No ${pillLabel.toLowerCase()} yet`
+                      : primaryGroup.items[0].name
+                  }
+                />
+              </SelectTrigger>
+              <SelectContent className="max-h-[60vh]">
+                {primaryGroup.items.length > 0 && (
+                  <SelectGroup>
+                    <SelectLabel className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                      {primaryGroup.label}
+                    </SelectLabel>
+                    {primaryGroup.items.map((s) => (
+                      <SelectItem key={s.id} value={s.id} className="text-xs">
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                )}
+                {secondary.items.length > 0 && (
+                  <SelectGroup>
+                    <SelectLabel className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                      {secondary.label}
+                    </SelectLabel>
+                    {secondary.items.map((s) => (
+                      <SelectItem key={s.id} value={s.id} className="text-xs">
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                )}
+                {objections.length > 0 && (
+                  <SelectGroup>
+                    <SelectLabel className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                      Objection Rebuttals
+                    </SelectLabel>
+                    {objections.map((s) => (
+                      <SelectItem key={s.id} value={s.id} className="text-xs">
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                )}
+                {autoReply.length > 0 && (
+                  <SelectGroup>
+                    <SelectLabel className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                      Auto-Reply Prompts
+                    </SelectLabel>
+                    {autoReply.map((s) => (
+                      <SelectItem key={s.id} value={s.id} className="text-xs">
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                )}
+                {others.length > 0 && (
+                  <SelectGroup>
+                    <SelectLabel className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                      Other
+                    </SelectLabel>
+                    {others.map((s) => (
+                      <SelectItem key={s.id} value={s.id} className="text-xs">
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                )}
+              </SelectContent>
+            </Select>
           </div>
         );
       })()}
