@@ -1303,7 +1303,7 @@ export default function LeadDetail({
                       {primaryGroup.label}
                     </SelectLabel>
                     {primaryGroup.items.map((s) => (
-                      <SelectItem key={s.id} value={s.id} className="text-xs">
+                      <SelectItem key={s.id} value={s.id}>
                         {s.name}
                       </SelectItem>
                     ))}
@@ -1315,7 +1315,7 @@ export default function LeadDetail({
                       {secondary.label}
                     </SelectLabel>
                     {secondary.items.map((s) => (
-                      <SelectItem key={s.id} value={s.id} className="text-xs">
+                      <SelectItem key={s.id} value={s.id}>
                         {s.name}
                       </SelectItem>
                     ))}
@@ -1327,7 +1327,7 @@ export default function LeadDetail({
                       Objection Rebuttals
                     </SelectLabel>
                     {objections.map((s) => (
-                      <SelectItem key={s.id} value={s.id} className="text-xs">
+                      <SelectItem key={s.id} value={s.id}>
                         {s.name}
                       </SelectItem>
                     ))}
@@ -1339,7 +1339,7 @@ export default function LeadDetail({
                       Auto-Reply Prompts
                     </SelectLabel>
                     {autoReply.map((s) => (
-                      <SelectItem key={s.id} value={s.id} className="text-xs">
+                      <SelectItem key={s.id} value={s.id}>
                         {s.name}
                       </SelectItem>
                     ))}
@@ -1351,7 +1351,7 @@ export default function LeadDetail({
                       Other
                     </SelectLabel>
                     {others.map((s) => (
-                      <SelectItem key={s.id} value={s.id} className="text-xs">
+                      <SelectItem key={s.id} value={s.id}>
                         {s.name}
                       </SelectItem>
                     ))}
