@@ -84,8 +84,11 @@ function LeadOverlayDialog() {
   const { leadId, closeLead } = useLeadOverlay();
   return (
     <Dialog open={!!leadId} onOpenChange={(o) => { if (!o) closeLead(); }}>
+      {/* Width matches the lead profile page (max-w-2xl + page
+          padding) so opening a lead from the search bar looks
+          identical to opening it from the Pipeline. */}
       <DialogContent
-        className="max-w-5xl w-[95vw] max-h-[92vh] overflow-y-auto p-0 gap-0"
+        className="max-w-3xl w-[95vw] max-h-[92vh] overflow-y-auto p-0 gap-0 bg-muted/40 dark:bg-background"
         data-testid="lead-overlay-dialog"
       >
         {/* Visually hidden title for a11y — LeadDetail renders its own
