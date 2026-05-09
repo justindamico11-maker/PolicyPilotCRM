@@ -673,10 +673,12 @@ export default function HomePage() {
       </div>
       </div>
 
-      {/* Lead Spend — sits directly below the Net Annual Premium /
-          Your Cut row so income and acquisition cost are next to each
-          other. Period selector lives up top with the calls card. */}
-      <LeadSpendCard />
+      {/* Lead Spend — sits directly below Your Commission, separated
+          by the same violet divider used elsewhere on the dashboard so
+          income and acquisition cost read as a connected stack. */}
+      <div className="border-t-2 border-violet-500/60 -mt-px">
+        <LeadSpendCard />
+      </div>
 
       {/* Team overrides — only renders for team owners with at least
           one teammate sale (or cancellation) inside the active window. */}
