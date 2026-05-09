@@ -478,7 +478,11 @@ export default function HomePage() {
       {/* Sales tiles — compact KPI row + a big "Earnings" card below
           that mirrors the Lead Spend layout (5xl/6xl headline numbers).
           Every tile is a button that opens a per-tile breakdown dialog
-          listing the contributing leads with profile + source info. */}
+          listing the contributing leads with profile + source info.
+          Wrapped together so the vertical dividers in the top + bottom
+          rows visually connect with the horizontal divider in between
+          (forms a clean + cross at the centre). */}
+      <div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-0 divide-y-2 sm:divide-y-0 sm:divide-x-2 divide-violet-500/60">
         <Tile
           label="Policies Delivered"
@@ -533,7 +537,7 @@ export default function HomePage() {
       {/* Net Annual Premium + Your Cut — two visually distinct cards
           side-by-side. Each card is independently clickable and
           opens its own breakdown page. Stacks vertically on mobile. */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-0 divide-y-2 md:divide-y-0 md:divide-x-2 divide-violet-500/60 border-t-2 border-violet-500/60 pt-0">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-0 divide-y-2 md:divide-y-0 md:divide-x-2 divide-violet-500/60 border-t-2 border-violet-500/60 pt-0 -mt-px">
         {/* Net Annual Premium */}
         <div
           className="bg-card rounded-xl p-6 hover:bg-muted/30 cursor-pointer transition-colors"
@@ -718,6 +722,7 @@ export default function HomePage() {
             </div>
 
         </div>
+      </div>
       </div>
 
       {/* Lead Spend — sits directly below the Net Annual Premium /
