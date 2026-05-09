@@ -652,13 +652,6 @@ export default function LeadDetail({
     );
   };
 
-  const changeFreshness = (value: "fresh" | "aged") => {
-    updateMut.mutate(
-      { id: id!, data: { freshness: value } as any },
-      { onSuccess: invalidate, onError: () => toast({ title: "Failed to update label", variant: "destructive" }) }
-    );
-  };
-
   /** Click a status pill: tap the active one again to clear, or pick a
    *  different one to switch. Server logs a `status_change` activity row
    *  for the timeline whenever the value actually changes. */
@@ -845,39 +838,11 @@ export default function LeadDetail({
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-2xl font-bold text-foreground">{lead.name}</h1>
-              {/* Lead Label dropdown — Fresh / Aged. Lives inline with the
-                  name so the agent can flip the label without scrolling. */}
-              {(() => {
-                const cur = (lead.freshness ?? "fresh") as "fresh" | "aged";
-                return (
-                  <Select
-                    value={cur}
-                    onValueChange={(v) => changeFreshness(v as "fresh" | "aged")}
-                  >
-                    <SelectTrigger
-                      className="h-7 w-[110px] text-xs font-medium px-2"
-                      aria-label="Lead label"
-                      data-testid="lead-label-select"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="fresh">
-                        <span className="inline-flex items-center gap-1.5">
-                          <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-                          Fresh
-                        </span>
-                      </SelectItem>
-                      <SelectItem value="aged">
-                        <span className="inline-flex items-center gap-1.5">
-                          <Clock className="w-3.5 h-3.5 text-amber-600" />
-                          Aged
-                        </span>
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                );
-              })()}
+              {/* Note: the Fresh / Aged label dropdown used to live here.
+                  Removed per agent preference — freshness is now set once
+                  at import time (the label assigned when the lead was
+                  imported), and the script picker uses that value
+                  directly so the agent doesn't have to maintain it. */}
               {/* Header status pill — same color/icon as the toggle buttons
                   below so the agent always sees the current outcome at a
                   glance, even if they scroll past the controls. */}
@@ -1213,7 +1178,15 @@ export default function LeadDetail({
 
         {/* Action buttons */}
         <div className="px-5 py-3 flex gap-2 border-t border-border">
-          <Button onClick={doCall} className="flex-1" disabled={!!draft}>
+          {/* Call button matches SMS / Schedule — transparent outline by
+              default, only fills blue on hover so it doesn't dominate the
+              row as the lone primary CTA. */}
+          <Button
+            variant="outline"
+            onClick={doCall}
+            className="flex-1 hover:bg-blue-600 hover:text-white hover:border-blue-600 dark:hover:bg-blue-600 dark:hover:border-blue-600"
+            disabled={!!draft}
+          >
             <Phone className="w-4 h-4 mr-2" />
             Call
           </Button>
