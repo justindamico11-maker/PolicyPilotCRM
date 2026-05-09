@@ -1192,11 +1192,21 @@ export default function LeadDetail({
             <Phone className="w-4 h-4 mr-2" />
             Call
           </Button>
-          <Button variant="outline" onClick={() => setSmsOpen(true)} className="flex-1" disabled={!!draft}>
+          <Button
+            variant="outline"
+            onClick={() => setSmsOpen(true)}
+            className="flex-1 hover:bg-blue-600 hover:text-white hover:border-blue-600 dark:hover:bg-blue-600 dark:hover:border-blue-600"
+            disabled={!!draft}
+          >
             <MessageSquare className="w-4 h-4 mr-2" />
             SMS
           </Button>
-          <Button variant="outline" onClick={() => setApptOpen(true)} className="flex-1" disabled={!!draft}>
+          <Button
+            variant="outline"
+            onClick={() => setApptOpen(true)}
+            className="flex-1 hover:bg-blue-600 hover:text-white hover:border-blue-600 dark:hover:bg-blue-600 dark:hover:border-blue-600"
+            disabled={!!draft}
+          >
             <Calendar className="w-4 h-4 mr-2" />
             Schedule
           </Button>
@@ -1252,29 +1262,30 @@ export default function LeadDetail({
         const otherCount =
           secondary.items.length + objections.length + autoReply.length + others.length;
         const primaryExtras = primaryGroup.items.slice(1);
+        // Bold freshness-coded pill: red for aged leads (call now / cold),
+        // green for fresh. Drops the redundant "Scripts" label and the
+        // long script name — the color itself signals which script you'd
+        // open, and the agent can click "+N more" to see everything.
+        const pillClass = isAged
+          ? "bg-red-600 hover:bg-red-700 border-red-600 text-white shadow-sm"
+          : "bg-green-600 hover:bg-green-700 border-green-600 text-white shadow-sm";
+        const pillLabel = isAged ? "Aged Script" : "Fresh Script";
         return (
-          <div className="px-5 py-2 flex items-center gap-2 flex-wrap">
-            <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1 flex-shrink-0">
-              <FileText className="w-3 h-3" />
-              Scripts
-              <span className="ml-0.5 text-[9px] font-medium uppercase tracking-wider px-1 py-0 rounded border border-border text-muted-foreground normal-case">
-                {isAged ? "Aged" : "Fresh"}
-              </span>
-            </span>
+          <div className="px-5 py-2.5 flex items-center gap-2 flex-wrap">
             {primaryGroup.items.length === 0 ? (
               <span className="text-[11px] italic text-muted-foreground">
-                No {primaryGroup.label.toLowerCase()} yet
+                No {pillLabel.toLowerCase()} yet
               </span>
             ) : (
               <button
                 type="button"
                 onClick={() => setViewingScript(primaryGroup.items[0])}
-                className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full border border-border bg-muted/50 hover:bg-muted text-foreground transition-colors max-w-[14rem]"
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold rounded-full border transition-colors ${pillClass}`}
                 data-testid={`open-script-${primaryGroup.items[0].id}`}
                 title={primaryGroup.items[0].name}
               >
-                <FileText className="w-3 h-3 flex-shrink-0" />
-                <span className="truncate">{primaryGroup.items[0].name}</span>
+                <FileText className="w-4 h-4 flex-shrink-0" />
+                {pillLabel}
               </button>
             )}
             {(primaryExtras.length > 0 || otherCount > 0) && (
