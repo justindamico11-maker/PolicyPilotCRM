@@ -1284,14 +1284,11 @@ export default function LeadDetail({
         {/* Note composer — sits inside its own bordered surface so the
             agent can clearly see "this is where I type a note." */}
         <div className="rounded-lg border border-border bg-muted/30 p-2.5 mb-3">
-          <div className="flex items-center justify-between gap-1 mb-1.5 pr-1">
-            <Label className="text-xs font-bold text-foreground flex items-center gap-1 m-0">
-              <StickyNote className="w-3 h-3" />
-              Add a note
-            </Label>
-            <LeadSchedulePopover leadId={id!} onOpenAppointment={() => setApptOpen(true)} />
-          </div>
-          <div className="flex gap-1">
+          <Label className="text-xs font-bold text-foreground flex items-center gap-1 m-0 mb-1.5">
+            <StickyNote className="w-3 h-3" />
+            Add a note
+          </Label>
+          <div className="flex items-end gap-1.5">
             <MentionTextarea
               value={newNote}
               onChange={setNewNote}
@@ -1300,14 +1297,17 @@ export default function LeadDetail({
               onSubmit={submitNote}
               placeholder="@tag"
             />
-            <Button
-              size="sm"
-              className="self-end"
-              onClick={submitNote}
-              disabled={!newNote.trim() || addNote.isPending}
-            >
-              <Send className="w-4 h-4" />
-            </Button>
+            <div className="flex flex-col gap-1.5">
+              <LeadSchedulePopover leadId={id!} onOpenAppointment={() => setApptOpen(true)} />
+              <Button
+                size="sm"
+                className="h-9 w-9 p-0"
+                onClick={submitNote}
+                disabled={!newNote.trim() || addNote.isPending}
+              >
+                <Send className="w-4 h-4" />
+              </Button>
+            </div>
           </div>
           {/* Compact list of any upcoming reminders, surfaced right under
               the composer so the agent sees pending pings without a
