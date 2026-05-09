@@ -874,22 +874,13 @@ export default function LeadDetail({
               </a>
               <a
                 href={`sms:${lead.phone.replace(/[^\d+]/g, "")}`}
-                className="ml-1 inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary hover:bg-primary/20 transition-colors"
+                className="ml-1 inline-flex items-center justify-center w-6 h-6 rounded-full text-primary hover:bg-primary/10 transition-colors"
+                aria-label="Text this number"
+                title="Text this number"
                 data-testid="lead-phone-sms-link"
               >
-                <MessageSquare className="w-3 h-3" />
-                Text
+                <MessageSquare className="w-3.5 h-3.5" />
               </a>
-              {(lead as { email?: string | null }).email ? (
-                <button
-                  type="button"
-                  onClick={() => setEmailComposeOpen(true)}
-                  className="ml-2 hover:text-primary hover:underline underline-offset-2"
-                  data-testid="lead-email-link"
-                >
-                  {(lead as { email?: string }).email}
-                </button>
-              ) : null}
               {(() => {
                 // Compute and surface the lead's age right next to the
                 // phone so the agent sees it at a glance without
@@ -2040,22 +2031,47 @@ export default function LeadDetail({
             </div>
           </div>
         ) : (
-          [
-            { label: "Address", value: lead.address },
-            { label: "Mortgage Company", value: lead.mortgageCompany },
-            { label: "Loan Amount", value: lead.loanAmount },
-            { label: "Added", value: new Date(lead.createdAt).toLocaleDateString() },
-          ].map(({ label, value }) => value ? (
-            <div key={label}>
-              <p className="text-xs text-muted-foreground">{label}</p>
-              <div className="flex items-start gap-1">
-                <p className="text-sm text-foreground flex-1 min-w-0 break-words">{value}</p>
-                {label === "Address" ? (
-                  <CopyButton value={String(value)} label={label} testId="copy-lead-address" />
-                ) : null}
+          <>
+            {/* Email lives here in the Lead Info panel rather than at the
+                top of the card. Clicking it opens the existing email
+                composer so the agent doesn't have to copy/paste. */}
+            {(lead as { email?: string | null }).email ? (
+              <div>
+                <p className="text-xs text-muted-foreground">Email</p>
+                <div className="flex items-start gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setEmailComposeOpen(true)}
+                    className="text-sm text-foreground flex-1 min-w-0 break-words text-left hover:text-primary hover:underline underline-offset-2"
+                    data-testid="lead-email-link"
+                  >
+                    {(lead as { email?: string }).email}
+                  </button>
+                  <CopyButton
+                    value={String((lead as { email?: string }).email ?? "")}
+                    label="Email"
+                    testId="copy-lead-email"
+                  />
+                </div>
               </div>
-            </div>
-          ) : null)
+            ) : null}
+            {[
+              { label: "Address", value: lead.address },
+              { label: "Mortgage Company", value: lead.mortgageCompany },
+              { label: "Loan Amount", value: lead.loanAmount },
+              { label: "Added", value: new Date(lead.createdAt).toLocaleDateString() },
+            ].map(({ label, value }) => value ? (
+              <div key={label}>
+                <p className="text-xs text-muted-foreground">{label}</p>
+                <div className="flex items-start gap-1">
+                  <p className="text-sm text-foreground flex-1 min-w-0 break-words">{value}</p>
+                  {label === "Address" ? (
+                    <CopyButton value={String(value)} label={label} testId="copy-lead-address" />
+                  ) : null}
+                </div>
+              </div>
+            ) : null)}
+          </>
         )}
       </div>
 
