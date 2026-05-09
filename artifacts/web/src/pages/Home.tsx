@@ -483,7 +483,7 @@ export default function HomePage() {
           rows visually connect with the horizontal divider in between
           (forms a clean + cross at the centre). */}
       <div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-0 divide-y-2 sm:divide-y-0 sm:divide-x-2 divide-violet-500/60">
+      <div className="grid grid-cols-1 gap-0">
         <Tile
           label="Policies Delivered"
           sub={<><span className={cn("font-semibold", numCls(summary.soldPremium, "text-blue-700 dark:text-blue-400"))}><Money n={summary.soldPremium} /></span> premium</>}
@@ -503,31 +503,13 @@ export default function HomePage() {
                 : "0%",
               n: Math.round(summary.closeRate ?? 0),
             },
-          ]}
-        />
-        <Tile
-          label="Cancellations"
-          sub={<><span className={cn("font-semibold", numCls(summary.cancelledPremium, "text-rose-700 dark:text-rose-300"))}><Money n={summary.cancelledPremium} /></span> premium</>}
-          value={String(summary.cancelledCount)}
-          accent="rose"
-          Icon={TrendingDown}
-          loading={isLoading}
-          testId="tile-cancelled"
-          onClick={() => goToSalesBreakdown("cancelled")}
-          labelClassName={numCls(summary.cancelledCount, "text-red-600 dark:text-red-400")}
-          valueClassName={numCls(summary.cancelledCount, "text-red-600 dark:text-red-400")}
-          bottomStats={[
             {
-              // Retention rate — share of closed deals that stuck (i.e.
-              // didn't cancel). Higher is better, so it reads as a
-              // positive counterweight inside the Cancellations tile.
-              label: "Retention rate",
-              value: (summary.soldCount + summary.cancelledCount) > 0
-                ? `${Math.round((summary.soldCount / (summary.soldCount + summary.cancelledCount)) * 100)}%`
-                : "0%",
-              n: (summary.soldCount + summary.cancelledCount) > 0
-                ? Math.round((summary.soldCount / (summary.soldCount + summary.cancelledCount)) * 100)
-                : 0,
+              // Cancellations folded into Policies Delivered so they
+              // sit on the same baseline as Close rate, at the same
+              // size — agents see wins and losses in one place.
+              label: "Cancellations",
+              value: String(summary.cancelledCount),
+              n: summary.cancelledCount,
             },
           ]}
         />
@@ -2019,7 +2001,17 @@ function Tile({
       </div>
       <div className="text-xs text-muted-foreground mt-2 leading-none">{sub}</div>
       {bottomStats && bottomStats.length > 0 && (
-        <div className="mt-3 pt-3 border-t space-y-1.5">
+        <div
+          className={cn(
+            "mt-3 pt-3 border-t",
+            // One stat = single line; two or more = side-by-side row so
+            // siblings like "Close rate" and "Cancellations" sit on the
+            // same baseline at the same size.
+            bottomStats.length > 1
+              ? "flex items-center justify-between gap-4 flex-wrap"
+              : "space-y-1.5",
+          )}
+        >
           {bottomStats.map((stat) => (
             <div key={stat.label} className="flex items-center gap-2">
               <span className="text-[11px] uppercase tracking-wide text-muted-foreground">{stat.label}</span>
