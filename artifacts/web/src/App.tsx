@@ -215,7 +215,7 @@ function ProfileGate() {
       </Switch>
       {isLeadOverlay && leadId && (
         <div
-          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-150 flex items-start justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/15 backdrop-blur-[2px] overflow-y-auto animate-in fade-in duration-150 flex items-start justify-center p-4"
           onClick={dismissLead}
           data-testid="lead-detail-backdrop"
         >
