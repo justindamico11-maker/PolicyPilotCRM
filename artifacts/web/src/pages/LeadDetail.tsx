@@ -2220,7 +2220,7 @@ export default function LeadDetail({
         <DialogPrimitive.Portal>
           <DialogPrimitive.Content
             className={cn(
-              "fixed left-[50%] top-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] sm:max-w-2xl translate-x-[-50%] translate-y-[-50%] gap-3 border bg-background p-4 shadow-lg duration-200 sm:rounded-lg max-h-[85vh] overflow-y-auto",
+              "fixed left-[50%] top-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] sm:max-w-md translate-x-[-50%] translate-y-[-50%] gap-3 border bg-background p-4 shadow-lg duration-200 sm:rounded-lg max-h-[85vh] overflow-y-auto",
               "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
             )}
           >
@@ -2294,10 +2294,22 @@ export default function LeadDetail({
                 onChange={e => setApptMeetingLink(e.target.value)}
               />
             </div>
-            <div>
-              <Label className="text-xs text-muted-foreground mb-1 block">Notes</Label>
-              <Textarea rows={3} value={apptNotes} onChange={e => setApptNotes(e.target.value)} placeholder="Meeting notes..." />
-            </div>
+            {/* Notes collapsed by default to keep the dialog compact —
+                most appointments don't need them, and the calendar +
+                phone + meeting link cover the essentials. */}
+            <details className="group">
+              <summary className="cursor-pointer list-none inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors">
+                <ChevronRight className="w-3 h-3 transition-transform group-open:rotate-90" />
+                Add a note
+              </summary>
+              <Textarea
+                rows={3}
+                value={apptNotes}
+                onChange={e => setApptNotes(e.target.value)}
+                placeholder="Meeting notes..."
+                className="mt-1.5"
+              />
+            </details>
           </div>
           <DialogFooter>
             <Button variant="outline" size="sm" onClick={() => setApptOpen(false)}>Cancel</Button>
