@@ -85,8 +85,8 @@ export default function NotificationBell() {
         onClick={() => setOpen((v) => !v)}
         className={cn(
           "relative w-7 h-7 rounded-md flex items-center justify-center transition-colors",
-          "text-sidebar-foreground/55 hover:text-sidebar-foreground hover:bg-sidebar-accent/60",
-          open && "text-sidebar-foreground bg-sidebar-accent/60",
+          "text-violet-400 hover:text-violet-300 hover:bg-violet-500/15",
+          open && "text-violet-300 bg-violet-500/20",
         )}
       >
         <Bell className="w-4 h-4" />
