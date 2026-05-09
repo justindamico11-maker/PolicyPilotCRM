@@ -349,7 +349,7 @@ export default function HomePage() {
           that mirrors the Lead Spend layout (5xl/6xl headline numbers).
           Every tile is a button that opens a per-tile breakdown dialog
           listing the contributing leads with profile + source info. */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-0 divide-y sm:divide-y-0 sm:divide-x divide-border">
         <Tile
           label="Policies Delivered"
           sub={<><span className="text-emerald-700 dark:text-emerald-300 font-semibold"><Money n={summary.soldPremium} /></span> premium</>}
@@ -396,10 +396,10 @@ export default function HomePage() {
       {/* Net Annual Premium + Your Cut — two visually distinct cards
           side-by-side. Each card is independently clickable and
           opens its own breakdown page. Stacks vertically on mobile. */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-0 divide-y md:divide-y-0 md:divide-x divide-border border-t border-border pt-0">
         {/* Net Annual Premium */}
         <div
-          className="bg-card border rounded-xl p-6 hover:border-primary/40 hover:shadow-sm cursor-pointer transition-colors"
+          className="bg-card rounded-xl p-6 hover:bg-muted/30 cursor-pointer transition-colors"
           role="button"
           tabIndex={0}
           onClick={() => goToSalesBreakdown("net")}
@@ -474,9 +474,9 @@ export default function HomePage() {
             inputs behave normally. */}
         <div
           className={cn(
-            "bg-card border rounded-xl p-6 transition-colors",
+            "bg-card rounded-xl p-6 transition-colors",
             !editingPct &&
-              "hover:border-primary/40 hover:shadow-sm cursor-pointer",
+              "hover:bg-muted/30 cursor-pointer",
           )}
           role={editingPct ? undefined : "button"}
           tabIndex={editingPct ? undefined : 0}
@@ -1146,8 +1146,8 @@ function LeadSpendCard() {
     <>
       <div
           className={cn(
-            "bg-card border rounded-xl p-6 transition-colors",
-            !editingSpend && "hover:border-primary/40 hover:shadow-sm cursor-pointer",
+            "bg-card rounded-xl p-6 transition-colors border-t border-border",
+            !editingSpend && "hover:bg-muted/30 cursor-pointer",
           )}
           data-testid="tile-lead-spend"
           role={editingSpend ? undefined : "button"}
@@ -1519,8 +1519,8 @@ function Tile({
   return (
     <Wrap
       className={cn(
-        "bg-card border rounded-xl p-5 text-left w-full block transition-colors",
-        clickable && "hover:border-primary/40 hover:shadow-sm cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+        "bg-card rounded-xl p-5 text-left w-full block transition-colors",
+        clickable && "hover:bg-muted/30 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
       )}
       data-testid={testId}
       {...(clickable
