@@ -1268,46 +1268,44 @@ export default function LeadDetail({
           indigo→sky gradient header band, and a tinted body so the eye
           lands here first when an agent opens a lead. */}
       <div>
-        <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
-          <h3 className="text-base font-bold tracking-tight text-foreground flex items-center gap-2">
-            <span className="w-7 h-7 rounded-md bg-primary/10 text-primary flex items-center justify-center">
-              <ActivityIcon className="w-4 h-4" />
-            </span>
-            Activity Timeline
-          </h3>
-          <span className="text-[11px] font-medium px-2 py-0.5 rounded-full border border-border text-muted-foreground">
-            {feed.length} {feed.length === 1 ? "entry" : "entries"}
-          </span>
-        </div>
-        <div className="px-5 pb-4">
+        <div className="px-5 pt-4 pb-4">
 
         {/* Note composer — sits inside its own bordered surface so the
-            agent can clearly see "this is where I type a note." */}
-        <div className="rounded-lg border border-border bg-muted/30 p-2.5 mb-3">
-          <Label className="text-xs font-bold text-foreground flex items-center gap-1 m-0 mb-1.5">
-            <StickyNote className="w-3 h-3" />
-            Add a note
-          </Label>
-          <div className="flex items-end gap-1.5">
-            <MentionTextarea
-              value={newNote}
-              onChange={setNewNote}
-              mentionedUserIds={newNoteMentionIds}
-              onMentionedUserIdsChange={setNewNoteMentionIds}
-              onSubmit={submitNote}
-              placeholder="@tag"
-            />
-            <div className="flex flex-col gap-1.5">
-              <LeadSchedulePopover leadId={id!} onOpenAppointment={() => setApptOpen(true)} />
-              <Button
-                size="sm"
-                className="h-9 w-9 p-0"
-                onClick={submitNote}
-                disabled={!newNote.trim() || addNote.isPending}
-              >
-                <Send className="w-4 h-4" />
-              </Button>
-            </div>
+            agent can clearly see "this is where I type a note." The
+            "Activity Timeline" header that used to live above this was
+            removed; entry count moved into the composer header row. */}
+        <div className="rounded-lg border border-border bg-muted/30 p-3 mb-3">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <Label className="text-xs font-bold text-foreground flex items-center gap-1 m-0">
+              <StickyNote className="w-3 h-3" />
+              Add a note
+            </Label>
+            <span className="text-[11px] font-medium px-2 py-0.5 rounded-full border border-border text-muted-foreground">
+              {feed.length} {feed.length === 1 ? "entry" : "entries"}
+            </span>
+          </div>
+          <MentionTextarea
+            value={newNote}
+            onChange={setNewNote}
+            mentionedUserIds={newNoteMentionIds}
+            onMentionedUserIdsChange={setNewNoteMentionIds}
+            onSubmit={submitNote}
+            placeholder="@tag"
+            rows={4}
+            className="min-h-[96px]"
+          />
+          {/* Action row — calendar + send aligned to the bottom-right
+              edge of the textarea, both same square size. */}
+          <div className="flex justify-end items-center gap-2 mt-2">
+            <LeadSchedulePopover leadId={id!} onOpenAppointment={() => setApptOpen(true)} />
+            <Button
+              size="sm"
+              className="h-9 w-9 p-0"
+              onClick={submitNote}
+              disabled={!newNote.trim() || addNote.isPending}
+            >
+              <Send className="w-4 h-4" />
+            </Button>
           </div>
           {/* Compact list of any upcoming reminders, surfaced right under
               the composer so the agent sees pending pings without a
