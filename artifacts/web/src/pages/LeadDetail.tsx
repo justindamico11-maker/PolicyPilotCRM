@@ -1078,7 +1078,9 @@ export default function LeadDetail({
               : appDateRaw;
           }
 
-          if (!stateAbbr && age == null && !carrier && !premium && !appDateLabel) return null;
+          // Carrier / premium / applied date are intentionally shown only
+          // as pills under the name; this column just covers state + age.
+          if (!stateAbbr && age == null) return null;
 
           return (
             <div
@@ -1095,33 +1097,6 @@ export default function LeadDetail({
                 <div className="text-foreground" data-testid="lead-quickinfo-age">
                   <span className="text-muted-foreground">Age </span>
                   <span className="font-semibold">{age}</span>
-                </div>
-              )}
-              {carrier && (
-                <div
-                  className="text-emerald-700 dark:text-emerald-300 font-semibold max-w-[14rem] truncate"
-                  title={carrier}
-                  data-testid="lead-quickinfo-carrier"
-                >
-                  {carrier}
-                </div>
-              )}
-              {premium && (
-                <div
-                  className="text-amber-700 dark:text-amber-300 font-semibold tabular-nums"
-                  data-testid="lead-quickinfo-premium"
-                >
-                  {premium}
-                  <span className="text-muted-foreground font-normal">/yr</span>
-                </div>
-              )}
-              {appDateLabel && (
-                <div
-                  className="text-violet-700 dark:text-violet-300 font-semibold"
-                  data-testid="lead-quickinfo-appdate"
-                >
-                  <span className="text-muted-foreground font-normal">Applied </span>
-                  {appDateLabel}
                 </div>
               )}
             </div>
