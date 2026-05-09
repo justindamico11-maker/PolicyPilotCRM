@@ -15,6 +15,7 @@ import { DatePicker, TimePicker } from "@/components/DatePicker";
 import LiveCallCoach from "@/components/LiveCallCoach";
 import CallSessionsList from "@/components/CallSessionsList";
 import LeadFollowUpTasks from "@/components/LeadFollowUpTasks";
+import LeadSchedulePopover from "@/components/LeadSchedulePopover";
 import MentionTextarea from "@/components/MentionTextarea";
 import CopyButton from "@/components/CopyButton";
 import { AtSign } from "lucide-react";
@@ -1287,7 +1288,7 @@ export default function LeadDetail({
             <StickyNote className="w-3 h-3" />
             Add a team note
           </Label>
-          <div className="flex gap-2">
+          <div className="flex gap-1">
             <MentionTextarea
               value={newNote}
               onChange={setNewNote}
@@ -1296,6 +1297,7 @@ export default function LeadDetail({
               onSubmit={submitNote}
               placeholder="Type @ to tag a teammate. Cmd/Ctrl+Enter to save."
             />
+            <LeadSchedulePopover leadId={id!} onOpenAppointment={() => setApptOpen(true)} />
             <Button
               size="sm"
               className="self-end"
@@ -1304,6 +1306,12 @@ export default function LeadDetail({
             >
               <Send className="w-4 h-4" />
             </Button>
+          </div>
+          {/* Compact list of any upcoming reminders, surfaced right under
+              the composer so the agent sees pending pings without a
+              separate slab. Empty list renders nothing. */}
+          <div className="mt-2">
+            <LeadFollowUpTasks leadId={id!} />
           </div>
           <p className="text-[11px] text-muted-foreground/70 mt-1.5 flex items-center gap-1">
             <AtSign className="w-3 h-3" />
@@ -1862,11 +1870,10 @@ export default function LeadDetail({
         </div>
       </div>
 
-      {/* Follow-up reminders — sits between the timeline and lead info
-          so the agent can drop a "ping me later" right after reading
-          the recent activity. Fires an in-app notification at the
-          chosen lead time. */}
-      <LeadFollowUpTasks leadId={id!} />
+      {/* Follow-up reminders used to live in their own slab here. They
+          have been condensed into the calendar icon inside the note
+          composer above, with any upcoming reminders shown as a small
+          list right under that composer. */}
 
       {/* Lead info */}
       <div className="px-5 py-4 space-y-3">
