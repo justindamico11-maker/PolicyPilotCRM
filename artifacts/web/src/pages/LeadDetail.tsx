@@ -1506,7 +1506,7 @@ export default function LeadDetail({
           <div
             className={
               feed.length > 4
-                ? "space-y-2 max-h-[420px] overflow-y-auto pr-1"
+                ? "space-y-2 max-h-[320px] overflow-y-auto pr-1"
                 : "space-y-2"
             }
             data-testid="activity-feed"
