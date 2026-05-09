@@ -878,7 +878,7 @@ export default function LeadDetail({
             <p className="text-muted-foreground inline-flex items-center gap-1 flex-wrap">
               <a
                 href={`tel:${lead.phone.replace(/[^\d+]/g, "")}`}
-                className="inline-flex items-center gap-1.5 text-base font-semibold text-primary hover:underline underline-offset-2"
+                className="inline-flex items-center gap-1.5 text-base font-semibold text-green-600 dark:text-green-400 hover:underline underline-offset-2"
                 data-testid="lead-phone-link"
                 onClick={() => logNativeCallMut.mutate()}
               >
