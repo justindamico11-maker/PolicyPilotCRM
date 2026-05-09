@@ -1412,8 +1412,8 @@ export default function LeadDetail({
         <div className="rounded-lg border border-violet-300/50 dark:border-violet-400/25 overflow-hidden mb-3">
         <div className="bg-muted/30 p-3 border-b border-violet-300/40 dark:border-violet-400/20">
           <div className="flex items-center gap-2 mb-2">
-            <Label className="text-xs font-bold text-foreground flex items-center gap-1 m-0">
-              <StickyNote className="w-3 h-3" />
+            <Label className="text-sm font-extrabold text-foreground flex items-center gap-1.5 m-0">
+              <StickyNote className="w-3.5 h-3.5" />
               Notes
             </Label>
           </div>
