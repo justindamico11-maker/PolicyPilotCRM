@@ -1284,9 +1284,9 @@ export default function LeadDetail({
         {/* Note composer — sits inside its own bordered surface so the
             agent can clearly see "this is where I type a note." */}
         <div className="rounded-lg border border-border bg-muted/30 p-2.5 mb-3">
-          <Label className="text-[11px] font-medium text-muted-foreground mb-1.5 block flex items-center gap-1">
+          <Label className="text-xs font-bold text-foreground mb-1.5 block flex items-center gap-1">
             <StickyNote className="w-3 h-3" />
-            Add a team note
+            Add a note
           </Label>
           <div className="flex gap-1">
             <MentionTextarea
@@ -1295,7 +1295,7 @@ export default function LeadDetail({
               mentionedUserIds={newNoteMentionIds}
               onMentionedUserIdsChange={setNewNoteMentionIds}
               onSubmit={submitNote}
-              placeholder="Type @ to tag a teammate. Cmd/Ctrl+Enter to save."
+              placeholder="@tag"
             />
             <LeadSchedulePopover leadId={id!} onOpenAppointment={() => setApptOpen(true)} />
             <Button
@@ -1313,10 +1313,6 @@ export default function LeadDetail({
           <div className="mt-2">
             <LeadFollowUpTasks leadId={id!} />
           </div>
-          <p className="text-[11px] text-muted-foreground/70 mt-1.5 flex items-center gap-1">
-            <AtSign className="w-3 h-3" />
-            Calls and texts also appear in the timeline below automatically.
-          </p>
         </div>
 
         {/* Lifecycle controls moved BELOW the feed — see the
