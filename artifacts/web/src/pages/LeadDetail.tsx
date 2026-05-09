@@ -1722,11 +1722,13 @@ export default function LeadDetail({
           </div>
         )}
 
-        {/* Lifecycle controls — Pipeline Stage, Outcome, and Policy Status.
-            Moved here (below the feed) so the activity log sits directly
-            under the note composer. Each toggle still writes its own
-            stage_change / status_change / policy_status_change row into
-            the feed above. */}
+        {/* Lifecycle controls — Pipeline Stage drives everything. The
+            standalone "Outcome" toggles were removed because they
+            duplicated the stage (Closed Won = Sold, Not Interested =
+            Dead). Picking "Closed Won" from the stage dropdown still
+            routes through the sale dialog so premium is captured.
+            Policy Status only appears once the lead is actually sold —
+            it's irrelevant before then. */}
         <div className="rounded-lg border bg-muted/20 p-3 mt-3 space-y-3" data-testid="lifecycle-controls">
           <div>
             <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-1.5 block">Pipeline Stage</Label>
@@ -1738,64 +1740,6 @@ export default function LeadDetail({
                 {STAGES.map(s => <SelectItem key={s} value={s}>{stageLabel(s)}</SelectItem>)}
               </SelectContent>
             </Select>
-          </div>
-          <div>
-            <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-1.5 block">Outcome</Label>
-            <div className="grid grid-cols-3 gap-2">
-              {(["sold", "in_progress", "dead"] as LeadStatus[]).map((s) => {
-                const meta = STATUS_META[s];
-                const active = currentStatus === s;
-                const Icon = meta.icon;
-                const isSale = s === "sold" || s === "cancelled";
-                const onClick = () => {
-                  if (!isSale) {
-                    setStatus(s);
-                    return;
-                  }
-                  if (active) {
-                    markSaleMut.mutate(
-                      { id: id!, data: { status: null } },
-                      {
-                        onSuccess: () => {
-                          if (lead.stage === "Closed Won" || lead.stage === "Not Interested") {
-                            updateMut.mutate(
-                              { id: id!, data: { stage: "Contacted" as any } },
-                              { onSuccess: invalidate },
-                            );
-                          } else {
-                            invalidate();
-                          }
-                          qc.invalidateQueries({ queryKey: ["lead-activity", id] });
-                          qc.invalidateQueries({ queryKey: ["/api/dashboard/sales"] });
-                          toast({ title: "Status cleared" });
-                        },
-                        onError: () => toast({ title: "Failed to update", variant: "destructive" }),
-                      },
-                    );
-                    return;
-                  }
-                  const existingCents = (lead as unknown as { annualPremiumCents?: number | null }).annualPremiumCents;
-                  setPremiumType("monthly");
-                  setSalePremium(existingCents != null ? (existingCents / 100 / 12).toFixed(2) : "");
-                  setSaleStatus(s as "sold" | "cancelled");
-                  setSaleOpen(true);
-                };
-                return (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={onClick}
-                    disabled={updateMut.isPending || markSaleMut.isPending}
-                    aria-pressed={active}
-                    data-testid={`status-toggle-${s}`}
-                    className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition-all disabled:opacity-60 ${active ? meta.buttonOn : meta.buttonOff}`}
-                  >
-                    <Icon className={`w-4 h-4 ${active && s === "in_progress" ? "animate-spin" : ""}`} />
-                    {meta.label}
-                  </button>
-                );
-              })}
-            </div>
             {(() => {
               const cents = (lead as unknown as { annualPremiumCents?: number | null }).annualPremiumCents;
               if (cents == null || (currentStatus !== "sold" && currentStatus !== "cancelled")) return null;
@@ -1808,12 +1752,12 @@ export default function LeadDetail({
                 </p>
               );
             })()}
-            <p className="mt-1.5 text-[11px] text-muted-foreground/80">
-              Stage and outcome stay in sync — Closed Won ↔ Sold, Not Interested ↔ Dead.
-            </p>
           </div>
-          {/* Policy Status — carrier-side underwriting label. Tap the
-              active pill to clear. Logged as a policy_status_change row. */}
+          {/* Policy Status — carrier-side underwriting label. Only shown
+              once the lead is actually sold; otherwise it's noise. Tap
+              the active pill to clear. Logged as a
+              policy_status_change row. */}
+          {currentStatus === "sold" && (
           <div>
             <Label className="text-xs text-muted-foreground uppercase tracking-wide mb-1.5 block">Policy Status</Label>
             {(() => {
@@ -1862,6 +1806,7 @@ export default function LeadDetail({
               Where the application sits with the carrier. Tap the active label again to clear.
             </p>
           </div>
+          )}
         </div>
         </div>
       </div>
