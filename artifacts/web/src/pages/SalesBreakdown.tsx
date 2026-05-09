@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import React, { useMemo } from "react";
 import { Link, useParams, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -183,19 +183,42 @@ export default function SalesBreakdownPage() {
     return entries; // net / yourCut → both sold + cancelled
   }, [tile, entries]);
 
-  const headlineValue = (() => {
+  const headlineValue: React.ReactNode = (() => {
     if (!dashboard) return "—";
     if (tile === "sold") return String(dashboard.soldCount);
     if (tile === "cancelled") return String(dashboard.cancelledCount);
-    if (tile === "net") return fmtMoney(netPremium);
-    return fmtMoney(yourCut);
+    if (tile === "net")
+      return (
+        <span className="text-emerald-700 dark:text-emerald-300">
+          <Money n={netPremium} />
+        </span>
+      );
+    return (
+      <span className="text-amber-700 dark:text-amber-300">
+        <Money n={yourCut} />
+      </span>
+    );
   })();
 
-  const headlineSub = (() => {
+  const headlineSub: React.ReactNode = (() => {
     if (tile === "sold")
-      return dashboard ? `${fmtMoney(dashboard.soldPremium)} premium` : "";
+      return dashboard ? (
+        <>
+          <span className="text-emerald-700 dark:text-emerald-300 font-semibold">
+            <Money n={dashboard.soldPremium} />
+          </span>{" "}
+          premium
+        </>
+      ) : "";
     if (tile === "cancelled")
-      return dashboard ? `${fmtMoney(dashboard.cancelledPremium)} clawed back` : "";
+      return dashboard ? (
+        <>
+          <span className="text-rose-700 dark:text-rose-300 font-semibold">
+            <Money n={dashboard.cancelledPremium} />
+          </span>{" "}
+          clawed back
+        </>
+      ) : "";
     if (tile === "net") return `Sold − Cancelled`;
     return `${commissionPercent}% of annual premium`;
   })();
@@ -251,7 +274,7 @@ export default function SalesBreakdownPage() {
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
                 Annual premium
               </div>
-              <div className="text-lg font-semibold tabular-nums text-foreground mt-1">
+              <div className="text-lg font-semibold tabular-nums text-emerald-700 dark:text-emerald-300 mt-1">
                 <Money n={netPremium} />
               </div>
             </div>
