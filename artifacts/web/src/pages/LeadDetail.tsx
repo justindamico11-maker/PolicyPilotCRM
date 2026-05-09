@@ -1276,8 +1276,8 @@ export default function LeadDetail({
               Script
             </Label>
             <details className="group inline-block">
-              <summary className="cursor-pointer list-none inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground transition-colors">
-                <span className="truncate max-w-[200px]">
+              <summary className="cursor-pointer list-none inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-primary hover:text-primary/80 underline decoration-dotted underline-offset-2 transition-colors">
+                <span className="truncate max-w-[200px] normal-case tracking-normal font-medium">
                   {primaryGroup.items.length === 0
                     ? `No ${pillLabel.toLowerCase()} yet`
                     : primaryGroup.items[0].name}
