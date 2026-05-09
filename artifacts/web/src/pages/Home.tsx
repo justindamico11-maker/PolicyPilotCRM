@@ -419,11 +419,6 @@ export default function HomePage() {
               </h2>
             </div>
           </div>
-          <p className="text-xs text-muted-foreground mb-3">
-            {summary.cancelledPremium > 0
-              ? `Sold premium minus cancellations ${windowSubLabel}.`
-              : `Sold premium ${windowSubLabel}.`}
-          </p>
           <div
             className="text-5xl md:text-6xl font-bold text-blue-700 dark:text-blue-400 tabular-nums tracking-tight"
             data-testid="tile-net-amount"
