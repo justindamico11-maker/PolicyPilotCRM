@@ -1284,10 +1284,13 @@ export default function LeadDetail({
         {/* Note composer — sits inside its own bordered surface so the
             agent can clearly see "this is where I type a note." */}
         <div className="rounded-lg border border-border bg-muted/30 p-2.5 mb-3">
-          <Label className="text-xs font-bold text-foreground mb-1.5 block flex items-center gap-1">
-            <StickyNote className="w-3 h-3" />
-            Add a note
-          </Label>
+          <div className="flex items-center justify-between mb-1.5">
+            <Label className="text-xs font-bold text-foreground flex items-center gap-1 m-0">
+              <StickyNote className="w-3 h-3" />
+              Add a note
+            </Label>
+            <LeadSchedulePopover leadId={id!} onOpenAppointment={() => setApptOpen(true)} />
+          </div>
           <div className="flex gap-1">
             <MentionTextarea
               value={newNote}
@@ -1297,7 +1300,6 @@ export default function LeadDetail({
               onSubmit={submitNote}
               placeholder="@tag"
             />
-            <LeadSchedulePopover leadId={id!} onOpenAppointment={() => setApptOpen(true)} />
             <Button
               size="sm"
               className="self-end"
