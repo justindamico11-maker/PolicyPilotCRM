@@ -1531,7 +1531,7 @@ function Tile({
           <Icon className="w-4 h-4" />
         </div>
       </div>
-      <div className="mt-3 text-2xl font-bold text-foreground tabular-nums">
+      <div className="mt-3 text-5xl md:text-6xl font-bold text-foreground tabular-nums tracking-tight">
         {loading ? "—" : value}
       </div>
       <div className="text-xs text-muted-foreground mt-0.5">{sub}</div>
