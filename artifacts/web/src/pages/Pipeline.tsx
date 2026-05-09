@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import { Link } from "wouter";
+import { useLeadOverlay } from "@/lib/lead-overlay";
 import { Search, Phone, MessageSquare, ChevronRight, UserCheck, Plus, Send, Sparkles, Clock, Skull, Trash2, Upload, ArrowUpDown, MapPin, DollarSign, CalendarDays, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -139,6 +139,7 @@ const STAGE_COLORS: Record<string, string> = {
 export default function Pipeline() {
   const { toast } = useToast();
   const qc = useQueryClient();
+  const { openLead } = useLeadOverlay();
   const [search, setSearch] = useState("");
   // Categorical filters layered on top of the stage tabs. Both default to
   // "any" so existing users see no behavioural change until they engage.
@@ -599,12 +600,13 @@ export default function Pipeline() {
                 {/* The whole identity block is a single big tap target so an
                     agent can open the full lead profile from anywhere on the
                     name/phone/address area, not just the tiny chevron. */}
-                <Link href={`/leads/${lead.id}`} className="flex-1 min-w-0">
-                  <a
-                    className="block cursor-pointer rounded-md -mx-1 px-1 py-0.5 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                    data-testid={`lead-open-${lead.id}`}
-                    title="Open lead"
-                  >
+                <button
+                  type="button"
+                  onClick={() => openLead(lead.id)}
+                  className="flex-1 min-w-0 text-left block cursor-pointer rounded-md -mx-1 px-1 py-0.5 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  data-testid={`lead-open-${lead.id}`}
+                  title="Open lead"
+                >
                     <div className="flex items-center gap-2 mb-0.5">
                       <span className="font-medium text-foreground truncate hover:underline">{lead.name}</span>
                       {lead.isContact && (
@@ -659,8 +661,7 @@ export default function Pipeline() {
                         </div>
                       );
                     })()}
-                  </a>
-                </Link>
+                </button>
                 <div className="flex items-center gap-3">
                   {showingDead ? (
                     <span className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-full border border-rose-200 bg-rose-50 text-rose-700 font-medium">
@@ -688,11 +689,14 @@ export default function Pipeline() {
                       )}
                     </>
                   )}
-                  <Link href={`/leads/${lead.id}`}>
-                    <a className="text-muted-foreground hover:text-foreground transition-colors" title="Open lead">
-                      <ChevronRight className="w-5 h-5" />
-                    </a>
-                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => openLead(lead.id)}
+                    className="text-muted-foreground hover:text-foreground transition-colors"
+                    title="Open lead"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
                   {showingDead && (
                     <Button
                       variant="ghost"
