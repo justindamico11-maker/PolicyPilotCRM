@@ -19,25 +19,30 @@ export default function ThemeToggle({
       <button
         onClick={toggle}
         aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+        aria-pressed={isDark}
         className={cn(
-          "flex items-center justify-between w-full px-3 py-2 rounded-md text-xs text-sidebar-foreground/65 hover:text-sidebar-foreground hover:bg-sidebar-accent/60 transition-colors",
+          "group flex items-center justify-between w-full px-3 py-2 rounded-lg text-xs font-medium text-sidebar-foreground/75 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 transition-colors",
           className,
         )}
       >
         <span className="flex items-center gap-2">
-          {isDark ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
-          {isDark ? "Dark mode" : "Light mode"}
+          {isDark ? (
+            <Moon className="w-4 h-4 text-violet-400 fill-violet-500/20" />
+          ) : (
+            <Moon className="w-4 h-4 text-violet-700" />
+          )}
+          <span>Dark mode</span>
         </span>
         <span
           className={cn(
-            "relative w-7 h-4 rounded-full transition-colors flex-shrink-0",
-            isDark ? "bg-sidebar-primary" : "bg-sidebar-foreground/20",
+            "relative w-9 h-5 rounded-full transition-colors flex-shrink-0 shadow-inner",
+            isDark ? "bg-violet-600" : "bg-sidebar-foreground/20",
           )}
         >
           <span
             className={cn(
-              "absolute top-0.5 w-3 h-3 rounded-full bg-white transition-transform",
-              isDark ? "translate-x-3.5" : "translate-x-0.5",
+              "absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-transform",
+              isDark ? "translate-x-[1.125rem]" : "translate-x-0.5",
             )}
           />
         </span>

@@ -216,7 +216,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             dashboard header. */}
         <Link
           href="/"
-          className="flex items-center gap-3 px-4 pt-5 pb-4 hover:opacity-80 transition-opacity"
+          className="flex items-center gap-3 px-4 pt-5 pb-3 hover:opacity-80 transition-opacity"
           aria-label="PolicyPilot home"
         >
           <Logo size={36} />
@@ -225,7 +225,14 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </span>
         </Link>
 
-        <nav className="flex-1 px-2 pt-1 space-y-0.5">
+        {/* Dark mode toggle — sits between the brand and the nav, with
+            its own subtle divider so it reads as a top-level control
+            rather than another nav item. */}
+        <div className="px-2 pb-2 border-b border-sidebar-border/60">
+          <ThemeToggle variant="sidebar" />
+        </div>
+
+        <nav className="flex-1 px-2 pt-2 space-y-0.5">
           {/* Time Clock — pinned above Dashboard, never draggable.
               Notification bell sits inline on the right side of this row. */}
           {(() => {
@@ -375,7 +382,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               </div>
             </div>
           )}
-          <ThemeToggle variant="sidebar" />
           <button
             onClick={() => signOut()}
             className="flex items-center gap-2 text-xs text-sidebar-foreground/50 hover:text-sidebar-foreground transition-colors w-full px-3 py-2"
