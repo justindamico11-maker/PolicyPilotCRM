@@ -1271,22 +1271,21 @@ export default function LeadDetail({
         // shouting. Square corners (rounded-sm) per UX request.
         const pillLabel = isAged ? "Aged Script" : "Fresh Script";
         return (
-          <div className="px-5 py-2 space-y-1">
-            <Label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide block">
+          <div className="px-5 py-2 flex items-center gap-2 flex-wrap">
+            <Label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide m-0">
               Script
             </Label>
-            <details className="group rounded-md border border-border bg-card overflow-hidden">
-              <summary className="cursor-pointer list-none flex items-center gap-2 px-3 py-2 text-sm font-medium text-foreground hover:bg-muted/60 transition-colors">
-                <FileText className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-                <span className="flex-1 truncate">
+            <details className="group inline-block">
+              <summary className="cursor-pointer list-none inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground transition-colors">
+                <span className="truncate max-w-[200px]">
                   {primaryGroup.items.length === 0
                     ? `No ${pillLabel.toLowerCase()} yet`
                     : primaryGroup.items[0].name}
                 </span>
-                <ChevronRight className="w-4 h-4 text-muted-foreground transition-transform group-open:rotate-90 flex-shrink-0" />
+                <ChevronRight className="w-3 h-3 transition-transform group-open:rotate-90 flex-shrink-0" />
               </summary>
               {primaryGroup.items.length > 0 && (
-                <div className="border-t border-border p-2">
+                <div className="mt-1.5 w-72 max-w-full">
                   {ScriptButton(primaryGroup.items[0])}
                 </div>
               )}
