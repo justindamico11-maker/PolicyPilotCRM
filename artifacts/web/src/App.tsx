@@ -220,7 +220,7 @@ function ProfileGate() {
           data-testid="lead-detail-backdrop"
         >
           <div
-            className="w-full max-w-2xl my-8 bg-card/95 backdrop-blur-xl border rounded-2xl shadow-2xl animate-in zoom-in-95 duration-150 overflow-hidden"
+            className="w-full max-w-2xl my-8 bg-card/70 backdrop-blur-xl border-2 border-violet-800 dark:border-violet-700 rounded-2xl shadow-2xl animate-in zoom-in-95 duration-150 overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <LeadDetail leadIdProp={leadId} embedded onClose={dismissLead} />

@@ -821,7 +821,7 @@ export default function LeadDetail({
            the page reads as one calm surface against the background.
            Sections are separated by hairline dividers — no colored
            borders or gradients. */}
-      <div className="rounded-2xl border border-border/80 bg-card shadow-md ring-1 ring-black/5 dark:ring-white/10 overflow-hidden mb-5 divide-y divide-border">
+      <div className="rounded-2xl border-2 border-violet-800 dark:border-violet-700 bg-card/60 shadow-md overflow-hidden mb-5">
 
         {/* Profile header */}
         <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-4">
