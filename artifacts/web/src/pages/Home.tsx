@@ -98,6 +98,17 @@ function Money({ n }: { n: number }) {
 }
 
 /**
+ * Per the agent's preference: numbers and dollar amounts on the
+ * dashboard render white by default, and only switch into their
+ * category color (blue, emerald, rose, red, etc.) once the value
+ * goes beyond zero. Keeps the dashboard visually calm at the start
+ * of a fresh period instead of glowing with a bunch of "$0"s.
+ */
+function numCls(n: number, color: string): string {
+  return n !== 0 ? color : "text-white";
+}
+
+/**
  * Monday-00:00 of the ISO week containing `d`. Mirrors the server's
  * `weekStartOf` so the lead-spend editor and the API agree on which
  * week a date belongs to (no off-by-one Sunday vs Monday surprises).
@@ -352,41 +363,45 @@ export default function HomePage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-0 divide-y sm:divide-y-0 sm:divide-x divide-border">
         <Tile
           label="Policies Delivered"
-          sub={<><span className="text-blue-700 dark:text-blue-400 font-semibold"><Money n={summary.soldPremium} /></span> premium</>}
+          sub={<><span className={cn("font-semibold", numCls(summary.soldPremium, "text-blue-700 dark:text-blue-400"))}><Money n={summary.soldPremium} /></span> premium</>}
           value={String(summary.soldCount)}
           accent="emerald"
           Icon={TrendingUp}
           loading={isLoading}
           testId="tile-sold"
           onClick={() => goToSalesBreakdown("sold")}
-          labelClassName="text-blue-700 dark:text-blue-400"
-          valueClassName="text-blue-700 dark:text-blue-400"
+          labelClassName={numCls(summary.soldCount, "text-blue-700 dark:text-blue-400")}
+          valueClassName={numCls(summary.soldCount, "text-blue-700 dark:text-blue-400")}
           bottomStats={[
             {
               label: "Close rate",
               value: summary.closeRate !== null
                 ? `${Math.round(summary.closeRate)}%`
                 : "0%",
+              n: Math.round(summary.closeRate ?? 0),
             },
           ]}
         />
         <Tile
           label="Cancellations"
-          sub={<><span className="text-rose-700 dark:text-rose-300 font-semibold"><Money n={summary.cancelledPremium} /></span> premium</>}
+          sub={<><span className={cn("font-semibold", numCls(summary.cancelledPremium, "text-rose-700 dark:text-rose-300"))}><Money n={summary.cancelledPremium} /></span> premium</>}
           value={String(summary.cancelledCount)}
           accent="rose"
           Icon={TrendingDown}
           loading={isLoading}
           testId="tile-cancelled"
           onClick={() => goToSalesBreakdown("cancelled")}
-          labelClassName="text-red-600 dark:text-red-400"
-          valueClassName="text-red-600 dark:text-red-400"
+          labelClassName={numCls(summary.cancelledCount, "text-red-600 dark:text-red-400")}
+          valueClassName={numCls(summary.cancelledCount, "text-red-600 dark:text-red-400")}
           bottomStats={[
             {
               label: "Cancel rate",
               value: (summary.soldCount + summary.cancelledCount) > 0
                 ? `${Math.round((summary.cancelledCount / (summary.soldCount + summary.cancelledCount)) * 100)}%`
                 : "0%",
+              n: (summary.soldCount + summary.cancelledCount) > 0
+                ? Math.round((summary.cancelledCount / (summary.soldCount + summary.cancelledCount)) * 100)
+                : 0,
             },
           ]}
         />
@@ -420,7 +435,10 @@ export default function HomePage() {
             </div>
           </div>
           <div
-            className="text-5xl md:text-6xl font-bold text-blue-700 dark:text-blue-400 tabular-nums tracking-tight"
+            className={cn(
+              "text-5xl md:text-6xl font-bold tabular-nums tracking-tight",
+              numCls(summary.netPremium, "text-blue-700 dark:text-blue-400"),
+            )}
             data-testid="tile-net-amount"
           >
             {isLoading ? "—" : <Money n={summary.netPremium} />}
@@ -434,7 +452,10 @@ export default function HomePage() {
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
                 Avg policy
               </div>
-              <div className="text-lg font-semibold tabular-nums text-yellow-500 dark:text-yellow-400 mt-1">
+              <div className={cn(
+                "text-lg font-semibold tabular-nums mt-1",
+                numCls(summary.avgPremium ?? 0, "text-yellow-500 dark:text-yellow-400"),
+              )}>
                 <Money n={summary.avgPremium ?? 0} />
               </div>
             </div>
@@ -497,7 +518,10 @@ export default function HomePage() {
               </span>
             </div>
             <div
-              className="text-5xl md:text-6xl font-bold text-emerald-600 dark:text-emerald-300 tabular-nums tracking-tight mt-2"
+              className={cn(
+                "text-5xl md:text-6xl font-bold tabular-nums tracking-tight mt-2",
+                numCls(summary.yourCut, "text-emerald-600 dark:text-emerald-300"),
+              )}
               data-testid="tile-cut-amount"
             >
               {isLoading ? "—" : <Money n={summary.yourCut} />}
@@ -508,7 +532,10 @@ export default function HomePage() {
                 <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
                   Annual premium
                 </div>
-                <div className="text-lg font-semibold tabular-nums text-blue-700 dark:text-blue-400 mt-1">
+                <div className={cn(
+                  "text-lg font-semibold tabular-nums mt-1",
+                  numCls(summary.netPremium, "text-blue-700 dark:text-blue-400"),
+                )}>
                   <Money n={summary.netPremium} />
                 </div>
               </div>
@@ -516,7 +543,10 @@ export default function HomePage() {
                 <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
                   × {summary.commissionPercent}%
                 </div>
-                <div className="text-lg font-semibold tabular-nums text-emerald-700 dark:text-emerald-300 mt-1">
+                <div className={cn(
+                  "text-lg font-semibold tabular-nums mt-1",
+                  numCls(summary.yourCut, "text-emerald-700 dark:text-emerald-300"),
+                )}>
                   <Money n={summary.yourCut} />
                 </div>
               </div>
@@ -618,7 +648,7 @@ export default function HomePage() {
             <Tile
               label="Override Earned"
               sub="From teammate sales"
-              value={<span className="text-violet-700 dark:text-violet-300"><Money n={summary.overrideEarned} /></span>}
+              value={<span className={numCls(summary.overrideEarned, "text-violet-700 dark:text-violet-300")}><Money n={summary.overrideEarned} /></span>}
               accent="violet"
               Icon={Banknote}
               loading={isLoading}
@@ -627,7 +657,7 @@ export default function HomePage() {
             <Tile
               label="Override (Sold)"
               sub={`${summary.overridesByTeammate.filter((o) => !o.cancelledAt).length} sales`}
-              value={<span className="text-emerald-700 dark:text-emerald-300"><Money n={summary.overrideSold} /></span>}
+              value={<span className={numCls(summary.overrideSold, "text-emerald-700 dark:text-emerald-300")}><Money n={summary.overrideSold} /></span>}
               accent="emerald"
               Icon={TrendingUp}
               loading={isLoading}
@@ -636,7 +666,7 @@ export default function HomePage() {
             <Tile
               label="Override (Clawed Back)"
               sub="From cancellations"
-              value={<span className="text-rose-700 dark:text-rose-300"><Money n={summary.overrideCancelled} /></span>}
+              value={<span className={numCls(summary.overrideCancelled, "text-rose-700 dark:text-rose-300")}><Money n={summary.overrideCancelled} /></span>}
               accent="rose"
               Icon={TrendingDown}
               loading={isLoading}
@@ -1106,7 +1136,10 @@ function OutreachCallsCard({
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-2">
           <div className="flex items-baseline gap-2 pl-2">
             <span className="text-[11px] uppercase tracking-wide text-muted-foreground">Book Rate</span>
-            <span className="text-lg font-bold text-violet-700 dark:text-violet-400 tabular-nums leading-tight">
+            <span className={cn(
+              "text-lg font-bold tabular-nums leading-tight",
+              numCls(Math.round(apptSetRate ?? 0), "text-violet-700 dark:text-violet-400"),
+            )}>
               {`${Math.round(apptSetRate ?? 0)}%`}
             </span>
           </div>
@@ -1270,7 +1303,10 @@ function LeadSpendCard() {
             </div>
           ) : (
             <div
-              className="text-5xl md:text-6xl font-bold text-red-600 dark:text-red-400 tabular-nums mb-4 tracking-tight"
+              className={cn(
+                "text-5xl md:text-6xl font-bold tabular-nums mb-4 tracking-tight",
+                numCls(spend, "text-red-600 dark:text-red-400"),
+              )}
               data-testid="lead-spend-amount"
             >
               {isLoading ? "—" : <Money n={spend} />}
@@ -1281,7 +1317,10 @@ function LeadSpendCard() {
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
                 {manualLeadsCount !== null ? `Leads ${sub} (imported)` : `Leads added ${sub}`}
               </div>
-              <div className="text-2xl font-semibold tabular-nums text-foreground mt-1">
+              <div className={cn(
+                "text-2xl font-semibold tabular-nums mt-1",
+                numCls(leadsAdded, "text-foreground"),
+              )}>
                 {leadsAdded}
               </div>
             </div>
@@ -1289,7 +1328,10 @@ function LeadSpendCard() {
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
                 Cost per lead
               </div>
-              <div className="text-2xl font-semibold tabular-nums text-red-600 dark:text-red-400 mt-1">
+              <div className={cn(
+                "text-2xl font-semibold tabular-nums mt-1",
+                numCls(leadsAdded > 0 ? costPerLead : 0, "text-red-600 dark:text-red-400"),
+              )}>
                 <Money n={leadsAdded > 0 ? costPerLead : 0} />
               </div>
             </div>
@@ -1313,7 +1355,7 @@ function LeadSpendCard() {
           </DialogHeader>
 
           <div className="rounded-lg border bg-muted/30 p-4 space-y-2 text-sm">
-            <Row label={`Spend ${sub}`} value={<span className="text-red-600 dark:text-red-400"><Money n={spend} /></span>} bold />
+            <Row label={`Spend ${sub}`} value={<span className={numCls(spend, "text-red-600 dark:text-red-400")}><Money n={spend} /></span>} bold />
             <Row
               label={
                 manualLeadsCount !== null
@@ -1324,7 +1366,7 @@ function LeadSpendCard() {
             />
             <Row
               label="Cost per lead"
-              value={leadsAdded > 0 ? <span className="text-red-600 dark:text-red-400"><Money n={costPerLead} /></span> : "—"}
+              value={leadsAdded > 0 ? <span className={numCls(costPerLead, "text-red-600 dark:text-red-400")}><Money n={costPerLead} /></span> : "—"}
               bold
             />
           </div>
@@ -1333,7 +1375,7 @@ function LeadSpendCard() {
             <div className="font-medium text-foreground text-sm mb-1">
               Selected week ({fmtWeekRange(selectedWeek)})
             </div>
-            <Row label="Recorded spend" value={<span className="text-red-600 dark:text-red-400"><Money n={selectedWeekSpend} /></span>} />
+            <Row label="Recorded spend" value={<span className={numCls(selectedWeekSpend, "text-red-600 dark:text-red-400")}><Money n={selectedWeekSpend} /></span>} />
             <Row
               label="Recorded leads"
               value={
@@ -1489,7 +1531,10 @@ function Tile({
    *  read-only tiles still look static. */
   onClick?: () => void;
   /** Optional extra stats shown in small bordered rows at the bottom. */
-  bottomStats?: { label: string; value: React.ReactNode }[];
+  /** Optional numeric value `n` lets the bottom stat respect the
+   *  white-when-zero rule — when `n === 0` the value renders white,
+   *  otherwise it picks up the violet accent. */
+  bottomStats?: { label: string; value: React.ReactNode; n?: number }[];
   /** Optional color overrides for the label header and the big value. */
   labelClassName?: string;
   valueClassName?: string;
@@ -1536,7 +1581,10 @@ function Tile({
           {bottomStats.map((stat) => (
             <div key={stat.label} className="flex items-center gap-2">
               <span className="text-[11px] uppercase tracking-wide text-muted-foreground">{stat.label}</span>
-              <span className="text-lg font-bold tabular-nums text-violet-700 dark:text-violet-400 leading-tight">{stat.value}</span>
+              <span className={cn(
+                "text-lg font-bold tabular-nums leading-tight",
+                numCls(stat.n ?? 1, "text-violet-700 dark:text-violet-400"),
+              )}>{stat.value}</span>
             </div>
           ))}
         </div>
