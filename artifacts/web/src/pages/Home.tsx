@@ -413,7 +413,7 @@ export default function HomePage() {
               : `Sold premium ${windowSubLabel}.`}
           </p>
           <div
-            className="text-5xl md:text-6xl font-bold text-blue-700 dark:text-blue-300 tabular-nums tracking-tight"
+            className="text-5xl md:text-6xl font-bold text-blue-600 dark:text-blue-300 tabular-nums tracking-tight"
             data-testid="tile-net-amount"
           >
             {isLoading ? "—" : <Money n={summary.netPremium} />}
@@ -498,7 +498,7 @@ export default function HomePage() {
               </span>
             </div>
             <div
-              className="text-5xl md:text-6xl font-bold text-amber-700 dark:text-amber-300 tabular-nums tracking-tight mt-2"
+              className="text-5xl md:text-6xl font-bold text-amber-500 dark:text-amber-300 tabular-nums tracking-tight mt-2"
               data-testid="tile-cut-amount"
             >
               {isLoading ? "—" : <Money n={summary.yourCut} />}
