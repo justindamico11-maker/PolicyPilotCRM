@@ -286,7 +286,10 @@ export default function SalesBreakdownPage() {
       </div>
 
       {/* Lead list — the meat of the page. Each row is a Link to the
-          lead profile so the agent can drill straight in. */}
+          lead profile so the agent can drill straight in. When there's
+          nothing to show we hide the whole card so there's no awkward
+          empty box at the bottom of the modal. */}
+      {!isLoading && filtered.length === 0 ? null : (
       <div className="bg-card border rounded-xl p-5">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-sm font-semibold text-foreground">
@@ -298,10 +301,6 @@ export default function SalesBreakdownPage() {
         {isLoading ? (
           <div className="py-12 text-center text-sm text-muted-foreground">
             Loading…
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="py-12 text-center text-sm text-muted-foreground">
-            No matching leads in {windowLabel}.
           </div>
         ) : (
           <ul className="divide-y" data-testid="sales-breakdown-list">
@@ -403,6 +402,7 @@ export default function SalesBreakdownPage() {
           </ul>
         )}
       </div>
+      )}
       </div>
     </div>
   );
