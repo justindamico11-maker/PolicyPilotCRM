@@ -163,7 +163,7 @@ function Section({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className="bg-card border rounded-xl mb-4 overflow-hidden">
+    <div className="bg-card rounded-xl mb-4 overflow-hidden">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}

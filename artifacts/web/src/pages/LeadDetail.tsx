@@ -2051,7 +2051,7 @@ export default function LeadDetail({
 
       {/* Appointments */}
       {appts.length > 0 && (
-        <div className="bg-card border rounded-xl p-4 mb-4">
+        <div className="bg-card rounded-xl p-4 mb-4">
           <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Appointments</h3>
           {appts.map(a => (
             <div key={a.id} className="text-sm border-l-2 border-primary pl-3 mb-2">
