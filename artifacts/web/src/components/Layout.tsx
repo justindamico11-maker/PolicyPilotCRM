@@ -84,11 +84,12 @@ function LeadOverlayDialog() {
   const { leadId, closeLead } = useLeadOverlay();
   return (
     <Dialog open={!!leadId} onOpenChange={(o) => { if (!o) closeLead(); }}>
-      {/* Width matches the lead profile page (max-w-2xl + page
-          padding) so opening a lead from the search bar looks
-          identical to opening it from the Pipeline. */}
+      {/* Mirrors the Pipeline → lead profile page: same muted page
+          background, same max-w-2xl content column. The dialog itself
+          is sized a touch wider so the muted area extends around the
+          content card the way the full page does. */}
       <DialogContent
-        className="max-w-3xl w-[95vw] max-h-[92vh] overflow-y-auto p-0 gap-0 bg-muted/40 dark:bg-background"
+        className="max-w-3xl w-[95vw] max-h-[92vh] overflow-y-auto p-0 gap-0 bg-muted/40 dark:bg-background border-0"
         data-testid="lead-overlay-dialog"
       >
         {/* Visually hidden title for a11y — LeadDetail renders its own

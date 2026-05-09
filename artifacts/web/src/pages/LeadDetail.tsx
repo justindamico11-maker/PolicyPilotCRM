@@ -814,7 +814,12 @@ export default function LeadDetail({
 
 
   return (
-    <div className="min-h-screen bg-muted/40 dark:bg-background -mx-4 -my-4 sm:-mx-6 sm:-my-6 px-4 sm:px-6 py-6"><div className="max-w-2xl mx-auto">
+    <div className={cn(
+      "bg-muted/40 dark:bg-background",
+      embedded
+        ? "px-4 sm:px-6 py-6"
+        : "min-h-screen -mx-4 -my-4 sm:-mx-6 sm:-my-6 px-4 sm:px-6 py-6",
+    )}><div className="max-w-2xl mx-auto">
       {/* Back — hidden when this view is rendered inside the global
           search overlay, since the dialog already provides its own
           dismiss control and there's no underlying route to return to. */}
