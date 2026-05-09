@@ -84,10 +84,9 @@ export default function NotificationBell() {
         aria-label={hasUnread ? `${unreadCount} unread notifications` : "Notifications"}
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          "relative w-9 h-9 rounded-lg flex items-center justify-center transition-colors border",
-          "bg-violet-500/10 border-violet-500/40 text-violet-600 dark:text-violet-300",
-          "hover:bg-violet-500/20 hover:border-violet-500/60",
-          open && "bg-violet-500/20 border-violet-500/60",
+          "relative w-7 h-7 rounded-md flex items-center justify-center transition-colors",
+          "text-sidebar-foreground/55 hover:text-sidebar-foreground hover:bg-sidebar-accent/60",
+          open && "text-sidebar-foreground bg-sidebar-accent/60",
         )}
       >
         <Bell className="w-4 h-4" />

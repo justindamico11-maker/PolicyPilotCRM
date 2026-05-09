@@ -214,11 +214,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             dashboard header. */}
         <Link
           href="/"
-          className="flex items-center gap-2.5 px-4 pt-5 pb-4 hover:opacity-80 transition-opacity"
+          className="flex items-center gap-3 px-4 pt-5 pb-4 hover:opacity-80 transition-opacity"
           aria-label="PolicyPilot home"
         >
-          <Logo size={28} />
-          <span className="text-lg font-bold tracking-tight text-sidebar-foreground">
+          <Logo size={36} />
+          <span className="text-2xl font-bold tracking-tight text-sidebar-foreground">
             PolicyPilot
           </span>
         </Link>
