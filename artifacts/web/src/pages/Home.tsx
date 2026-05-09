@@ -352,7 +352,7 @@ export default function HomePage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-0 divide-y sm:divide-y-0 sm:divide-x divide-border">
         <Tile
           label="Policies Delivered"
-          sub={<><span className="text-emerald-700 dark:text-emerald-300 font-semibold"><Money n={summary.soldPremium} /></span> premium</>}
+          sub={<><span className="text-blue-700 dark:text-blue-400 font-semibold"><Money n={summary.soldPremium} /></span> premium</>}
           value={String(summary.soldCount)}
           accent="emerald"
           Icon={TrendingUp}
