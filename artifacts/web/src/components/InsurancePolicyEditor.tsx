@@ -933,6 +933,44 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
         <SaveButton keys={FIELDS.policy} />
       </Section>
 
+      {/* Health & Medical */}
+      <Section
+        title="Health & Medical"
+        icon={Stethoscope}
+        filledCount={filledCount(FIELDS.health)}
+        totalCount={FIELDS.health.length}
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Field label="Height">{textInput("height", `e.g., 5'10"`)}</Field>
+          <Field label="Weight (lbs)">{textInput("weight", "e.g., 175")}</Field>
+          <Field label="Tobacco Use">
+            {selectField("tobaccoUse", ["Never", "Former (>12 mo)", "Former (<12 mo)", "Current"])}
+          </Field>
+          <Field label="Last Physical Date">{dateInput("lastPhysicalDate")}</Field>
+          <Field label="Doctor Name">{textInput("doctorName")}</Field>
+          <Field label="Doctor Phone">{textInput("doctorPhone", "+1 555 000 0000")}</Field>
+        </div>
+        <div className="mt-4">
+          <Label className="text-xs text-muted-foreground mb-2 block">Diagnosed Conditions</Label>
+          <MedicalConditionsList leadId={leadId} />
+        </div>
+        <div className="grid grid-cols-1 gap-3 mt-4">
+          <Field label="Additional Medical Notes">
+            {textArea("medicalConditions", "Any other relevant health details…")}
+          </Field>
+          <Field label="Current Medications">
+            {textArea("medications", "Name, dosage, frequency")}
+          </Field>
+          <Field label="Prior Surgeries / Hospitalizations">
+            {textArea("priorSurgeries", "Type, year")}
+          </Field>
+          <Field label="Family Medical History">
+            {textArea("familyMedicalHistory", "Heart disease, cancer, stroke, etc. — relation and age of onset")}
+          </Field>
+        </div>
+        <SaveButton keys={FIELDS.health} />
+      </Section>
+
       {/* Beneficiary */}
       <Section
         title="Beneficiary"
@@ -991,44 +1029,6 @@ export default function InsurancePolicyEditor({ lead }: { lead: AnyRecord }) {
           </Field>
         </div>
         <SaveButton keys={FIELDS.driversLicense} />
-      </Section>
-
-      {/* Health & Medical */}
-      <Section
-        title="Health & Medical"
-        icon={Stethoscope}
-        filledCount={filledCount(FIELDS.health)}
-        totalCount={FIELDS.health.length}
-      >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="Height">{textInput("height", `e.g., 5'10"`)}</Field>
-          <Field label="Weight (lbs)">{textInput("weight", "e.g., 175")}</Field>
-          <Field label="Tobacco Use">
-            {selectField("tobaccoUse", ["Never", "Former (>12 mo)", "Former (<12 mo)", "Current"])}
-          </Field>
-          <Field label="Last Physical Date">{dateInput("lastPhysicalDate")}</Field>
-          <Field label="Doctor Name">{textInput("doctorName")}</Field>
-          <Field label="Doctor Phone">{textInput("doctorPhone", "+1 555 000 0000")}</Field>
-        </div>
-        <div className="mt-4">
-          <Label className="text-xs text-muted-foreground mb-2 block">Diagnosed Conditions</Label>
-          <MedicalConditionsList leadId={leadId} />
-        </div>
-        <div className="grid grid-cols-1 gap-3 mt-4">
-          <Field label="Additional Medical Notes">
-            {textArea("medicalConditions", "Any other relevant health details…")}
-          </Field>
-          <Field label="Current Medications">
-            {textArea("medications", "Name, dosage, frequency")}
-          </Field>
-          <Field label="Prior Surgeries / Hospitalizations">
-            {textArea("priorSurgeries", "Type, year")}
-          </Field>
-          <Field label="Family Medical History">
-            {textArea("familyMedicalHistory", "Heart disease, cancer, stroke, etc. — relation and age of onset")}
-          </Field>
-        </div>
-        <SaveButton keys={FIELDS.health} />
       </Section>
     </>
   );
