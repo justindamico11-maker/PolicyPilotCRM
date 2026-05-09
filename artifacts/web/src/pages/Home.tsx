@@ -627,14 +627,82 @@ export default function HomePage() {
                   Your Commission
                 </h2>
               </div>
-              <span className="inline-flex items-baseline gap-1 px-2 py-1 rounded-md bg-violet-100 text-violet-800 border border-violet-200 dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-500/30">
-                <span className="text-base font-bold tabular-nums leading-none">
-                  {summary.commissionPercent}%
+              {/* Commission rate badge — doubles as the edit affordance.
+                  Hover/focus highlights it; click swaps the badge for an
+                  inline input + save/cancel right in place. No separate
+                  pencil button needed. All handlers stopPropagation so
+                  clicks here don't open the breakdown dialog behind. */}
+              {editingPct ? (
+                <span
+                  className="inline-flex items-center gap-1"
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => e.stopPropagation()}
+                >
+                  <div className="relative w-20">
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step={0.5}
+                      value={pctDraft}
+                      onChange={(e) => setPctDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") { e.preventDefault(); savePct(); }
+                        if (e.key === "Escape") {
+                          e.preventDefault();
+                          setEditingPct(false);
+                          setPctDraft(String(profile?.commissionPercent ?? 0));
+                        }
+                      }}
+                      disabled={savingPct}
+                      className="pr-6 h-7 text-sm"
+                      data-testid="commission-input"
+                      autoFocus
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                    <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none">
+                      %
+                    </span>
+                  </div>
+                  <Button
+                    size="icon"
+                    className="h-7 w-7"
+                    onClick={(e) => { e.stopPropagation(); savePct(); }}
+                    disabled={savingPct}
+                    data-testid="commission-save"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="outline"
+                    className="h-7 w-7"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setEditingPct(false);
+                      setPctDraft(String(profile?.commissionPercent ?? 0));
+                    }}
+                    disabled={savingPct}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </Button>
                 </span>
-                <span className="text-[10px] uppercase tracking-wide font-medium opacity-80">
-                  rate
-                </span>
-              </span>
+              ) : (
+                <button
+                  type="button"
+                  aria-label="Edit commission rate"
+                  data-testid="commission-edit"
+                  onClick={(e) => { e.stopPropagation(); setEditingPct(true); }}
+                  className="inline-flex items-baseline gap-1 px-2 py-1 rounded-md bg-violet-100 text-violet-800 border border-violet-200 dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-500/30 hover:bg-violet-200 hover:border-violet-300 dark:hover:bg-violet-500/25 dark:hover:border-violet-500/60 transition-colors cursor-pointer"
+                >
+                  <span className="text-base font-bold tabular-nums leading-none">
+                    {summary.commissionPercent}%
+                  </span>
+                  <span className="text-[10px] uppercase tracking-wide font-medium opacity-80">
+                    rate
+                  </span>
+                </button>
+              )}
             </div>
             <div
               className={cn(
@@ -671,70 +739,6 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Inline commission editor — pencil icon (no text) parked
-                bottom-right of the tile. Expands to a small inline
-                input + save/cancel when clicked. All handlers
-                stopPropagation so clicks here don't open the
-                breakdown dialog behind the tile. */}
-            <div
-              className="mt-3 flex items-center justify-end gap-2"
-              onClick={(e) => e.stopPropagation()}
-              onKeyDown={(e) => e.stopPropagation()}
-            >
-              {editingPct ? (
-                <>
-                  <div className="relative w-20">
-                    <Input
-                      type="number"
-                      min={0}
-                      max={100}
-                      step={0.5}
-                      value={pctDraft}
-                      onChange={(e) => setPctDraft(e.target.value)}
-                      disabled={savingPct}
-                      className="pr-6 h-7 text-sm"
-                      data-testid="commission-input"
-                      onClick={(e) => e.stopPropagation()}
-                    />
-                    <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none">
-                      %
-                    </span>
-                  </div>
-                  <Button
-                    size="icon"
-                    className="h-7 w-7"
-                    onClick={(e) => { e.stopPropagation(); savePct(); }}
-                    disabled={savingPct}
-                    data-testid="commission-save"
-                  >
-                    <Check className="w-3.5 h-3.5" />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="outline"
-                    className="h-7 w-7"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setEditingPct(false);
-                      setPctDraft(String(profile?.commissionPercent ?? 0));
-                    }}
-                    disabled={savingPct}
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </Button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  aria-label="Edit commission rate"
-                  className="inline-flex items-center justify-center w-8 h-8 rounded-md border border-violet-500/40 bg-violet-500/15 text-violet-600 dark:text-violet-300 hover:bg-violet-500/25 hover:border-violet-500/60 transition-colors"
-                  onClick={(e) => { e.stopPropagation(); setEditingPct(true); }}
-                  data-testid="commission-edit"
-                >
-                  <Pencil className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
         </div>
       </div>
 
