@@ -176,8 +176,18 @@ export default function SalesBreakdownPage() {
 
   const headlineValue: React.ReactNode = (() => {
     if (!dashboard) return "—";
-    if (tile === "sold") return String(dashboard.soldCount);
-    if (tile === "cancelled") return String(dashboard.cancelledCount);
+    if (tile === "sold")
+      return (
+        <span className="text-blue-700 dark:text-blue-400">
+          {dashboard.soldCount}
+        </span>
+      );
+    if (tile === "cancelled")
+      return (
+        <span className="text-red-600 dark:text-red-400">
+          {dashboard.cancelledCount}
+        </span>
+      );
     if (tile === "net")
       return (
         <span className="text-violet-700 dark:text-violet-400">
@@ -195,7 +205,7 @@ export default function SalesBreakdownPage() {
     if (tile === "sold")
       return dashboard ? (
         <>
-          <span className="text-emerald-700 dark:text-emerald-300 font-semibold">
+          <span className="text-blue-700 dark:text-blue-400 font-semibold">
             <Money n={dashboard.soldPremium} />
           </span>{" "}
           premium
@@ -204,7 +214,7 @@ export default function SalesBreakdownPage() {
     if (tile === "cancelled")
       return dashboard ? (
         <>
-          <span className="text-rose-700 dark:text-rose-300 font-semibold">
+          <span className="text-red-600 dark:text-red-400 font-semibold">
             <Money n={dashboard.cancelledPremium} />
           </span>{" "}
           clawed back
