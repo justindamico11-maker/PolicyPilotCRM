@@ -359,6 +359,8 @@ export default function HomePage() {
           loading={isLoading}
           testId="tile-sold"
           onClick={() => goToSalesBreakdown("sold")}
+          labelClassName="text-emerald-600 dark:text-emerald-300"
+          valueClassName="text-emerald-600 dark:text-emerald-300"
           bottomStats={[
             {
               label: "Close rate",
@@ -1483,6 +1485,8 @@ function Tile({
   testId,
   onClick,
   bottomStats,
+  labelClassName,
+  valueClassName,
 }: {
   label: string;
   sub: React.ReactNode;
@@ -1497,6 +1501,9 @@ function Tile({
   onClick?: () => void;
   /** Optional extra stats shown in small bordered rows at the bottom. */
   bottomStats?: { label: string; value: React.ReactNode }[];
+  /** Optional color overrides for the label header and the big value. */
+  labelClassName?: string;
+  valueClassName?: string;
 }) {
   const accentClass = {
     emerald: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
@@ -1519,7 +1526,7 @@ function Tile({
         : {})}
     >
       <div className="flex items-center justify-between">
-        <span className="text-sm font-semibold text-foreground">
+        <span className={cn("text-sm font-semibold text-foreground", labelClassName)}>
           {label}
         </span>
         <div
@@ -1531,7 +1538,7 @@ function Tile({
           <Icon className="w-4 h-4" />
         </div>
       </div>
-      <div className="mt-3 text-5xl md:text-6xl font-bold text-foreground tabular-nums tracking-tight">
+      <div className={cn("mt-3 text-5xl md:text-6xl font-bold text-foreground tabular-nums tracking-tight", valueClassName)}>
         {loading ? "—" : value}
       </div>
       <div className="text-xs text-muted-foreground mt-0.5">{sub}</div>
