@@ -90,6 +90,9 @@ function LeadOverlayDialog() {
           the lead profile (no dark backdrop). Centered popup sized to
           match the Pipeline → lead profile content column. */}
       <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay
+          className="fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
+        />
         <DialogPrimitive.Content
           data-testid="lead-overlay-dialog"
           className={cn(
