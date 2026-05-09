@@ -16,6 +16,7 @@ import {
   Bookmark,
   Clock,
   Download,
+  History as HistoryIcon,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
@@ -49,6 +50,7 @@ const REORDERABLE = [
   { href: "/team", label: "Team", icon: UsersRound },
   { href: "/links", label: "Links", icon: Bookmark },
   { href: "/export", label: "Export Data", icon: Download },
+  { href: "/history", label: "History", icon: HistoryIcon },
   { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
 type NavItem = (typeof REORDERABLE)[number];

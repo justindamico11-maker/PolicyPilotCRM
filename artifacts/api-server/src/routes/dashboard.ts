@@ -300,6 +300,148 @@ router.get("/dashboard/sales", async (req, res) => {
   }
 });
 
+/**
+ * GET /api/dashboard/history
+ *
+ * Returns rolling weekly + monthly history of premium and commission
+ * across every lead the user can see, so the History page can show
+ * (and let the user download as CSV) every past period at a glance.
+ *
+ * Notes:
+ *   - Weeks are Monday 00:00 → next-Monday 00:00, matching the rest
+ *     of the dashboard's "this week" tile.
+ *   - Commission is computed using the user's *current* commissionPercent
+ *     applied to each historical net-premium row. We do not store the
+ *     historical commission rate at the time of sale, so this is the
+ *     best we can do without a schema change.
+ *   - A row is emitted for every week/month that had any activity
+ *     (a sale or a cancellation), sorted most-recent first.
+ */
+router.get("/dashboard/history", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    const visibleIds = await getVisibleUserIds(userId);
+    const profile = await upsertUserFromClerk(userId);
+    const commissionPercent = profile.commissionPercent;
+
+    const rows = await db
+      .select({
+        annualPremiumCents: leads.annualPremiumCents,
+        soldAt: leads.soldAt,
+        cancelledAt: leads.cancelledAt,
+      })
+      .from(leads)
+      .where(
+        and(
+          isNotNull(leads.userId),
+          inArray(leads.userId, visibleIds),
+          or(isNotNull(leads.soldAt), isNotNull(leads.cancelledAt)),
+        ),
+      );
+
+    type Bucket = {
+      key: string;
+      start: Date;
+      end: Date;
+      soldCount: number;
+      cancelledCount: number;
+      soldPremiumCents: number;
+      cancelledPremiumCents: number;
+    };
+    const weekBuckets = new Map<string, Bucket>();
+    const monthBuckets = new Map<string, Bucket>();
+
+    function weekStart(d: Date): Date {
+      const start = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      const day = start.getDay();
+      const offset = day === 0 ? 6 : day - 1;
+      start.setDate(start.getDate() - offset);
+      return start;
+    }
+    function weekKeyOf(d: Date): { key: string; start: Date; end: Date } {
+      const start = weekStart(d);
+      const end = new Date(start);
+      end.setDate(end.getDate() + 7);
+      const key = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`;
+      return { key, start, end };
+    }
+    function monthKeyOf(d: Date): { key: string; start: Date; end: Date } {
+      const start = new Date(d.getFullYear(), d.getMonth(), 1);
+      const end = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+      const key = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}`;
+      return { key, start, end };
+    }
+
+    function bump(
+      map: Map<string, Bucket>,
+      info: { key: string; start: Date; end: Date },
+      kind: "sold" | "cancelled",
+      cents: number,
+    ) {
+      let b = map.get(info.key);
+      if (!b) {
+        b = {
+          key: info.key,
+          start: info.start,
+          end: info.end,
+          soldCount: 0,
+          cancelledCount: 0,
+          soldPremiumCents: 0,
+          cancelledPremiumCents: 0,
+        };
+        map.set(info.key, b);
+      }
+      if (kind === "sold") {
+        b.soldCount += 1;
+        b.soldPremiumCents += cents;
+      } else {
+        b.cancelledCount += 1;
+        b.cancelledPremiumCents += cents;
+      }
+    }
+
+    for (const r of rows) {
+      const cents = r.annualPremiumCents ?? 0;
+      if (r.soldAt) {
+        bump(weekBuckets, weekKeyOf(r.soldAt), "sold", cents);
+        bump(monthBuckets, monthKeyOf(r.soldAt), "sold", cents);
+      }
+      if (r.cancelledAt) {
+        bump(weekBuckets, weekKeyOf(r.cancelledAt), "cancelled", cents);
+        bump(monthBuckets, monthKeyOf(r.cancelledAt), "cancelled", cents);
+      }
+    }
+
+    function shape(b: Bucket) {
+      const netPremium = (b.soldPremiumCents - b.cancelledPremiumCents) / 100;
+      const yourCut = (netPremium * commissionPercent) / 100;
+      return {
+        key: b.key,
+        start: b.start.toISOString(),
+        end: b.end.toISOString(),
+        soldCount: b.soldCount,
+        cancelledCount: b.cancelledCount,
+        soldPremium: b.soldPremiumCents / 100,
+        cancelledPremium: b.cancelledPremiumCents / 100,
+        netPremium,
+        yourCut,
+      };
+    }
+
+    const weeks = Array.from(weekBuckets.values())
+      .sort((a, b) => (a.start < b.start ? 1 : -1))
+      .map(shape);
+    const months = Array.from(monthBuckets.values())
+      .sort((a, b) => (a.start < b.start ? 1 : -1))
+      .map(shape);
+
+    res.json({ commissionPercent, weeks, months });
+  } catch (err) {
+    req.log.error({ err }, "Failed to load history");
+    res.status(500).json({ error: "Failed to load history" });
+  }
+});
+
 // Mark `users` / `getUserEmail` as referenced for the linter.
 void users;
 void getUserEmail;
