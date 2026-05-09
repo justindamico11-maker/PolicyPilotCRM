@@ -1199,10 +1199,10 @@ export default function LeadDetail({
           <Button
             variant="outline"
             onClick={() => setSmsOpen(true)}
-            className="flex-1 hover:bg-green-600 hover:text-white hover:border-green-600 dark:hover:bg-green-600 dark:hover:border-green-600 [&:hover_svg]:text-white"
+            className="flex-1 hover:bg-blue-600 hover:text-white hover:border-blue-600 dark:hover:bg-blue-600 dark:hover:border-blue-600 [&:hover_svg]:text-white"
             disabled={!!draft}
           >
-            <MessageSquare className="w-4 h-4 mr-2 text-green-600 dark:text-green-400" />
+            <MessageSquare className="w-4 h-4 mr-2 text-blue-600 dark:text-blue-400" />
             SMS
           </Button>
           <Button
