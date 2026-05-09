@@ -1284,7 +1284,7 @@ export default function LeadDetail({
         {/* Note composer — sits inside its own bordered surface so the
             agent can clearly see "this is where I type a note." */}
         <div className="rounded-lg border border-border bg-muted/30 p-2.5 mb-3">
-          <div className="flex items-center gap-1 mb-1.5">
+          <div className="flex items-center justify-between gap-1 mb-1.5 pr-1">
             <Label className="text-xs font-bold text-foreground flex items-center gap-1 m-0">
               <StickyNote className="w-3 h-3" />
               Add a note
