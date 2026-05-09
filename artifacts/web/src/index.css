@@ -126,14 +126,17 @@
 }
 
 .dark {
-  /* Modern dark theme — deep slate canvas, soft indigo accent */
-  --background: 222 22% 8%;            /* near-black slate */
+  /* Modern dark theme — pure-black canvas with floating cards.
+     Cards share the canvas background so they don't read as raised
+     panels — the only thing that separates them is a hairline border
+     and the indigo hover state. */
+  --background: 0 0% 3%;               /* near-black, matches main */
   --foreground: 220 13% 92%;
   --border: 222 18% 18%;
   --input: 222 18% 18%;
   --ring: 239 84% 67%;
 
-  --card: 222 22% 11%;
+  --card: 0 0% 3%;                     /* same as background — floats */
   --card-foreground: 220 13% 92%;
   --card-border: 222 18% 18%;
 
