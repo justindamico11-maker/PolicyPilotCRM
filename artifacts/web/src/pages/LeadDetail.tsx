@@ -1089,7 +1089,18 @@ export default function LeadDetail({
                 : "";
             })();
 
-          if (!stateAbbr && age == null && !carrier && !premium) return null;
+          // Application date — format ISO/parsable date as "Mon D, YYYY";
+          // fall back to the raw string for free-text imports.
+          const appDateRaw = (lead as { applicationDate?: string | null }).applicationDate?.trim() ?? "";
+          let appDateLabel = "";
+          if (appDateRaw) {
+            const d = new Date(appDateRaw);
+            appDateLabel = !Number.isNaN(d.getTime())
+              ? d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })
+              : appDateRaw;
+          }
+
+          if (!stateAbbr && age == null && !carrier && !premium && !appDateLabel) return null;
 
           return (
             <div
@@ -1124,6 +1135,15 @@ export default function LeadDetail({
                 >
                   {premium}
                   <span className="text-muted-foreground font-normal">/yr</span>
+                </div>
+              )}
+              {appDateLabel && (
+                <div
+                  className="text-violet-700 dark:text-violet-300 font-semibold"
+                  data-testid="lead-quickinfo-appdate"
+                >
+                  <span className="text-muted-foreground font-normal">Applied </span>
+                  {appDateLabel}
                 </div>
               )}
             </div>
