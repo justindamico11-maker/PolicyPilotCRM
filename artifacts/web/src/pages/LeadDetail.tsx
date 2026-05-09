@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import InsurancePolicyEditor from "@/components/InsurancePolicyEditor";
 import CallScriptPicker from "@/components/CallScriptPicker";
@@ -2212,9 +2214,24 @@ export default function LeadDetail({
           follow-up reminder picker) so the agent can see the whole month
           at once instead of opening a tiny date popover. */}
       <Dialog open={apptOpen} onOpenChange={setApptOpen}>
-        <DialogContent className="sm:max-w-md p-4 max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Schedule Appointment</DialogTitle></DialogHeader>
-          <div className="space-y-3">
+        {/* Custom no-overlay portal so the lead profile stays visible
+            behind the scheduler. Narrower max width + tighter padding
+            so the dialog doesn't dominate the screen. */}
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Content
+            className={cn(
+              "fixed left-[50%] top-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] sm:max-w-xs translate-x-[-50%] translate-y-[-50%] gap-3 border bg-background p-3 shadow-lg duration-200 sm:rounded-lg max-h-[90vh] overflow-y-auto",
+              "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+            )}
+          >
+            <DialogPrimitive.Close className="absolute right-3 top-3 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2">
+              <X className="h-4 w-4" />
+              <span className="sr-only">Close</span>
+            </DialogPrimitive.Close>
+            <DialogPrimitive.Title className="text-sm font-semibold">
+              Schedule Appointment
+            </DialogPrimitive.Title>
+          <div className="space-y-2">
             {/* Once a day is picked but no time yet, fade and lock the
                 calendar so the agent visually understands they're now
                 on the time step. Lifts the moment a time is chosen. */}
@@ -2283,12 +2300,13 @@ export default function LeadDetail({
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setApptOpen(false)}>Cancel</Button>
-            <Button onClick={scheduleAppt} disabled={apptMut.isPending || !apptDate || !agentPhone}>
+            <Button variant="outline" size="sm" onClick={() => setApptOpen(false)}>Cancel</Button>
+            <Button size="sm" onClick={scheduleAppt} disabled={apptMut.isPending || !apptDate || !agentPhone}>
               {apptMut.isPending ? "Scheduling..." : "Schedule"}
             </Button>
           </DialogFooter>
-        </DialogContent>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
       </Dialog>
 
       {/* Mark Sold / Cancelled — captures annual premium so the dashboard
