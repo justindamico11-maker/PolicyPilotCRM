@@ -1,12 +1,16 @@
 import { customFetch } from "@workspace/api-client-react";
 
+export type LeadTaskKind = "call" | "text" | "email" | "appointment";
+
 export type LeadTask = {
   id: string;
   userId: string;
   leadId: string;
   title: string;
+  kind: LeadTaskKind;
   dueAt: string;
   notifyMinutesBefore: number;
+  notifyUserIds: string[];
   notificationSent: boolean;
   completedAt: string | null;
   createdAt: string;
@@ -18,7 +22,13 @@ export function listLeadTasks(leadId: string): Promise<LeadTask[]> {
 
 export function createLeadTask(
   leadId: string,
-  data: { title: string; dueAt: string; notifyMinutesBefore?: number },
+  data: {
+    title: string;
+    dueAt: string;
+    notifyMinutesBefore?: number;
+    kind?: LeadTaskKind;
+    notifyUserIds?: string[];
+  },
 ): Promise<LeadTask> {
   return customFetch(`/api/leads/${leadId}/tasks`, {
     method: "POST",

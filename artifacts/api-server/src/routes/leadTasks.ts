@@ -53,6 +53,11 @@ router.post("/leads/:id/tasks", async (req, res) => {
     const notifyMinutesBefore = Number.isFinite(Number(req.body?.notifyMinutesBefore))
       ? Math.max(0, Math.min(10080, Math.trunc(Number(req.body.notifyMinutesBefore))))
       : 15;
+    const rawKind = String(req.body?.kind ?? "call").toLowerCase();
+    const kind = ["call", "text", "email", "appointment"].includes(rawKind) ? rawKind : "call";
+    const notifyUserIds = Array.isArray(req.body?.notifyUserIds)
+      ? req.body.notifyUserIds.filter((u: unknown): u is string => typeof u === "string" && u.length > 0).slice(0, 20)
+      : [];
     if (!title) {
       res.status(400).json({ error: "Title is required" });
       return;
@@ -80,8 +85,10 @@ router.post("/leads/:id/tasks", async (req, res) => {
         userId,
         leadId,
         title,
+        kind,
         dueAt,
         notifyMinutesBefore,
+        notifyUserIds,
       })
       .returning();
     res.json(serialize(row!));
@@ -215,15 +222,19 @@ async function checkTaskReminders(): Promise<void> {
         minutesUntil < 1440 ? `in ${Math.round(minutesUntil / 60)}h` :
         `on ${t.dueAt.toLocaleDateString()}`;
 
-      await createNotifications([
-        {
-          userId: t.userId,
+      // Always notify the task owner; fan out to any tagged teammates too.
+      // De-duplicate so the owner doesn't get two pings if they tagged
+      // themselves accidentally.
+      const recipientIds = Array.from(new Set<string>([t.userId, ...(t.notifyUserIds ?? [])]));
+      await createNotifications(
+        recipientIds.map((uid) => ({
+          userId: uid,
           type: "task_due" as const,
           leadId: t.leadId,
           title: `Follow-up due ${whenLabel}`,
           body: t.title,
-        },
-      ]);
+        })),
+      );
       await db
         .update(leadTasks)
         .set({ notificationSent: true })

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { BellRing, Check, Trash2, Clock } from "lucide-react";
+import { BellRing, Check, Trash2, Clock, Phone, MessageSquare, Mail, Calendar as CalendarIcon, Users } from "lucide-react";
 import {
   listLeadTasks,
   updateLeadTask,
@@ -102,12 +102,25 @@ export default function LeadFollowUpTasks({ leadId }: { leadId: string }) {
                 data-testid={`followup-complete-${t.id}`}
               />
               <div className="flex-1 min-w-0 flex items-center gap-2">
+                {(() => {
+                  const KindIcon =
+                    t.kind === "text" ? MessageSquare :
+                    t.kind === "email" ? Mail :
+                    t.kind === "appointment" ? CalendarIcon : Phone;
+                  return <KindIcon className="w-3 h-3 text-muted-foreground flex-shrink-0" />;
+                })()}
                 <span className="text-xs font-medium text-foreground truncate">{t.title}</span>
                 <span className="text-[11px] text-muted-foreground flex items-center gap-1 flex-shrink-0">
                   <Clock className="w-2.5 h-2.5" />
                   {formatDue(t.dueAt)}
                 </span>
                 <span className={`text-[11px] flex-shrink-0 ${toneClass}`}>· {rel.label}</span>
+                {t.notifyUserIds && t.notifyUserIds.length > 0 && (
+                  <span className="text-[10px] text-muted-foreground flex items-center gap-0.5 flex-shrink-0" title={`Also notifies ${t.notifyUserIds.length} teammate${t.notifyUserIds.length === 1 ? "" : "s"}`}>
+                    <Users className="w-2.5 h-2.5" />
+                    {t.notifyUserIds.length}
+                  </span>
+                )}
               </div>
               <button
                 type="button"

@@ -1,6 +1,17 @@
-import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CalendarPlus, BellRing, CalendarClock } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  CalendarPlus,
+  BellRing,
+  CalendarClock,
+  ChevronLeft,
+  Phone,
+  MessageSquare,
+  Mail,
+  Calendar as CalendarIcon,
+  X,
+} from "lucide-react";
+import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,9 +22,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Calendar } from "@/components/ui/calendar";
+import { TimePicker } from "@/components/DatePicker";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
-import { createLeadTask } from "@/lib/api-lead-tasks";
+import { createLeadTask, type LeadTaskKind } from "@/lib/api-lead-tasks";
+import { searchUsers, type UserProfile } from "@/lib/api-users";
 
 const NOTIFY_OPTIONS = [
   { value: "0", label: "At due time" },
@@ -25,16 +39,40 @@ const NOTIFY_OPTIONS = [
   { value: "1440", label: "1 day before" },
 ];
 
-function defaultDueLocal(): string {
+const KIND_OPTIONS: Array<{
+  value: LeadTaskKind;
+  label: string;
+  Icon: typeof Phone;
+}> = [
+  { value: "call", label: "Call", Icon: Phone },
+  { value: "text", label: "Text", Icon: MessageSquare },
+  { value: "email", label: "Email", Icon: Mail },
+  { value: "appointment", label: "Appt", Icon: CalendarIcon },
+];
+
+function defaultTime(): string {
   const d = new Date();
   d.setMinutes(d.getMinutes() + 60 - (d.getMinutes() % 30));
   d.setSeconds(0, 0);
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-type Mode = "menu" | "reminder";
+type Step = "menu" | "calendar" | "details";
 
+/**
+ * Calendar button next to the note composer. Opens a stepped popover:
+ *   Step 1 ("calendar"): pick a day, then a time.
+ *   Step 2 ("details"):  choose what kind of activity (Call / Text / Email
+ *                        / Appointment), set a title, pick when you want
+ *                        the reminder ping, and optionally tag teammates
+ *                        who should also be notified.
+ *
+ * The "Schedule appointment" shortcut from the original menu is preserved
+ * — it just bypasses the reminder flow and opens the standalone Schedule
+ * Appointment dialog the parent owns (so Google Calendar push, agent
+ * phone, meeting link, etc. all keep working).
+ */
 export default function LeadSchedulePopover({
   leadId,
   onOpenAppointment,
@@ -45,40 +83,79 @@ export default function LeadSchedulePopover({
   const qc = useQueryClient();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<Mode>("menu");
-  const [title, setTitle] = useState("");
-  const [dueLocal, setDueLocal] = useState(defaultDueLocal);
-  const [notifyMin, setNotifyMin] = useState("15");
+  const [step, setStep] = useState<Step>("menu");
 
-  const createMut = useMutation({
-    mutationFn: () =>
-      createLeadTask(leadId, {
-        title: title.trim(),
-        dueAt: new Date(dueLocal).toISOString(),
-        notifyMinutesBefore: Number(notifyMin),
-      }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["lead-tasks", leadId] });
-      setTitle("");
-      setDueLocal(defaultDueLocal());
-      setNotifyMin("15");
-      setMode("menu");
-      setOpen(false);
-      toast({ title: "Reminder set" });
-    },
-    onError: () => toast({ title: "Failed to create reminder", variant: "destructive" }),
+  // Day + time, picked across steps 1 and 2.
+  const [day, setDay] = useState<Date | undefined>(undefined);
+  const [time, setTime] = useState<string>(defaultTime);
+
+  // Step 3 form state.
+  const [kind, setKind] = useState<LeadTaskKind>("call");
+  const [title, setTitle] = useState("");
+  const [notifyMin, setNotifyMin] = useState("15");
+  const [tagged, setTagged] = useState<UserProfile[]>([]);
+  const [teamQuery, setTeamQuery] = useState("");
+
+  // Search teammates whenever the picker is open and the query changes.
+  const { data: teamSuggestions = [] } = useQuery<UserProfile[]>({
+    queryKey: ["task-notify-search", teamQuery],
+    queryFn: () => searchUsers(teamQuery),
+    enabled: step === "details",
+    staleTime: 10_000,
   });
 
-  const canSubmit = title.trim().length > 0 && dueLocal && !createMut.isPending;
+  // Reset everything when the popover closes so the next open starts clean.
+  useEffect(() => {
+    if (!open) {
+      setStep("menu");
+      setDay(undefined);
+      setTime(defaultTime());
+      setKind("call");
+      setTitle("");
+      setNotifyMin("15");
+      setTagged([]);
+      setTeamQuery("");
+    }
+  }, [open]);
+
+  const dueAt = (() => {
+    if (!day || !time) return null;
+    const [hh, mm] = time.split(":").map((n) => Number(n));
+    if (!Number.isFinite(hh) || !Number.isFinite(mm)) return null;
+    const d = new Date(day);
+    d.setHours(hh, mm, 0, 0);
+    return d;
+  })();
+
+  const createMut = useMutation({
+    mutationFn: () => {
+      if (!dueAt) throw new Error("Pick a date and time first");
+      return createLeadTask(leadId, {
+        title: title.trim(),
+        dueAt: dueAt.toISOString(),
+        notifyMinutesBefore: Number(notifyMin),
+        kind,
+        notifyUserIds: tagged.map((u) => u.id),
+      });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["lead-tasks", leadId] });
+      toast({
+        title: tagged.length > 0 ? `Reminder set · ${tagged.length} tagged` : "Reminder set",
+      });
+      setOpen(false);
+    },
+    onError: () => toast({ title: "Couldn't save reminder", variant: "destructive" }),
+  });
+
+  const canSave = !!dueAt && title.trim().length > 0 && !createMut.isPending;
+
+  // Filter suggestions to those not already tagged.
+  const taggedIds = new Set(tagged.map((u) => u.id));
+  const filteredSuggestions = teamSuggestions.filter((u) => !taggedIds.has(u.id));
 
   return (
-    <Popover
-      open={open}
-      onOpenChange={(o) => {
-        setOpen(o);
-        if (!o) setMode("menu");
-      }}
-    >
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -91,15 +168,15 @@ export default function LeadSchedulePopover({
           <CalendarPlus className="w-5 h-5" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-3">
-        {mode === "menu" && (
+      <PopoverContent align="end" className="w-[22rem] p-3">
+        {step === "menu" && (
           <div className="space-y-1">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground px-1 pb-1">
               Schedule
             </p>
             <button
               type="button"
-              onClick={() => setMode("reminder")}
+              onClick={() => setStep("calendar")}
               className="w-full flex items-start gap-3 rounded-md px-2 py-2 hover:bg-muted text-left"
               data-testid="button-mode-reminder"
             >
@@ -107,7 +184,7 @@ export default function LeadSchedulePopover({
               <div className="min-w-0">
                 <p className="text-sm font-medium text-foreground">Follow-up reminder</p>
                 <p className="text-[11px] text-muted-foreground">
-                  Get pinged in-app at the time you choose
+                  Pick a day &amp; time, then add details and tag teammates
                 </p>
               </div>
             </button>
@@ -131,16 +208,97 @@ export default function LeadSchedulePopover({
           </div>
         )}
 
-        {mode === "reminder" && (
-          <div className="space-y-2.5">
-            <div className="flex items-center gap-2">
-              <BellRing className="w-4 h-4 text-primary" />
-              <p className="text-sm font-semibold text-foreground">New reminder</p>
+        {step === "calendar" && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setStep("menu")}
+                className="h-7 px-2 text-xs"
+              >
+                <ChevronLeft className="w-3.5 h-3.5 mr-1" />
+                Back
+              </Button>
+              <p className="text-sm font-semibold text-foreground">Pick a day &amp; time</p>
+              <div className="w-12" />
             </div>
+            <div className="rounded-md border border-border">
+              <Calendar
+                mode="single"
+                selected={day}
+                onSelect={(d) => setDay(d ?? undefined)}
+                initialFocus
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <Label className="text-[11px] text-muted-foreground flex-shrink-0">Time</Label>
+              <div className="flex-1">
+                <TimePicker value={time} onChange={setTime} />
+              </div>
+            </div>
+            <div className="flex justify-between gap-2 pt-1">
+              <p className="text-[11px] text-muted-foreground self-center truncate">
+                {day && time ? `${format(day, "EEE, MMM d")} at ${time}` : "Select a day above"}
+              </p>
+              <Button
+                size="sm"
+                disabled={!day || !time}
+                onClick={() => setStep("details")}
+                data-testid="button-next-details"
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {step === "details" && (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setStep("calendar")}
+                className="h-7 px-2 text-xs"
+              >
+                <ChevronLeft className="w-3.5 h-3.5 mr-1" />
+                {dueAt ? format(dueAt, "MMM d, p") : "Back"}
+              </Button>
+              <p className="text-sm font-semibold text-foreground">Details</p>
+              <div className="w-12" />
+            </div>
+
+            {/* Activity kind chooser */}
             <div>
-              <Label className="text-[11px] text-muted-foreground mb-1 block">
-                What's the follow-up?
-              </Label>
+              <Label className="text-[11px] text-muted-foreground mb-1 block">Activity</Label>
+              <div className="grid grid-cols-4 gap-1">
+                {KIND_OPTIONS.map((opt) => {
+                  const active = kind === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setKind(opt.value)}
+                      data-testid={`kind-${opt.value}`}
+                      className={`flex flex-col items-center justify-center gap-0.5 rounded-md border px-1 py-1.5 text-[10px] font-medium transition-colors ${
+                        active
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-card text-foreground border-border hover:bg-muted"
+                      }`}
+                    >
+                      <opt.Icon className="w-3.5 h-3.5" />
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <Label className="text-[11px] text-muted-foreground mb-1 block">Title</Label>
               <Input
                 autoFocus
                 value={title}
@@ -149,39 +307,81 @@ export default function LeadSchedulePopover({
                 data-testid="input-followup-title"
               />
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <Label className="text-[11px] text-muted-foreground mb-1 block">When</Label>
-                <Input
-                  type="datetime-local"
-                  value={dueLocal}
-                  onChange={(e) => setDueLocal(e.target.value)}
-                  data-testid="input-followup-due"
-                />
-              </div>
-              <div>
-                <Label className="text-[11px] text-muted-foreground mb-1 block">Remind me</Label>
-                <Select value={notifyMin} onValueChange={setNotifyMin}>
-                  <SelectTrigger data-testid="select-followup-notify">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {NOTIFY_OPTIONS.map((o) => (
-                      <SelectItem key={o.value} value={o.value}>
-                        {o.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+
+            <div>
+              <Label className="text-[11px] text-muted-foreground mb-1 block">Remind me</Label>
+              <Select value={notifyMin} onValueChange={setNotifyMin}>
+                <SelectTrigger data-testid="select-followup-notify">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {NOTIFY_OPTIONS.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>
+                      {o.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
+
+            {/* Optional teammate fan-out */}
+            <div>
+              <Label className="text-[11px] text-muted-foreground mb-1 block">
+                Also notify teammates (optional)
+              </Label>
+              {tagged.length > 0 && (
+                <div className="flex flex-wrap gap-1 mb-1.5">
+                  {tagged.map((u) => (
+                    <span
+                      key={u.id}
+                      className="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary border border-primary/30 px-2 py-0.5 text-[11px] font-medium"
+                    >
+                      {u.displayName ?? u.firstName ?? "Teammate"}
+                      <button
+                        type="button"
+                        onClick={() => setTagged(tagged.filter((t) => t.id !== u.id))}
+                        className="hover:text-destructive"
+                        aria-label={`Remove ${u.displayName ?? "teammate"}`}
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+              <Input
+                value={teamQuery}
+                onChange={(e) => setTeamQuery(e.target.value)}
+                placeholder="Search teammates by name…"
+                data-testid="input-notify-search"
+              />
+              {teamQuery.trim().length > 0 && filteredSuggestions.length > 0 && (
+                <div className="mt-1 max-h-32 overflow-y-auto rounded-md border border-border bg-popover shadow-sm">
+                  {filteredSuggestions.slice(0, 6).map((u) => (
+                    <button
+                      key={u.id}
+                      type="button"
+                      onClick={() => {
+                        setTagged([...tagged, u]);
+                        setTeamQuery("");
+                      }}
+                      className="w-full text-left px-2 py-1 text-xs hover:bg-muted"
+                      data-testid={`add-notify-${u.id}`}
+                    >
+                      {u.displayName ?? `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() ?? u.id}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <div className="flex justify-between gap-2 pt-1">
-              <Button size="sm" variant="ghost" onClick={() => setMode("menu")}>
+              <Button size="sm" variant="ghost" onClick={() => setStep("calendar")}>
                 Back
               </Button>
               <Button
                 size="sm"
-                disabled={!canSubmit}
+                disabled={!canSave}
                 onClick={() => createMut.mutate()}
                 data-testid="button-save-followup"
               >
