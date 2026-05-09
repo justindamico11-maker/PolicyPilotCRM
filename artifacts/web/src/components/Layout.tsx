@@ -53,6 +53,27 @@ const REORDERABLE = [
 type NavItem = (typeof REORDERABLE)[number];
 const NAV_ORDER_KEY = "policypilot.nav.order.v2";
 
+// Each tab gets its own icon color so the agent can find a tab at a
+// glance without reading the labels — same trick Slack/Notion use in
+// their sidebars. Colors are intentionally saturated (500-shade) so
+// they read on both the light and dark sidebar backgrounds. The
+// hover and active row states still use the sidebar-primary
+// background, so the colored glyph just sits inside that highlight.
+const ICON_COLOR: Record<string, string> = {
+  "/time-clock": "text-amber-500",
+  "/": "text-indigo-500",
+  "/pipeline": "text-emerald-500",
+  "/messages": "text-blue-500",
+  "/appointments": "text-red-500",
+  "/email": "text-rose-500",
+  "/scripts": "text-purple-500",
+  "/team": "text-cyan-500",
+  "/links": "text-yellow-500",
+  "/history": "text-slate-400",
+  "/export": "text-teal-500",
+  "/settings": "text-orange-500",
+};
+
 /**
  * Global lead-profile overlay. Lives in Layout so any page (or the
  * search bar above) can pop a lead profile over the current view
@@ -244,7 +265,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 )}>
                 <Icon className={cn(
                   "w-4 h-4 flex-shrink-0 transition-colors",
-                  active ? "text-sidebar-primary" : "text-sidebar-foreground/50 group-hover:text-sidebar-foreground/80"
+                  ICON_COLOR[href] ?? "text-sidebar-foreground/50",
                 )} />
                 <span className="flex-1">{label}</span>
               </Link>
@@ -265,7 +286,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                   )}>
                   <Icon className={cn(
                     "w-4 h-4 flex-shrink-0 transition-colors",
-                    active ? "text-sidebar-primary" : "text-sidebar-foreground/50 group-hover:text-sidebar-foreground/80"
+                    ICON_COLOR[href] ?? "text-sidebar-foreground/50",
                   )} />
                   <span className="flex-1">{label}</span>
                 </Link>
@@ -318,7 +339,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                   )}
                   <Icon className={cn(
                     "w-4 h-4 flex-shrink-0 transition-colors",
-                    active ? "text-sidebar-primary" : "text-sidebar-foreground/50 group-hover:text-sidebar-foreground/80"
+                    ICON_COLOR[href] ?? "text-sidebar-foreground/50",
                   )} />
                   <span className="flex-1 ml-1.5">{label}</span>
                 </Link>
@@ -340,10 +361,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             )}
             data-testid="btn-rearrange"
           >
-            <ArrowUpDown className={cn(
-              "w-4 h-4 flex-shrink-0",
-              editMode ? "text-sidebar-primary" : "text-sidebar-foreground/50",
-            )} />
+            <ArrowUpDown className="w-4 h-4 flex-shrink-0 text-violet-500" />
             {editMode ? "Done rearranging" : "Rearrange"}
           </button>
           <button
@@ -355,7 +373,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               "text-sidebar-foreground/65 hover:text-sidebar-foreground hover:bg-sidebar-accent/60",
             )}
           >
-            <PlayCircle className="w-4 h-4 flex-shrink-0 text-sidebar-foreground/50 group-hover:text-sidebar-primary" />
+            <PlayCircle className="w-4 h-4 flex-shrink-0 text-pink-500" />
             Tutorial
             {profile && profile.tutorialSeenAt == null && (
               <span className="ml-auto text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-primary/20 text-sidebar-primary">
@@ -385,7 +403,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               >
                 <Icon className={cn(
                   "w-4 h-4 flex-shrink-0",
-                  active ? "text-sidebar-primary" : "text-sidebar-foreground/50 group-hover:text-sidebar-foreground/80",
+                  ICON_COLOR[href] ?? "text-sidebar-foreground/50",
                 )} />
                 {label}
               </Link>
