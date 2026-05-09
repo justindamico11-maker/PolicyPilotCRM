@@ -1373,7 +1373,7 @@ export default function LeadDetail({
             agent can clearly see "this is where I type a note." The
             "Activity Timeline" header that used to live above this was
             removed; entry count moved into the composer header row. */}
-        <div className="rounded-lg border border-border bg-muted/30 p-3 mb-3">
+        <div className="rounded-lg border-2 border-violet-800 dark:border-violet-700 bg-muted/30 p-3 mb-3">
           <div className="flex items-center justify-between gap-2 mb-2">
             <Label className="text-xs font-bold text-foreground flex items-center gap-1 m-0">
               <StickyNote className="w-3 h-3" />
@@ -1478,8 +1478,8 @@ export default function LeadDetail({
           <div
             className={
               feed.length > 4
-                ? "space-y-2 max-h-[420px] overflow-y-auto pr-1 rounded-lg border border-border bg-background/30 p-2"
-                : "space-y-2"
+                ? "space-y-2 max-h-[420px] overflow-y-auto pr-1 rounded-lg border-2 border-violet-800 dark:border-violet-700 bg-background/30 p-2"
+                : "space-y-2 rounded-lg border-2 border-violet-800 dark:border-violet-700 bg-background/30 p-2"
             }
             data-testid="activity-feed"
           >
