@@ -167,7 +167,15 @@ function ProfileGate() {
     <Layout>
       <Switch>
         <Route path="/" component={HomePage} />
-        <Route path="/sales/:tile" component={SalesBreakdownPage} />
+        {/* Sales-tile drilldown renders as an overlay on top of the
+            dashboard so the Home page stays visible behind a dim
+            backdrop and the breakdown reads like a popped-out card. */}
+        <Route path="/sales/:tile">
+          <>
+            <HomePage />
+            <SalesBreakdownPage />
+          </>
+        </Route>
         <Route path="/calls/:outcome" component={CallsBreakdownPage} />
         <Route path="/pipeline" component={Pipeline} />
         <Route path="/leads/:id" component={LeadDetail} />
