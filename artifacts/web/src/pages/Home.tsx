@@ -1084,30 +1084,26 @@ function OutreachCallsCard({
       <div className="bg-card border rounded-xl p-4" data-testid="tile-calls-today">
         {/* Header row: title + total count on the left, period picker on
             the right (used to be the appt set rate). */}
-        <div className="flex items-start justify-between mb-1 gap-4">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-start justify-between mb-2 gap-4">
+          <div className="flex items-center gap-2">
             <PhoneCall className="w-4 h-4 text-blue-600 dark:text-blue-300 shrink-0" />
-            <h2 className="text-sm font-semibold text-foreground whitespace-nowrap">
-              Phone Calls — {subTitle}
-            </h2>
-            <span
-              className="text-xl font-bold text-foreground tabular-nums leading-none w-10 text-right"
-              data-testid="calls-today-total"
-            >
-              {isLoading ? "—" : calls.total}
-            </span>
+            <div className="flex items-baseline gap-2">
+              <h2 className="text-sm font-semibold text-foreground">Phone Calls — {subTitle}</h2>
+              <span
+                className="text-xl font-bold text-foreground tabular-nums leading-none"
+                data-testid="calls-today-total"
+              >
+                {isLoading ? "—" : calls.total}
+              </span>
+            </div>
           </div>
           {periodPicker && <div className="shrink-0">{periodPicker}</div>}
         </div>
         {/* Book rate — sits right under the "Phone Calls — Today"
-            header line, aligned with the title text (icon column
-            stays empty so the two rows line up symmetrically). */}
-        <div className="flex items-center gap-2 mb-3">
-          <span className="w-4 shrink-0" aria-hidden />
-          <span className="text-sm font-semibold text-muted-foreground whitespace-nowrap">
-            Book Rate
-          </span>
-          <span className="text-xl font-bold text-violet-700 dark:text-violet-300 tabular-nums leading-none w-16 text-right">
+            header line per user request. */}
+        <div className="flex items-baseline gap-2 mb-3 pl-6">
+          <span className="text-[11px] uppercase tracking-wide text-muted-foreground">Book Rate</span>
+          <span className="text-lg font-bold text-violet-700 dark:text-violet-300 tabular-nums leading-tight">
             {`${(apptSetRate ?? 0).toFixed(1)}%`}
           </span>
         </div>
