@@ -1279,7 +1279,7 @@ function LeadSpendCard() {
             </div>
           ) : (
             <div
-              className="text-5xl md:text-6xl font-bold text-rose-700 dark:text-rose-300 tabular-nums mb-4 tracking-tight"
+              className="text-5xl md:text-6xl font-bold text-red-600 dark:text-red-400 tabular-nums mb-4 tracking-tight"
               data-testid="lead-spend-amount"
             >
               {isLoading ? "—" : <Money n={spend} />}
@@ -1298,7 +1298,7 @@ function LeadSpendCard() {
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
                 Cost per lead
               </div>
-              <div className="text-2xl font-semibold tabular-nums text-rose-700 dark:text-rose-300 mt-1">
+              <div className="text-2xl font-semibold tabular-nums text-red-600 dark:text-red-400 mt-1">
                 {leadsAdded > 0 ? <Money n={costPerLead} /> : "—"}
               </div>
             </div>
@@ -1322,7 +1322,7 @@ function LeadSpendCard() {
           </DialogHeader>
 
           <div className="rounded-lg border bg-muted/30 p-4 space-y-2 text-sm">
-            <Row label={`Spend ${sub}`} value={<span className="text-rose-700 dark:text-rose-300"><Money n={spend} /></span>} bold />
+            <Row label={`Spend ${sub}`} value={<span className="text-red-600 dark:text-red-400"><Money n={spend} /></span>} bold />
             <Row
               label={
                 manualLeadsCount !== null
@@ -1333,7 +1333,7 @@ function LeadSpendCard() {
             />
             <Row
               label="Cost per lead"
-              value={leadsAdded > 0 ? <span className="text-rose-700 dark:text-rose-300"><Money n={costPerLead} /></span> : "—"}
+              value={leadsAdded > 0 ? <span className="text-red-600 dark:text-red-400"><Money n={costPerLead} /></span> : "—"}
               bold
             />
           </div>
@@ -1342,7 +1342,7 @@ function LeadSpendCard() {
             <div className="font-medium text-foreground text-sm mb-1">
               Selected week ({fmtWeekRange(selectedWeek)})
             </div>
-            <Row label="Recorded spend" value={<span className="text-rose-700 dark:text-rose-300"><Money n={selectedWeekSpend} /></span>} />
+            <Row label="Recorded spend" value={<span className="text-red-600 dark:text-red-400"><Money n={selectedWeekSpend} /></span>} />
             <Row
               label="Recorded leads"
               value={
