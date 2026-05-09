@@ -1559,23 +1559,30 @@ function Tile({
         ? { type: "button" as const, onClick }
         : {})}
     >
-      <div className="flex items-center justify-between">
-        <span className={cn("text-sm font-semibold text-foreground", labelClassName)}>
+      {/* Header row — locked to 32px so both tiles in a paired layout
+          (Policies Delivered + Cancellations, etc.) keep their labels
+          on the exact same baseline regardless of how visible the
+          accent-tinted icon is on dark backgrounds. */}
+      <div className="flex items-center justify-between min-h-8">
+        <span className={cn("text-sm font-semibold leading-none text-foreground", labelClassName)}>
           {label}
         </span>
         <div
           className={cn(
-            "w-8 h-8 rounded-lg flex items-center justify-center",
+            "w-8 h-8 rounded-lg flex items-center justify-center shrink-0",
             accentClass,
           )}
         >
           <Icon className="w-4 h-4" />
         </div>
       </div>
-      <div className={cn("mt-3 text-5xl md:text-6xl font-bold text-foreground tabular-nums tracking-tight", valueClassName)}>
+      {/* Value + sub locked to fixed leading so the big "0" sits at
+          the same Y-position across paired tiles even if labels wrap
+          or icons render at slightly different sizes. */}
+      <div className={cn("mt-3 text-5xl md:text-6xl font-bold leading-none text-foreground tabular-nums tracking-tight", valueClassName)}>
         {loading ? "—" : value}
       </div>
-      <div className="text-xs text-muted-foreground mt-0.5">{sub}</div>
+      <div className="text-xs text-muted-foreground mt-2 leading-none">{sub}</div>
       {bottomStats && bottomStats.length > 0 && (
         <div className="mt-3 pt-3 border-t space-y-1.5">
           {bottomStats.map((stat) => (
