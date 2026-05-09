@@ -432,17 +432,9 @@ export default function HomePage() {
           </div>
           <div
             className={`pt-4 mt-4 border-t grid gap-4 ${
-              summary.cancelledPremium > 0 ? "grid-cols-3" : "grid-cols-2"
+              summary.cancelledPremium > 0 ? "grid-cols-2" : "grid-cols-1"
             }`}
           >
-            <div>
-              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                Sold premium
-              </div>
-              <div className="text-lg font-semibold tabular-nums text-violet-700 dark:text-violet-400 mt-1">
-                <Money n={summary.soldPremium} />
-              </div>
-            </div>
             <div>
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
                 Avg policy
