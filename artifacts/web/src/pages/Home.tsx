@@ -540,7 +540,7 @@ export default function HomePage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-0 divide-y-2 md:divide-y-0 md:divide-x-2 divide-violet-500/60 border-t-2 border-violet-500/60 pt-0 -mt-px">
         {/* Net Annual Premium */}
         <div
-          className="bg-card rounded-xl p-6 hover:bg-muted/30 cursor-pointer transition-colors"
+          className="bg-card rounded-none p-6 hover:bg-muted/30 cursor-pointer transition-colors"
           role="button"
           tabIndex={0}
           onClick={() => goToSalesBreakdown("net")}
@@ -608,7 +608,7 @@ export default function HomePage() {
             inputs behave normally. */}
         <div
           className={cn(
-            "bg-card rounded-xl p-6 transition-colors",
+            "bg-card rounded-none p-6 transition-colors",
             !editingPct &&
               "hover:bg-muted/30 cursor-pointer",
           )}
@@ -1986,7 +1986,7 @@ function Tile({
   return (
     <Wrap
       className={cn(
-        "bg-card rounded-xl p-5 text-left w-full block transition-colors",
+        "bg-card rounded-none p-5 text-left w-full block transition-colors",
         clickable && "hover:bg-muted/30 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
       )}
       data-testid={testId}
