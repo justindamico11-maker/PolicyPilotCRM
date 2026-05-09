@@ -73,7 +73,7 @@ const TILE_META: Record<TileKey, {
   yourCut: {
     title: "Your Commission",
     Icon: Trophy,
-    accent: "text-amber-700 bg-amber-50",
+    accent: "text-emerald-700 bg-emerald-50",
     describe: (w, pct) => `${pct}% of annual premium for ${w}.`,
   },
 };
@@ -180,12 +180,12 @@ export default function SalesBreakdownPage() {
     if (tile === "cancelled") return String(dashboard.cancelledCount);
     if (tile === "net")
       return (
-        <span className="text-emerald-700 dark:text-emerald-300">
+        <span className="text-indigo-700 dark:text-indigo-300">
           <Money n={netPremium} />
         </span>
       );
     return (
-      <span className="text-amber-700 dark:text-amber-300">
+      <span className="text-emerald-700 dark:text-emerald-300">
         <Money n={yourCut} />
       </span>
     );
@@ -273,7 +273,7 @@ export default function SalesBreakdownPage() {
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
                 × {commissionPercent}%
               </div>
-              <div className="text-lg font-semibold tabular-nums text-amber-700 mt-1">
+              <div className="text-lg font-semibold tabular-nums text-emerald-700 dark:text-emerald-300 mt-1">
                 <Money n={yourCut} />
               </div>
             </div>

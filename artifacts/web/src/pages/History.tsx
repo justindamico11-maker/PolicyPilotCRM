@@ -304,7 +304,7 @@ function HistoryTable({
                   <td className="px-4 py-2 text-right tabular-nums text-indigo-700 dark:text-indigo-300 font-semibold">
                     {fmtMoney(r.netPremium)}
                   </td>
-                  <td className="px-4 py-2 text-right tabular-nums text-amber-700 dark:text-amber-300 font-semibold">
+                  <td className="px-4 py-2 text-right tabular-nums text-emerald-700 dark:text-emerald-300 font-semibold">
                     {fmtMoney(r.yourCut)}
                   </td>
                 </tr>
@@ -324,7 +324,7 @@ function HistoryTable({
                 <td className="px-4 py-2 text-right tabular-nums text-indigo-700 dark:text-indigo-300">
                   {fmtMoney(totals.netPremium)}
                 </td>
-                <td className="px-4 py-2 text-right tabular-nums text-amber-700 dark:text-amber-300">
+                <td className="px-4 py-2 text-right tabular-nums text-emerald-700 dark:text-emerald-300">
                   {fmtMoney(totals.yourCut)}
                 </td>
               </tr>

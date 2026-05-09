@@ -483,12 +483,12 @@ export default function HomePage() {
         >
             <div className="flex items-center justify-between mb-1 gap-2">
               <div className="flex items-center gap-2">
-                <Trophy className="w-4 h-4 text-amber-600 dark:text-amber-300" />
+                <Trophy className="w-4 h-4 text-emerald-600 dark:text-emerald-300" />
                 <h2 className="text-sm font-semibold text-foreground">
                   Your Commission
                 </h2>
               </div>
-              <span className="inline-flex items-baseline gap-1 px-2 py-1 rounded-md bg-amber-100 text-amber-800 border border-amber-200 dark:bg-amber-500/15 dark:text-amber-200 dark:border-amber-500/30">
+              <span className="inline-flex items-baseline gap-1 px-2 py-1 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-200 dark:border-emerald-500/30">
                 <span className="text-base font-bold tabular-nums leading-none">
                   {summary.commissionPercent}%
                 </span>
@@ -498,7 +498,7 @@ export default function HomePage() {
               </span>
             </div>
             <div
-              className="text-5xl md:text-6xl font-bold text-amber-500 dark:text-amber-300 tabular-nums tracking-tight mt-2"
+              className="text-5xl md:text-6xl font-bold text-emerald-600 dark:text-emerald-300 tabular-nums tracking-tight mt-2"
               data-testid="tile-cut-amount"
             >
               {isLoading ? "—" : <Money n={summary.yourCut} />}
@@ -517,7 +517,7 @@ export default function HomePage() {
                 <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
                   × {summary.commissionPercent}%
                 </div>
-                <div className="text-lg font-semibold tabular-nums text-amber-700 dark:text-amber-300 mt-1">
+                <div className="text-lg font-semibold tabular-nums text-emerald-700 dark:text-emerald-300 mt-1">
                   <Money n={summary.yourCut} />
                 </div>
               </div>
