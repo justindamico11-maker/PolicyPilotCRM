@@ -29,6 +29,7 @@ import {
   useDeleteLead,
   useSendSms,
   useCreateAppointment,
+  useUpdateAppointment,
   useListAppointments,
   useMarkLeadSale,
   useSetCallOutcome,
@@ -326,6 +327,7 @@ export default function LeadDetail({
   const deleteMut = useDeleteLead();
   const smsMut = useSendSms();
   const apptMut = useCreateAppointment();
+  const updateApptMut = useUpdateAppointment();
 
   const [newNote, setNewNote] = useState("");
   const [newNoteMentionIds, setNewNoteMentionIds] = useState<string[]>([]);
@@ -797,7 +799,7 @@ export default function LeadDetail({
 
 
   return (
-    <div className="max-w-2xl mx-auto px-6 py-6">
+    <div className="min-h-screen bg-muted/40 dark:bg-background -mx-4 -my-4 sm:-mx-6 sm:-my-6 px-4 sm:px-6 py-6"><div className="max-w-2xl mx-auto">
       {/* Back — hidden when this view is rendered inside the global
           search overlay, since the dialog already provides its own
           dismiss control and there's no underlying route to return to. */}
@@ -1421,6 +1423,69 @@ export default function LeadDetail({
             toggles every time. */}
 
         <div className="bg-background/30 p-3">
+        {/* Pinned upcoming appointments — incomplete bookings whose time
+            hasn't passed yet, rendered at the very top so the agent
+            always sees what's next. Once marked complete (or its time
+            passes and it falls off this filter), the matching
+            "appointment_set" activity entry already exists in the feed
+            below, so the booking is preserved in the activity log. */}
+        {(() => {
+          const nowMs = Date.now();
+          const upcoming = appts
+            .filter(a => !a.completedAt && new Date(a.date).getTime() >= nowMs)
+            .sort((x, y) => new Date(x.date).getTime() - new Date(y.date).getTime());
+          if (upcoming.length === 0) return null;
+          return (
+            <div className="space-y-2 mb-2">
+              {upcoming.map(a => (
+                <div
+                  key={`upcoming-appt-${a.id}`}
+                  className="flex items-start gap-3 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-3"
+                  data-testid={`pinned-appointment-${a.id}`}
+                >
+                  <div className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-300">
+                    <Calendar className="w-4 h-4" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground flex items-center gap-2 flex-wrap">
+                      Upcoming appointment
+                      <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-background/70 text-muted-foreground border">
+                        Pinned
+                      </span>
+                    </p>
+                    <p className="text-xs text-foreground mt-0.5">
+                      {new Date(a.date).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                    </p>
+                    {a.notes && (
+                      <p className="text-xs text-muted-foreground mt-1 truncate">{a.notes}</p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateApptMut.mutate(
+                        { id: a.id, data: { completed: true } },
+                        {
+                          onSuccess: () => {
+                            qc.invalidateQueries({ queryKey: getListAppointmentsQueryKey() });
+                            toast({ title: "Marked complete" });
+                          },
+                          onError: () => toast({ title: "Couldn't mark complete", variant: "destructive" }),
+                        }
+                      );
+                    }}
+                    disabled={updateApptMut.isPending}
+                    className="shrink-0 inline-flex items-center gap-1 rounded-full border border-amber-400 dark:border-amber-700 bg-white dark:bg-amber-900/40 px-2.5 py-1 text-xs font-medium text-amber-800 dark:text-amber-100 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-colors disabled:opacity-60"
+                    data-testid={`mark-appointment-complete-${a.id}`}
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Done
+                  </button>
+                </div>
+              ))}
+            </div>
+          );
+        })()}
         {/* Pinned outcome — most recent status_change, always rendered at
             the very top of the feed regardless of its timestamp. */}
         {pinnedOutcome && (() => {
@@ -2031,20 +2096,6 @@ export default function LeadDetail({
         />
       )}
 
-      {/* Appointments */}
-      {appts.length > 0 && (
-        <div className="bg-card rounded-xl p-4 mb-4">
-          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Appointments</h3>
-          {appts.map(a => (
-            <div key={a.id} className="text-sm border-l-2 border-primary pl-3 mb-2">
-              <p className="font-medium">{new Date(a.date).toLocaleString()}</p>
-              {a.notes && <p className="text-muted-foreground text-xs">{a.notes}</p>}
-            </div>
-          ))}
-        </div>
-      )}
-
-
       {/* SMS dialog */}
       <Dialog open={smsOpen} onOpenChange={setSmsOpen}>
         <DialogContent>
@@ -2339,7 +2390,7 @@ export default function LeadDetail({
           })()}
         </DialogContent>
       </Dialog>
-    </div>
+    </div></div>
   );
 }
 
