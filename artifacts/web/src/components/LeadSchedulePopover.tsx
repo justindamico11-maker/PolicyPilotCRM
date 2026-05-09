@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarPlus,
@@ -84,6 +84,21 @@ export default function LeadSchedulePopover({
   // Day + time, picked across steps 1 and 2.
   const [day, setDay] = useState<Date | undefined>(undefined);
   const [time, setTime] = useState<string>("");
+  // Ref to the time <select> so we can pull focus to it the instant a day
+  // is picked — that way the agent's next click lands directly on time
+  // selection without having to scroll or hunt for the dropdown.
+  const timeSelectRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (day && !time && step === "calendar") {
+      // Defer one frame so the calendar's own focus handler doesn't steal
+      // it back after we move the cursor to the time dropdown.
+      const id = requestAnimationFrame(() => {
+        const sel = timeSelectRef.current?.querySelector("select");
+        sel?.focus();
+      });
+      return () => cancelAnimationFrame(id);
+    }
+  }, [day, time, step]);
 
   // Step 3 form state.
   const [kind, setKind] = useState<LeadTaskKind>("call");
@@ -220,16 +235,35 @@ export default function LeadSchedulePopover({
               <p className="text-sm font-semibold text-foreground">Pick a day &amp; time</p>
               <div className="w-12" />
             </div>
-            <div className="rounded-md border border-border w-full [&_table]:w-full [&_.rdp]:w-full [&_.rdp-month]:w-full [&_.rdp-table]:w-full [&_.rdp-cell]:p-0 [&_.rdp-day]:w-full [&_.rdp-day]:h-9">
+            {/* Once a day is picked but no time yet, fade and lock the
+                calendar so the agent visually understands "you're on the
+                time step now." Re-enable the moment a time is selected
+                so they can still change their mind about the day. */}
+            <div
+              className={`rounded-md border border-border w-full transition-opacity [&_table]:w-full [&_.rdp]:w-full [&_.rdp-month]:w-full [&_.rdp-table]:w-full [&_.rdp-cell]:p-0 [&_.rdp-day]:w-full [&_.rdp-day]:h-9 ${
+                day && !time ? "opacity-40 pointer-events-none" : ""
+              }`}
+              aria-disabled={day && !time ? true : undefined}
+            >
               <Calendar
                 mode="single"
                 selected={day}
-                onSelect={(d) => setDay(d ?? undefined)}
+                onSelect={(d) => {
+                  setDay(d ?? undefined);
+                  // New day pick => clear any prior time so the agent has
+                  // to deliberately re-confirm a time for the new day.
+                  setTime("");
+                }}
                 initialFocus
                 className="w-full p-2"
               />
             </div>
-            <div className="flex items-center gap-2">
+            <div
+              ref={timeSelectRef}
+              className={`flex items-center gap-2 rounded-md p-2 -mx-2 transition-colors ${
+                day && !time ? "bg-primary/5 ring-1 ring-primary/40" : ""
+              }`}
+            >
               <Label className="text-[11px] text-muted-foreground flex-shrink-0">
                 Time <span className="text-destructive">*</span>
               </Label>

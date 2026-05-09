@@ -72,11 +72,13 @@ export function TimePicker({
   value,
   onChange,
   disabled,
+  autoFocus,
   "data-testid": testId,
 }: {
   value: string;
   onChange: (hhmm: string) => void;
   disabled?: boolean;
+  autoFocus?: boolean;
   "data-testid"?: string;
 }) {
   const slots: string[] = [];
@@ -102,6 +104,7 @@ export function TimePicker({
       value={value}
       onChange={(e) => onChange(e.target.value)}
       disabled={disabled}
+      autoFocus={autoFocus}
       data-testid={testId}
       className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
     >
