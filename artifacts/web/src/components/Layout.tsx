@@ -25,6 +25,7 @@ import { useGetPipelineStats, useListAppointments, getListAppointmentsQueryKey }
 import { useUser, useClerk } from "@clerk/react";
 import ThemeToggle from "@/components/ThemeToggle";
 import NotificationBell from "@/components/NotificationBell";
+import Logo from "@/components/Logo";
 import TutorialPlayer, { shouldAutoOpenTutorial } from "@/components/TutorialPlayer";
 import GlobalLeadSearch from "@/components/GlobalLeadSearch";
 import { StateLicenseSelector } from "@/components/StateLicenseSelector";
@@ -208,33 +209,42 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-screen overflow-hidden bg-background">
       <aside className="w-60 flex-shrink-0 bg-sidebar flex flex-col">
-        {/* Total Leads tile removed per user request — the contacts/
-            appts/tasks pills that lived inside it can be added back as
-            a smaller stand-alone strip if needed. */}
+        {/* PolicyPilot brand header — sits at the very top of the
+            sidebar, above the Time Clock tab. Used to live in the main
+            dashboard header. */}
+        <Link
+          href="/"
+          className="flex items-center gap-2.5 px-4 pt-5 pb-4 hover:opacity-80 transition-opacity"
+          aria-label="PolicyPilot home"
+        >
+          <Logo size={28} />
+          <span className="text-lg font-bold tracking-tight text-sidebar-foreground">
+            PolicyPilot
+          </span>
+        </Link>
 
-        {/* Notification bell row — used to sit below the Total Leads tile. */}
-        <div className="flex items-center justify-end px-3 pt-4">
-          <NotificationBell />
-        </div>
-
-        <nav className="flex-1 px-2 pt-4 space-y-0.5">
-          {/* Time Clock — pinned above Dashboard, never draggable. */}
+        <nav className="flex-1 px-2 pt-1 space-y-0.5">
+          {/* Time Clock — pinned above Dashboard, never draggable.
+              Notification bell sits inline on the right side of this row. */}
           {(() => {
             const { href, label, icon: Icon } = PINNED_TOP;
             const active = location.startsWith("/time-clock");
             return (
-              <Link href={href} className={cn(
-                  "group flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors",
-                  active
-                    ? "bg-sidebar-primary/15 text-sidebar-foreground font-medium"
-                    : "text-sidebar-foreground/65 hover:text-sidebar-foreground hover:bg-sidebar-accent/60"
-                )}>
-                <Icon className={cn(
-                  "w-4 h-4 flex-shrink-0 transition-colors",
-                  active ? "text-sidebar-primary" : "text-sidebar-foreground/50 group-hover:text-sidebar-foreground/80"
-                )} />
-                <span className="flex-1">{label}</span>
-              </Link>
+              <div className="flex items-center gap-1">
+                <Link href={href} className={cn(
+                    "group flex flex-1 items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors",
+                    active
+                      ? "bg-sidebar-primary/15 text-sidebar-foreground font-medium"
+                      : "text-sidebar-foreground/65 hover:text-sidebar-foreground hover:bg-sidebar-accent/60"
+                  )}>
+                  <Icon className={cn(
+                    "w-4 h-4 flex-shrink-0 transition-colors",
+                    active ? "text-sidebar-primary" : "text-sidebar-foreground/50 group-hover:text-sidebar-foreground/80"
+                  )} />
+                  <span className="flex-1">{label}</span>
+                </Link>
+                <NotificationBell />
+              </div>
             );
           })()}
           {/* Dashboard is pinned — never draggable. */}

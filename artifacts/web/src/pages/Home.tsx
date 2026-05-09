@@ -277,12 +277,9 @@ export default function HomePage() {
   return (
     <ActivityProvider>
     <div className="p-6 max-w-7xl mx-auto space-y-6">
-      {/* Page header */}
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-3">
-          <Logo size={40} />
-          <span className="text-2xl font-bold tracking-tight text-foreground">PolicyPilot</span>
-        </div>
+      {/* Page header — PolicyPilot logo + name moved into the sidebar
+          per user request, so this row only carries the period picker. */}
+      <div className="flex items-center justify-end gap-4 flex-wrap">
         {/* Top-right cluster: period picker. (The global lead search
             now lives in the app-wide top bar in Layout, so it appears
             on every tab.) */}
