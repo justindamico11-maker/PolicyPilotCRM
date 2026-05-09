@@ -1416,7 +1416,7 @@ export default function LeadDetail({
             mentionedUserIds={newNoteMentionIds}
             onMentionedUserIdsChange={setNewNoteMentionIds}
             onSubmit={submitNote}
-            placeholder="Write a note or @tag"
+            placeholder="Write A Note Or @Tag"
             rows={4}
             className="min-h-[96px]"
           />

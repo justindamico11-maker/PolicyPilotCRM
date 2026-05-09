@@ -84,11 +84,11 @@ export default function LeadSchedulePopover({
           type="button"
           size="sm"
           variant="ghost"
-          className="self-end h-9 w-9 p-0 text-muted-foreground hover:text-foreground"
+          className="self-end h-10 w-10 p-0 bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300 hover:bg-violet-200 dark:hover:bg-violet-900/60 border border-violet-300 dark:border-violet-700"
           aria-label="Schedule a follow-up or appointment"
           data-testid="button-schedule-popover"
         >
-          <CalendarPlus className="w-4 h-4" />
+          <CalendarPlus className="w-5 h-5" />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-3">

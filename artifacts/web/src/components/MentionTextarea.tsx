@@ -187,7 +187,7 @@ export default function MentionTextarea({
         rows={rows}
         placeholder={placeholder}
         disabled={disabled}
-        className={cn("resize-none text-sm", className)}
+        className={cn("resize-none text-sm border-2 border-violet-300/60 dark:border-violet-400/30 focus-visible:border-violet-400 dark:focus-visible:border-violet-400/60", className)}
       />
       {mention && suggestions.length > 0 && (
         <div className="absolute z-50 left-0 bottom-full mb-1 w-72 max-h-60 overflow-y-auto bg-popover text-popover-foreground border border-border rounded-lg shadow-md py-1">
