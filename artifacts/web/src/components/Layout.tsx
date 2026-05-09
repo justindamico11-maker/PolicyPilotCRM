@@ -390,10 +390,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               agent can jump to any lead from every tab without
               navigating away from their current page. */}
           <div className="sticky top-0 z-30 flex items-center gap-3 px-6 py-2 border-b border-violet-500/20 bg-gradient-to-r from-violet-500/15 via-indigo-500/15 to-blue-500/15 backdrop-blur supports-[backdrop-filter]:from-violet-500/10 supports-[backdrop-filter]:via-indigo-500/10 supports-[backdrop-filter]:to-blue-500/10" data-tour="topbar">
+            <StateLicenseSelector />
             <div className="flex-1">
               <GlobalLeadSearch />
             </div>
-            <StateLicenseSelector />
           </div>
           {children}
           <LeadOverlayDialog />
