@@ -277,21 +277,18 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             const { href, label, icon: Icon } = PINNED;
             const active = location === "/";
             return (
-              <div className="flex items-center gap-1">
-                <Link href={href} data-tour="nav-dashboard" className={cn(
-                    "group flex flex-1 items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors",
-                    active
-                      ? "bg-sidebar-primary/15 text-sidebar-foreground font-medium"
-                      : "text-sidebar-foreground/65 hover:text-sidebar-foreground hover:bg-sidebar-accent/60"
-                  )}>
-                  <Icon className={cn(
-                    "w-4 h-4 flex-shrink-0 transition-colors",
-                    ICON_COLOR[href] ?? "text-sidebar-foreground/50",
-                  )} />
-                  <span className="flex-1">{label}</span>
-                </Link>
-                <NotificationBell />
-              </div>
+              <Link href={href} data-tour="nav-dashboard" className={cn(
+                  "group flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors",
+                  active
+                    ? "bg-sidebar-primary/15 text-sidebar-foreground font-medium"
+                    : "text-sidebar-foreground/65 hover:text-sidebar-foreground hover:bg-sidebar-accent/60"
+                )}>
+                <Icon className={cn(
+                  "w-4 h-4 flex-shrink-0 transition-colors",
+                  ICON_COLOR[href] ?? "text-sidebar-foreground/50",
+                )} />
+                <span className="flex-1">{label}</span>
+              </Link>
             );
           })()}
           {/* Reorderable items — grips and dragging only enabled in
@@ -445,6 +442,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <StateLicenseSelector />
             </div>
             <div className="flex-1" />
+            <NotificationBell />
             <div className="w-80 max-w-[40%]">
               <GlobalLeadSearch />
             </div>
