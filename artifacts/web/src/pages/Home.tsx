@@ -1511,7 +1511,7 @@ function Tile({
         : {})}
     >
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+        <span className="text-sm font-semibold text-foreground">
           {label}
         </span>
         <div
