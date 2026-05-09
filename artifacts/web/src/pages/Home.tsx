@@ -570,7 +570,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   aria-label="Edit commission rate"
-                  className="inline-flex items-center justify-center w-7 h-7 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                  className="inline-flex items-center justify-center w-8 h-8 rounded-md border border-violet-500/40 bg-violet-500/15 text-violet-600 dark:text-violet-300 hover:bg-violet-500/25 hover:border-violet-500/60 transition-colors"
                   onClick={(e) => { e.stopPropagation(); setEditingPct(true); }}
                   data-testid="commission-edit"
                 >
