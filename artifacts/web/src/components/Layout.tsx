@@ -44,7 +44,7 @@ const PINNED = { href: "/", label: "Dashboard", icon: Home };
 // Everything below is reorderable via drag-and-drop. Order is
 // persisted in localStorage so it sticks across sessions.
 const REORDERABLE = [
-  { href: "/pipeline", label: "Pipeline", icon: BarChart3 },
+  { href: "/pipeline", label: "Leads", icon: BarChart3 },
   { href: "/messages", label: "Messages", icon: MessageCircle },
   { href: "/appointments", label: "Google Calendar", icon: Calendar },
   { href: "/email", label: "Gmail", icon: Mail },
