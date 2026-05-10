@@ -899,7 +899,10 @@ export default function LeadDetail({
                 // tag like "(TPS)") into a single string. Pull out every
                 // phone-shaped run so each gets its own clickable row +
                 // SMS button instead of rendering as one giant link.
-                const re = /(\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4})(\s*\([^)]+\))?/g;
+                // Trailing tag must contain a letter (e.g. "(TPS)") so we
+                // don't accidentally swallow the next number's area code
+                // like "(734)" when two numbers run together.
+                const re = /(\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4})(\s*\([^)]*[A-Za-z][^)]*\))?/g;
                 const matches: { display: string; digits: string }[] = [];
                 let m: RegExpExecArray | null;
                 while ((m = re.exec(lead.phone)) !== null) {
