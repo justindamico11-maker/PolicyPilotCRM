@@ -948,7 +948,7 @@ export default function HomePage() {
 
       {/* Bottom row — full-width "Recently Viewed" card so the agent
           can jump straight back into any profile they had open. */}
-      <div>
+      <div className="border-t border-violet-500/30 pt-4">
         <div className="bg-card rounded-xl p-5">
           <div className="flex items-center justify-between mb-3">
             <button
