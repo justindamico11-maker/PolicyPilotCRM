@@ -1119,7 +1119,7 @@ export default function LeadDetail({
 
           return (
             <div
-              className="hidden sm:flex flex-col items-end gap-1.5 text-xs flex-shrink-0 ml-auto pr-2"
+              className="hidden sm:flex flex-col items-end gap-1 text-xs flex-shrink-0 ml-auto pr-2 mt-10"
               data-testid="lead-quickinfo"
             >
               {stateAbbr && (
@@ -1139,7 +1139,7 @@ export default function LeadDetail({
                    Right-alignment is handled by items-end on the column. */}
               {carrier && (
                 <span
-                  className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 text-sm font-semibold"
+                  className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 text-base font-semibold"
                   data-testid="lead-carrier-pill"
                 >
                   <Shield className="w-3.5 h-3.5 flex-shrink-0" />
@@ -1148,7 +1148,7 @@ export default function LeadDetail({
               )}
               {premium && (
                 <span
-                  className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-300 text-sm font-semibold"
+                  className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-300 text-base font-semibold"
                   data-testid="lead-premium-pill"
                 >
                   <DollarSign className="w-3.5 h-3.5 flex-shrink-0" />
@@ -1159,7 +1159,7 @@ export default function LeadDetail({
               )}
               {appDateLabel && (
                 <span
-                  className="inline-flex items-center gap-1.5 text-violet-700 dark:text-violet-300 text-sm font-semibold"
+                  className="inline-flex items-center gap-1.5 text-violet-700 dark:text-violet-300 text-base font-semibold"
                   data-testid="lead-appdate-pill"
                 >
                   <CalendarIcon className="w-3.5 h-3.5 flex-shrink-0" />
