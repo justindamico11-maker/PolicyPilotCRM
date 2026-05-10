@@ -853,10 +853,9 @@ export default function HomePage() {
       </div>
       </div>
 
-      {/* Lead Spend — sits directly below Your Commission, separated
-          by the same violet divider used elsewhere on the dashboard so
+      {/* Lead Spend — sits directly below Your Commission so
           income and acquisition cost read as a connected stack. */}
-      <div className="border-t border-violet-500/30 -mt-px">
+      <div>
         <LeadSpendCard />
       </div>
 
@@ -948,7 +947,7 @@ export default function HomePage() {
 
       {/* Bottom row — full-width "Recently Viewed" card so the agent
           can jump straight back into any profile they had open. */}
-      <div className="border-t border-violet-500/30 pt-4">
+      <div>
         <div className="bg-card rounded-xl p-5">
           <div className="flex items-center justify-between mb-3">
             <button
