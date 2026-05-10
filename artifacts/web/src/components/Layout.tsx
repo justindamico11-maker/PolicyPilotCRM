@@ -456,7 +456,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           {/* Sticky top bar — global lead search lives here so the
               agent can jump to any lead from every tab without
               navigating away from their current page. */}
-          <div className="sticky top-0 z-30 flex items-center gap-3 px-6 py-2 border-b border-violet-900 bg-violet-800 dark:border-violet-500/20 dark:bg-gradient-to-r dark:from-violet-500/15 dark:via-indigo-500/15 dark:to-blue-500/15 dark:backdrop-blur dark:supports-[backdrop-filter]:from-violet-500/10 dark:supports-[backdrop-filter]:via-indigo-500/10 dark:supports-[backdrop-filter]:to-blue-500/10" data-tour="topbar">
+          <div className="sticky top-0 z-30 flex items-center gap-3 px-6 py-2 border-b border-violet-900 bg-violet-800 dark:bg-transparent dark:border-violet-500/20 dark:bg-gradient-to-r dark:from-violet-500/15 dark:via-indigo-500/15 dark:to-blue-500/15 dark:backdrop-blur" data-tour="topbar">
             <div data-tour="state-licenses">
               <StateLicenseSelector />
             </div>
