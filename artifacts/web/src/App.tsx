@@ -151,17 +151,9 @@ function ProfileGate() {
     queryKey: ["me"],
     queryFn: fetchMyProfile,
     staleTime: 30_000,
-    retry: 1,
+    retry: 2,
+    retryDelay: 1500,
   });
-
-  // If the profile fetch fails (e.g. expired session → 401), sign out
-  // automatically so the user lands on the sign-in page instead of
-  // being stuck on a blank "Loading your profile…" screen forever.
-  useEffect(() => {
-    if (isError) {
-      signOut();
-    }
-  }, [isError, signOut]);
 
   // Lead-profile drilldown renders as a modal overlay on top of
   // whatever page the user came from (pipeline, dashboard, messages,
@@ -180,10 +172,24 @@ function ProfileGate() {
   const backgroundLocation = isLeadOverlay ? prevLocRef.current : location;
   const dismissLead = () => setLocation(prevLocRef.current);
 
-  if (isLoading || isError || !profile) {
+  if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">
-        {isError ? "Session expired — signing you out…" : "Loading your profile..."}
+        Loading your profile...
+      </div>
+    );
+  }
+
+  if (isError || !profile) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 text-sm text-muted-foreground">
+        <p>Your session has expired. Please sign in again.</p>
+        <button
+          onClick={() => signOut()}
+          className="px-4 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:opacity-90"
+        >
+          Sign out and sign back in
+        </button>
       </div>
     );
   }
