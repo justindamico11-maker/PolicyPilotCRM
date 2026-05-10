@@ -1158,7 +1158,7 @@ export default function LeadDetail({
               )}
               {premium && (
                 <span
-                  className="inline-flex items-center gap-2 text-amber-700 dark:text-amber-300 text-lg font-semibold"
+                  className="inline-flex items-center gap-2 text-yellow-600 dark:text-yellow-300 text-lg font-semibold"
                   data-testid="lead-premium-pill"
                 >
                   <DollarSign className="w-4 h-4 flex-shrink-0" />
