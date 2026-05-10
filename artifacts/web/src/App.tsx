@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ClerkProvider, SignIn, SignUp, Show, useClerk } from "@clerk/react";
 import { Switch, Route, useLocation, Router as WouterRouter, Redirect } from "wouter";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
@@ -141,15 +141,27 @@ function ClerkQueryClientCacheInvalidator() {
 }
 
 function ProfileGate() {
+  const { signOut } = useClerk();
   const {
     data: profile,
     isLoading,
+    isError,
     refetch,
   } = useQuery<UserProfile>({
     queryKey: ["me"],
     queryFn: fetchMyProfile,
     staleTime: 30_000,
+    retry: 1,
   });
+
+  // If the profile fetch fails (e.g. expired session → 401), sign out
+  // automatically so the user lands on the sign-in page instead of
+  // being stuck on a blank "Loading your profile…" screen forever.
+  useEffect(() => {
+    if (isError) {
+      signOut();
+    }
+  }, [isError, signOut]);
 
   // Lead-profile drilldown renders as a modal overlay on top of
   // whatever page the user came from (pipeline, dashboard, messages,
@@ -168,10 +180,10 @@ function ProfileGate() {
   const backgroundLocation = isLeadOverlay ? prevLocRef.current : location;
   const dismissLead = () => setLocation(prevLocRef.current);
 
-  if (isLoading || !profile) {
+  if (isLoading || isError || !profile) {
     return (
       <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">
-        Loading your profile...
+        {isError ? "Session expired — signing you out…" : "Loading your profile..."}
       </div>
     );
   }
