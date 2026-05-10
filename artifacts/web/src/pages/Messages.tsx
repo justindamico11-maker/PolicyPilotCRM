@@ -417,7 +417,7 @@ function NewMessageDialog({
               rows={4}
               value={body}
               onChange={(e) => setBody(e.target.value)}
-              placeholder="iMessage"
+              placeholder={channel === "sendblue" ? "iMessage" : "Type a Message"}
               className="text-sm resize-none"
               data-testid="input-new-message-body"
             />
@@ -747,7 +747,7 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
                 send();
               }
             }}
-            placeholder="Type a Message"
+            placeholder={channel === "sendblue" ? "iMessage" : "Type a Message"}
             className="text-sm resize-none flex-1"
           />
           <Button onClick={send} disabled={smsMut.isPending || !draft.trim()}>
