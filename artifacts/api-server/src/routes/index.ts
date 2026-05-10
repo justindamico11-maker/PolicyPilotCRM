@@ -57,23 +57,6 @@ function requireAuth(req: Request, res: Response, next: NextFunction) {
   const auth = getAuth(req);
   const userId = auth?.userId;
   if (!userId) {
-    req.log.warn(
-      {
-        url: req.url,
-        hasAuthHeader: Boolean(req.headers.authorization),
-        hasCookie: Boolean(req.headers.cookie),
-        cookieNames: req.headers.cookie
-          ? req.headers.cookie.split(";").map((c) => c.split("=")[0].trim())
-          : [],
-        origin: req.headers.origin,
-        host: req.headers.host,
-        xForwardedHost: req.headers["x-forwarded-host"],
-        xForwardedProto: req.headers["x-forwarded-proto"],
-        clerkAuthStatus: auth?.sessionClaims ? "has-claims" : "no-claims",
-        authObj: auth ? { userId: auth.userId, sessionId: auth.sessionId } : null,
-      },
-      "auth-debug: 401 — no userId from getAuth(req)",
-    );
     res.status(401).json({ error: "Unauthorized — please sign in" });
     return;
   }
