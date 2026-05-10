@@ -1537,7 +1537,7 @@ export default function LeadDetail({
             <LeadSchedulePopover leadId={id!} onOpenAppointment={() => setApptOpen(true)} />
             <Button
               size="sm"
-              className="h-10 w-10 p-0 bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 hover:bg-blue-200 dark:hover:bg-blue-900/60 border border-blue-300 dark:border-blue-700"
+              className="h-10 w-10 p-0 bg-blue-700 dark:bg-blue-800 text-white hover:bg-blue-800 dark:hover:bg-blue-700 border border-blue-800 dark:border-blue-600"
               onClick={submitNote}
               disabled={!newNote.trim() || addNote.isPending}
             >
