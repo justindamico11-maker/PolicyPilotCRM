@@ -260,7 +260,7 @@ function Money({ n }: { n: number }) {
  * of a fresh period instead of glowing with a bunch of "$0"s.
  */
 function numCls(n: number, color: string): string {
-  return n !== 0 ? color : "text-white";
+  return n !== 0 ? color : "text-muted-foreground/50";
 }
 
 /**
