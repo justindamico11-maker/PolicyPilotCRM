@@ -1464,8 +1464,8 @@ export default function LeadDetail({
             surface so the composer and the entries below it read as one
             connected panel (no gap between them). Composer sits at the
             top, separated from the feed by a hairline divider. */}
-        <div className="rounded-lg border border-violet-300/50 dark:border-violet-400/25 overflow-hidden mb-3">
-        <div className="bg-muted/30 p-3 border-b border-violet-300/40 dark:border-violet-400/20">
+        <div className="rounded-lg overflow-hidden mb-3">
+        <div className="bg-transparent p-3">
           <div className="flex items-center gap-2 mb-2">
             <Label className="text-sm font-extrabold text-foreground flex items-center gap-1.5 m-0">
               <StickyNote className="w-3.5 h-3.5" />
@@ -1509,7 +1509,7 @@ export default function LeadDetail({
             the most recent activity without scrolling past stage/outcome
             toggles every time. */}
 
-        <div className="bg-background/30 p-3">
+        <div className="bg-transparent p-3">
         {/* Pinned upcoming appointments — incomplete bookings whose time
             hasn't passed yet, rendered at the very top so the agent
             always sees what's next. Once marked complete (or its time
