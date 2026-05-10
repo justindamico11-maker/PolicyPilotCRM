@@ -1750,7 +1750,7 @@ export default function LeadDetail({
 
               if (item.kind === "legacyNote") {
                 return (
-                  <div key="legacy-note" className="bg-muted/40 rounded-lg p-3 flex gap-3">
+                  <div key="legacy-note" className="bg-transparent rounded-lg p-3 flex gap-3">
                     <div className="w-7 h-7 rounded-full bg-muted flex items-center justify-center text-xs font-bold text-muted-foreground flex-shrink-0">
                       <StickyNote className="w-3.5 h-3.5" />
                     </div>
