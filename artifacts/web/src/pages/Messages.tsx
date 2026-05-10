@@ -408,20 +408,16 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
       <div className="px-6 py-3 border-b bg-card">
         <div className="flex items-center gap-2">
           {data ? (
-            <Link href={`/leads/${data.lead.id}`}>
-              <a
-                className="text-lg font-semibold text-foreground truncate hover:underline underline-offset-4 decoration-2 decoration-violet-500/60"
-                title="Open lead profile"
-                data-testid="conv-lead-name-link"
-              >
-                {data.lead.name}
-              </a>
+            <Link
+              href={`/leads/${data.lead.id}`}
+              className="text-2xl font-extrabold text-foreground truncate hover:underline underline-offset-4 decoration-2 decoration-violet-500/60"
+              title="Open lead profile"
+              data-testid="conv-lead-name-link"
+            >
+              {data.lead.name}
             </Link>
           ) : (
-            <h2 className="text-lg font-semibold text-foreground truncate">…</h2>
-          )}
-          {data && (
-            <Badge variant="outline" className="text-[10px]">{data.lead.stage}</Badge>
+            <h2 className="text-2xl font-extrabold text-foreground truncate">…</h2>
           )}
         </div>
         <LeadInfoStrip leadId={leadId} fullLead={fullLead ?? null} fallbackLead={data?.lead ?? null} />
@@ -665,63 +661,36 @@ function LeadInfoStrip({
     return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   };
 
+  void age;
+  void dob;
+  void premium;
+  void leadId;
+
+  // Only the four fields the agent needs at a glance during a text
+  // thread. Everything else lives on the full lead profile (one click
+  // away on the name).
   const rows: { label: string; value: string | null }[] = [
-    { label: "Phone", value: get("phone") },
-    { label: "Email", value: get("email") },
-    { label: "Stage", value: get("stage") },
-    { label: "Status", value: get("status") },
-    { label: "Policy Status", value: get("policyStatus") },
-    { label: "Freshness", value: get("freshness") },
-    { label: "Age", value: age != null ? String(age) : null },
-    { label: "Date of Birth", value: fmtDate(dob) },
     { label: "Address", value: get("address") },
-    { label: "City", value: get("city") },
-    { label: "State", value: get("state") },
-    { label: "ZIP", value: get("zip") },
     { label: "Mortgage Company", value: get("mortgageCompany") },
     { label: "Loan Amount", value: get("loanAmount") },
-    { label: "Carrier", value: get("carrier") },
-    { label: "Product", value: get("product") },
-    { label: "Policy Number", value: get("policyNumber") },
-    { label: "Annual Premium", value: premium },
     { label: "Application Date", value: fmtDate(get("applicationDate")) },
-    { label: "Sold At", value: fmtDate(get("soldAt")) },
-    { label: "Cancelled At", value: fmtDate(get("cancelledAt")) },
-    { label: "SSN (last 4)", value: get("ssnLast4") },
-    { label: "Created", value: fmtDate(get("createdAt")) },
-    { label: "Last Updated", value: fmtDate(get("updatedAt")) },
   ].filter((r) => r.value);
 
-  const notes = get("notes");
-
-  void leadId;
-  if (rows.length === 0 && !notes) {
-    return null;
-  }
+  if (rows.length === 0) return null;
 
   return (
     <dl
-      className="mt-2 flex flex-wrap items-start gap-x-5 gap-y-1.5"
+      className="mt-2 flex flex-wrap items-start gap-x-6 gap-y-2"
       data-testid="conv-lead-info-strip"
     >
       {rows.map((r) => (
         <div key={r.label} className="flex flex-col leading-tight">
-          <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <dt className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
             {r.label}
           </dt>
-          <dd className="text-xs text-foreground">{r.value}</dd>
+          <dd className="text-sm font-semibold text-foreground">{r.value}</dd>
         </div>
       ))}
-      {notes && (
-        <div className="flex flex-col leading-tight basis-full">
-          <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-            Notes
-          </dt>
-          <dd className="text-xs text-foreground whitespace-pre-wrap break-words">
-            {notes}
-          </dd>
-        </div>
-      )}
     </dl>
   );
 }
