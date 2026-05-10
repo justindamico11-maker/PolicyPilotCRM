@@ -937,7 +937,7 @@ export default function HomePage() {
                               </span>
                             )}
                             {info.premium && (
-                              <span className="inline-flex items-center gap-1.5 text-yellow-600 dark:text-yellow-300 font-semibold tabular-nums">
+                              <span className="inline-flex items-center gap-1.5 text-white font-semibold tabular-nums">
                                 <DollarSign className="w-4 h-4" />
                                 {info.premium}
                                 <span className="font-normal opacity-70">
