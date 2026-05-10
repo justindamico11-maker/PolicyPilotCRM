@@ -747,7 +747,7 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
                 send();
               }
             }}
-            placeholder="Type a message… (⌘/Ctrl+Enter to send)"
+            placeholder="Type a Message"
             className="text-sm resize-none flex-1"
           />
           <Button onClick={send} disabled={smsMut.isPending || !draft.trim()}>
