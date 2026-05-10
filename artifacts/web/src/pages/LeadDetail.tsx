@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useLocation } from "wouter";
-import { ArrowLeft, Phone, MessageSquare, Calendar as CalendarIcon, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles, Clock, Pencil, Check, CheckCircle2, XCircle, Loader2, Tag, FileText, Maximize2, ChevronRight, Activity as ActivityIcon, Shield, DollarSign, MapPin } from "lucide-react";
+import { ArrowLeft, Phone, MessageSquare, Calendar as CalendarIcon, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles, Clock, Pencil, Check, CheckCircle2, XCircle, Loader2, Tag, FileText, Maximize2, ChevronRight, Activity as ActivityIcon, Shield, DollarSign, MapPin, Mail, Building2, Banknote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,7 +20,6 @@ import CallSessionsList from "@/components/CallSessionsList";
 import LeadFollowUpTasks from "@/components/LeadFollowUpTasks";
 import LeadSchedulePopover from "@/components/LeadSchedulePopover";
 import MentionTextarea from "@/components/MentionTextarea";
-import CopyButton from "@/components/CopyButton";
 import { AtSign } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchMyProfile, type UserProfile } from "@/lib/api-users";
@@ -1039,6 +1038,46 @@ export default function LeadDetail({
                 </p>
               );
             })()}
+            {/* Email — clickable, opens the email composer. Mirrors the
+                old Lead Info row so the agent can fire off an email without
+                hunting for it. */}
+            {(lead as { email?: string | null }).email?.trim() && (
+              <p
+                className="text-sm text-muted-foreground mt-1 flex items-start gap-1.5"
+                data-testid="lead-email"
+              >
+                <Mail className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
+                <button
+                  type="button"
+                  onClick={() => setEmailComposeOpen(true)}
+                  className="text-left hover:text-primary hover:underline underline-offset-2 break-all"
+                  data-testid="lead-email-link"
+                >
+                  {(lead as { email?: string }).email}
+                </button>
+              </p>
+            )}
+            {/* Mortgage company — pulled into the header so it sits next
+                to the address/email instead of buried in a side panel. */}
+            {lead.mortgageCompany?.trim() && (
+              <p
+                className="text-sm text-muted-foreground mt-1 flex items-start gap-1.5"
+                data-testid="lead-mortgage"
+              >
+                <Building2 className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
+                <span>{lead.mortgageCompany}</span>
+              </p>
+            )}
+            {/* Loan amount — same row treatment as mortgage company. */}
+            {lead.loanAmount?.trim() && (
+              <p
+                className="text-sm text-muted-foreground mt-1 flex items-start gap-1.5"
+                data-testid="lead-loan"
+              >
+                <Banknote className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
+                <span>{lead.loanAmount}</span>
+              </p>
+            )}
             {/* Lead-age line: shows when this lead first landed in the CRM,
                 plus a plain-English "X days ago" so the agent can tell at a
                 glance how stale it is without doing math on the date. */}
@@ -2085,10 +2124,13 @@ export default function LeadDetail({
           composer above, with any upcoming reminders shown as a small
           list right under that composer. */}
 
-      {/* Lead info */}
-      <div className="px-5 py-4 space-y-3">
-        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Lead Info</h3>
-        {draft ? (
+      {/* Lead info — edit-mode only. The read-only view of these fields
+          now lives directly in the lead profile header (Address, Email,
+          Mortgage Company, Loan Amount, Added), so we only render this
+          panel when the agent is actively editing. */}
+      {draft && (
+        <div className="px-5 py-4 space-y-3">
+          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Lead Info</h3>
           <div className="space-y-3">
             <div>
               <Label className="text-xs text-muted-foreground mb-1 block">Email</Label>
@@ -2129,50 +2171,8 @@ export default function LeadDetail({
               <p className="text-sm text-foreground">{new Date(lead.createdAt).toLocaleDateString()}</p>
             </div>
           </div>
-        ) : (
-          <>
-            {/* Email lives here in the Lead Info panel rather than at the
-                top of the card. Clicking it opens the existing email
-                composer so the agent doesn't have to copy/paste. */}
-            {(lead as { email?: string | null }).email ? (
-              <div>
-                <p className="text-xs text-muted-foreground">Email</p>
-                <div className="flex items-start gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setEmailComposeOpen(true)}
-                    className="text-sm text-foreground flex-1 min-w-0 break-words text-left hover:text-primary hover:underline underline-offset-2"
-                    data-testid="lead-email-link"
-                  >
-                    {(lead as { email?: string }).email}
-                  </button>
-                  <CopyButton
-                    value={String((lead as { email?: string }).email ?? "")}
-                    label="Email"
-                    testId="copy-lead-email"
-                  />
-                </div>
-              </div>
-            ) : null}
-            {[
-              { label: "Address", value: lead.address },
-              { label: "Mortgage Company", value: lead.mortgageCompany },
-              { label: "Loan Amount", value: lead.loanAmount },
-              { label: "Added", value: new Date(lead.createdAt).toLocaleDateString() },
-            ].map(({ label, value }) => value ? (
-              <div key={label}>
-                <p className="text-xs text-muted-foreground">{label}</p>
-                <div className="flex items-start gap-1">
-                  <p className="text-sm text-foreground flex-1 min-w-0 break-words">{value}</p>
-                  {label === "Address" ? (
-                    <CopyButton value={String(value)} label={label} testId="copy-lead-address" />
-                  ) : null}
-                </div>
-              </div>
-            ) : null)}
-          </>
-        )}
-      </div>
+        </div>
+      )}
 
       </div>{/* end unified lead card */}
 
