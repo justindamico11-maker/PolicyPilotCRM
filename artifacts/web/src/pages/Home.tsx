@@ -662,8 +662,8 @@ export default function HomePage() {
           Wrapped together so the vertical dividers in the top + bottom
           rows visually connect with the horizontal divider in between
           (forms a clean + cross at the centre). */}
-      <div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-0 divide-y sm:divide-y-0 sm:divide-x divide-violet-500/30">
+      <div className="group">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-0 divide-y sm:divide-y-0 sm:divide-x divide-transparent group-hover:divide-violet-500/30 transition-colors">
         <Tile
           label="Policies Delivered"
           sub={null}
@@ -733,7 +733,7 @@ export default function HomePage() {
           can tweak their cut without leaving the dashboard. While
           editing, the card-level click-to-open-page is suppressed so
           the inputs behave normally. */}
-      <div className="border-t border-violet-500/30 -mt-px">
+      <div className="border-t border-transparent group-hover:border-violet-500/30 -mt-px transition-colors">
         <div
           className={cn(
             "bg-card rounded-none p-6 transition-colors",
