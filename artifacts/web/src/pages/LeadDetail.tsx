@@ -1088,7 +1088,7 @@ export default function LeadDetail({
           if (appDateRaw) {
             const d = new Date(appDateRaw);
             appDateLabel = !Number.isNaN(d.getTime())
-              ? d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })
+              ? d.toLocaleDateString("en-US", { month: "numeric", day: "numeric", year: "numeric" })
               : appDateRaw;
           }
 
