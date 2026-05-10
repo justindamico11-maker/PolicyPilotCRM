@@ -1936,42 +1936,138 @@ function LeadSpendCard() {
                   Lead Spend — {subTitle}
                 </h2>
               </div>
-              <div
-                className={cn(
-                  "text-5xl md:text-6xl font-bold tabular-nums tracking-tight mt-2",
-                  numCls(spend, "text-red-600 dark:text-red-400"),
-                )}
-              >
-                {isLoading ? "—" : <Money n={spend} />}
-              </div>
-              <div className="text-xs text-muted-foreground mt-2">
-                {period === "day"
-                  ? "Today's share is one-seventh of this week's recorded spend."
-                  : period === "week"
-                  ? "What you've spent acquiring leads this week (Mon–Sun)."
-                  : "Sum of every weekly spend record that overlaps the active month."}
-              </div>
-              <div className="grid grid-cols-2 gap-4 mt-4 pt-4 border-t">
-                <div>
-                  <div className="text-[11px] uppercase tracking-wide text-muted-foreground font-medium">
-                    {manualLeadsCount !== null ? `Leads ${sub} (manual)` : `Leads added ${sub}`}
+              {editingSpend ? (
+                <div className="space-y-3 mt-3">
+                  <div className="flex items-center justify-between rounded-md border bg-muted/40 px-2 py-1.5">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-7 w-7"
+                      onClick={() => shiftWeek(-1)}
+                      disabled={setSpend.isPending}
+                      aria-label="Previous week"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </Button>
+                    <div className="text-center leading-tight">
+                      <div className="text-xs font-semibold text-foreground">
+                        {fmtWeekRange(selectedWeek)}
+                      </div>
+                      <div className="text-[10px] text-muted-foreground">
+                        {isCurrentWeek ? "This week" : (
+                          <button
+                            type="button"
+                            className="underline hover:text-foreground"
+                            onClick={() => setSelectedWeek(currentWeekMonday)}
+                            disabled={setSpend.isPending}
+                          >
+                            Jump to this week
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-7 w-7"
+                      onClick={() => shiftWeek(1)}
+                      disabled={setSpend.isPending}
+                      aria-label="Next week"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </Button>
                   </div>
-                  <div className="text-2xl font-bold tabular-nums text-foreground mt-1">
-                    {leadsAdded}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">
+                        Spend ($)
+                      </label>
+                      <div className="relative mt-1">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground pointer-events-none">$</span>
+                        <Input
+                          type="number"
+                          min={0}
+                          step={1}
+                          value={spendDraft}
+                          onChange={(e) => setSpendDraft(e.target.value)}
+                          disabled={setSpend.isPending}
+                          className="pl-6"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">
+                        Leads bought
+                      </label>
+                      <Input
+                        type="number"
+                        min={0}
+                        step={1}
+                        value={leadsDraft}
+                        onChange={(e) => setLeadsDraft(e.target.value)}
+                        disabled={setSpend.isPending}
+                        placeholder="auto"
+                        className="mt-1"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-end gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setEditingSpend(false);
+                        setSelectedWeek(currentWeekMonday);
+                      }}
+                      disabled={setSpend.isPending}
+                    >
+                      <X className="w-4 h-4" />
+                    </Button>
+                    <Button size="sm" onClick={saveSpend} disabled={setSpend.isPending}>
+                      <Check className="w-4 h-4 mr-1" /> Save
+                    </Button>
                   </div>
                 </div>
-                <div>
-                  <div className="text-[11px] uppercase tracking-wide text-muted-foreground font-medium">
-                    Cost per lead
+              ) : (
+                <>
+                  <div
+                    className={cn(
+                      "text-5xl md:text-6xl font-bold tabular-nums tracking-tight mt-2",
+                      numCls(spend, "text-red-600 dark:text-red-400"),
+                    )}
+                  >
+                    {isLoading ? "—" : <Money n={spend} />}
                   </div>
-                  <div className={cn(
-                    "text-2xl font-bold tabular-nums mt-1",
-                    numCls(leadsAdded > 0 ? costPerLead : 0, "text-red-600 dark:text-red-400"),
-                  )}>
-                    {leadsAdded > 0 ? <Money n={costPerLead} /> : "—"}
+                  <div className="text-xs text-muted-foreground mt-2">
+                    {period === "day"
+                      ? "Today's share is one-seventh of this week's recorded spend."
+                      : period === "week"
+                      ? "What you've spent acquiring leads this week (Mon–Sun)."
+                      : "Sum of every weekly spend record that overlaps the active month."}
                   </div>
-                </div>
-              </div>
+                  <div className="grid grid-cols-2 gap-4 mt-4 pt-4 border-t">
+                    <div>
+                      <div className="text-[11px] uppercase tracking-wide text-muted-foreground font-medium">
+                        {manualLeadsCount !== null ? `Leads ${sub} (manual)` : `Leads added ${sub}`}
+                      </div>
+                      <div className="text-2xl font-bold tabular-nums text-foreground mt-1">
+                        {leadsAdded}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] uppercase tracking-wide text-muted-foreground font-medium">
+                        Cost per lead
+                      </div>
+                      <div className={cn(
+                        "text-2xl font-bold tabular-nums mt-1",
+                        numCls(leadsAdded > 0 ? costPerLead : 0, "text-red-600 dark:text-red-400"),
+                      )}>
+                        {leadsAdded > 0 ? <Money n={costPerLead} /> : "—"}
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Per-week breakdown for the selected period. */}
@@ -2028,18 +2124,23 @@ function LeadSpendCard() {
             </div>
 
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setSpendDialogOpen(false)}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setEditingSpend(false);
+                  setSpendDialogOpen(false);
+                }}
+              >
                 Close
               </Button>
-              <Button
-                onClick={() => {
-                  setSpendDialogOpen(false);
-                  setEditingSpend(true);
-                }}
-                data-testid="lead-spend-dialog-edit"
-              >
-                <Pencil className="w-3.5 h-3.5 mr-1" /> Edit weekly amounts
-              </Button>
+              {!editingSpend && (
+                <Button
+                  onClick={() => setEditingSpend(true)}
+                  data-testid="lead-spend-dialog-edit"
+                >
+                  <Pencil className="w-3.5 h-3.5 mr-1" /> Edit weekly amounts
+                </Button>
+              )}
             </div>
           </div>
         </div>
