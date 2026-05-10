@@ -417,7 +417,7 @@ function NewMessageDialog({
               rows={4}
               value={body}
               onChange={(e) => setBody(e.target.value)}
-              placeholder="Type your message…"
+              placeholder="iMessage"
               className="text-sm resize-none"
               data-testid="input-new-message-body"
             />
