@@ -1127,10 +1127,7 @@ export default function LeadDetail({
                   data-testid="lead-carrier-pill"
                 >
                   <Shield className="w-3 h-3 flex-shrink-0" />
-                  <span>
-                    {carrier}
-                    {product ? <span className="opacity-70"> · {product}</span> : null}
-                  </span>
+                  <span>{carrier}</span>
                 </span>
               )}
               {premium && (
