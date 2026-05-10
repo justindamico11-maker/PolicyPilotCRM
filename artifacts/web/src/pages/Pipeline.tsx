@@ -646,13 +646,16 @@ export default function Pipeline() {
                       if (!premium && !appDate && !carrier && !stateAbbr) return null;
                       // Plain text meta line — no pill bubbles. Items are
                       // separated by middots so the row stays scannable.
+                      // App date moved to the end so the most-scanned info
+                      // (state, premium, carrier) reads first. Bumped to
+                      // sm + foreground/90 for readability on dark mode.
                       const parts: string[] = [];
                       if (stateAbbr) parts.push(stateAbbr);
                       if (premium) parts.push(`${premium}/yr`);
-                      if (appDate) parts.push(appDate);
                       if (carrier) parts.push(carrier);
+                      if (appDate) parts.push(appDate);
                       return (
-                        <div className="text-xs text-muted-foreground mt-0.5">
+                        <div className="text-sm text-foreground/90 mt-1">
                           {parts.join(" · ")}
                         </div>
                       );
