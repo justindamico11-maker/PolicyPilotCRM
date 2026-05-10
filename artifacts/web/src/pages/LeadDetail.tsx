@@ -1086,7 +1086,12 @@ export default function LeadDetail({
           const appDateRaw = (lead as { applicationDate?: string | null }).applicationDate?.trim() ?? "";
           let appDateLabel = "";
           if (appDateRaw) {
-            const d = new Date(appDateRaw);
+            // Imports often store the date as a free-text string like
+            // "December 28th, 2026" which Date can't parse. Strip the
+            // ordinal suffix (st/nd/rd/th) first so we can normalise to
+            // an all-digits M/D/YYYY format.
+            const cleaned = appDateRaw.replace(/(\d+)(st|nd|rd|th)\b/gi, "$1");
+            const d = new Date(cleaned);
             appDateLabel = !Number.isNaN(d.getTime())
               ? d.toLocaleDateString("en-US", { month: "numeric", day: "numeric", year: "numeric" })
               : appDateRaw;
