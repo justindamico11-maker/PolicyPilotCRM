@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, createContext, useContext, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueries, useQueryClient } from "@tanstack/react-query";
 import Logo from "@/components/Logo";
 import {
   TrendingUp,
@@ -22,6 +22,9 @@ import {
   MessageSquare,
   CalendarCheck,
   Banknote,
+  Phone,
+  Shield,
+  MapPin,
 } from "lucide-react";
 import {
   useGetSalesDashboard,
@@ -31,6 +34,8 @@ import {
   useSetLeadSpend,
   useGetLeadSpend,
   getGetLeadSpendQueryKey,
+  getLead,
+  getGetLeadQueryKey,
 } from "@workspace/api-client-react";
 import {
   Dialog,
@@ -85,6 +90,78 @@ const SHORT_MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
+
+/**
+ * Pull the same set of "at-a-glance" fields the lead profile header
+ * displays out of a raw lead row. Returns formatted, ready-to-render
+ * strings (or empty strings when missing) so callers can branch on
+ * truthiness without re-doing the formatting.
+ */
+function extractLeadHeaderInfo(
+  lead: (Record<string, unknown> & { phone?: string }) | undefined,
+): {
+  phone: string;
+  stateAbbr: string;
+  carrier: string;
+  premium: string;
+  appDateLabel: string;
+} {
+  if (!lead) {
+    return { phone: "", stateAbbr: "", carrier: "", premium: "", appDateLabel: "" };
+  }
+
+  // Phone — take the first line if multiple are stored, then format
+  // 10-digit US numbers as XXX-XXX-XXXX to match the profile header.
+  const rawPhone = String(lead.phone ?? "").split(/[\n,;]/)[0]?.trim() ?? "";
+  const digits = rawPhone.replace(/\D+/g, "");
+  const phone =
+    digits.length === 10
+      ? `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`
+      : digits.length === 11 && digits.startsWith("1")
+        ? `${digits.slice(1, 4)}-${digits.slice(4, 7)}-${digits.slice(7)}`
+        : rawPhone;
+
+  // State abbreviation — parsed from the free-text address (US format
+  // "..., City, ST" or "..., City, ST ZIP").
+  const addr = String((lead as { address?: string }).address ?? "");
+  const stateMatch = addr.match(/,\s*([A-Z]{2})(?:\s+\d{5}(?:-\d{4})?)?\s*$/);
+  const stateAbbr = stateMatch?.[1] ?? "";
+
+  const carrier = String((lead as { carrier?: string }).carrier ?? "").trim();
+
+  const rawPremium = String(
+    (lead as { premiumAmount?: string }).premiumAmount ?? "",
+  ).trim();
+  const cents = (lead as { annualPremiumCents?: number | null }).annualPremiumCents;
+  const premium =
+    rawPremium ||
+    (cents && cents > 0
+      ? `$${(cents / 100).toLocaleString(undefined, {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 0,
+        })}`
+      : "");
+
+  // Application date — strip ordinal suffixes ("December 28th, 2026") so
+  // Date can parse, fall back to the raw string if it still won't parse.
+  const appDateRaw = String(
+    (lead as { applicationDate?: string }).applicationDate ?? "",
+  ).trim();
+  let appDateLabel = "";
+  if (appDateRaw) {
+    const cleaned = appDateRaw.replace(/(\d+)(st|nd|rd|th)\b/gi, "$1");
+    const d = new Date(cleaned);
+    appDateLabel = !Number.isNaN(d.getTime())
+      ? d.toLocaleDateString("en-US", {
+          month: "numeric",
+          day: "numeric",
+          year: "numeric",
+        })
+      : appDateRaw;
+  }
+
+  return { phone, stateAbbr, carrier, premium, appDateLabel };
+}
 
 function fmtMoney(n: number): string {
   return new Intl.NumberFormat("en-US", {
@@ -233,6 +310,20 @@ export default function HomePage() {
     setRecentlyViewed(getRecentlyViewed());
     return subscribeRecentlyViewed(() => setRecentlyViewed(getRecentlyViewed()));
   }, []);
+
+  // Fetch the live profile for each recently-viewed lead so the dashboard
+  // can show the same header info (phone, state, carrier, premium, app
+  // date) that appears at the top of the lead profile page. Cached for a
+  // minute so flipping back to the dashboard is instant.
+  const recentlyViewedLeadQueries = useQueries({
+    queries: recentlyViewed.map((entry) => ({
+      queryKey: getGetLeadQueryKey(entry.id),
+      queryFn: ({ signal }: { signal?: AbortSignal }) =>
+        getLead(entry.id, { signal }),
+      staleTime: 60_000,
+      retry: false,
+    })),
+  });
 
   const { data: profile } = useQuery<UserProfile>({
     queryKey: ["me"],
@@ -802,21 +893,73 @@ export default function HomePage() {
             </div>
           ) : (
             <ul className="divide-y">
-              {recentlyViewed.map((entry) => (
-                <li key={entry.id} className="py-2.5">
-                  <Link
-                    href={`/leads/${entry.id}`}
-                    className="flex items-center justify-between gap-3 hover:bg-muted/50 -mx-2 px-2 py-1.5 rounded-md"
-                  >
-                    <span className="font-medium text-sm text-foreground truncate">
-                      {entry.name}
-                    </span>
-                    <span className="text-[10px] text-muted-foreground flex-shrink-0">
-                      {new Date(entry.viewedAt).toLocaleString()}
-                    </span>
-                  </Link>
-                </li>
-              ))}
+              {recentlyViewed.map((entry, idx) => {
+                const lead = recentlyViewedLeadQueries[idx]?.data as
+                  | (Record<string, unknown> & { name?: string; phone?: string })
+                  | undefined;
+                const info = extractLeadHeaderInfo(lead);
+                return (
+                  <li key={entry.id} className="py-3">
+                    <Link
+                      href={`/leads/${entry.id}`}
+                      className="flex items-start justify-between gap-3 hover:bg-muted/50 -mx-2 px-2 py-1.5 rounded-md"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                          <span className="font-medium text-sm text-foreground truncate">
+                            {lead?.name ?? entry.name}
+                          </span>
+                          {info.phone && (
+                            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+                              <Phone className="w-3 h-3" />
+                              {info.phone}
+                            </span>
+                          )}
+                        </div>
+                        {(info.stateAbbr ||
+                          info.carrier ||
+                          info.premium ||
+                          info.appDateLabel) && (
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs">
+                            {info.stateAbbr && (
+                              <span className="inline-flex items-center gap-1 text-muted-foreground">
+                                <MapPin className="w-3 h-3" />
+                                <span className="font-semibold text-foreground">
+                                  {info.stateAbbr}
+                                </span>
+                              </span>
+                            )}
+                            {info.carrier && (
+                              <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-semibold">
+                                <Shield className="w-3 h-3" />
+                                {info.carrier}
+                              </span>
+                            )}
+                            {info.premium && (
+                              <span className="inline-flex items-center gap-1 text-foreground font-semibold tabular-nums">
+                                <DollarSign className="w-3 h-3" />
+                                {info.premium}
+                                <span className="text-muted-foreground font-normal">
+                                  /AP
+                                </span>
+                              </span>
+                            )}
+                            {info.appDateLabel && (
+                              <span className="inline-flex items-center gap-1 text-muted-foreground">
+                                <CalendarDays className="w-3 h-3" />
+                                Applied {info.appDateLabel}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      <span className="text-[10px] text-muted-foreground flex-shrink-0 mt-0.5">
+                        {new Date(entry.viewedAt).toLocaleString()}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
