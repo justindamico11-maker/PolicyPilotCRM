@@ -931,7 +931,7 @@ export default function HomePage() {
                               </span>
                             )}
                             {info.carrier && (
-                              <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 font-semibold">
+                              <span className="inline-flex items-center gap-1.5 text-purple-800 dark:text-purple-300 font-semibold">
                                 <Shield className="w-4 h-4" />
                                 {info.carrier}
                               </span>
