@@ -1098,7 +1098,7 @@ export default function LeadDetail({
 
           return (
             <div
-              className="hidden sm:flex flex-col items-end gap-1.5 text-xs flex-shrink-0 mr-1"
+              className="hidden sm:flex flex-col items-end gap-1.5 text-xs flex-shrink-0 ml-auto pr-2"
               data-testid="lead-quickinfo"
             >
               {stateAbbr && (
