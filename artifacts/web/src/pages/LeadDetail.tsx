@@ -899,21 +899,25 @@ export default function LeadDetail({
                 // tag like "(TPS)") into a single string. Pull out every
                 // phone-shaped run so each gets its own clickable row +
                 // SMS button instead of rendering as one giant link.
-                // Trailing tag must contain a letter (e.g. "(TPS)") so we
-                // don't accidentally swallow the next number's area code
-                // like "(734)" when two numbers run together.
-                const re = /(\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4})(\s*\([^)]*[A-Za-z][^)]*\))?/g;
+                // Pull the digits out of every phone-shaped run and drop
+                // any trailing letter tags like "(TPS)" — display should
+                // be a clean number only.
+                const re = /\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/g;
                 const matches: { display: string; digits: string }[] = [];
                 let m: RegExpExecArray | null;
                 while ((m = re.exec(lead.phone)) !== null) {
-                  matches.push({
-                    display: (m[1] + (m[2] ?? "")).trim(),
-                    digits: m[1].replace(/\D/g, ""),
-                  });
+                  const digits = m[0].replace(/\D/g, "");
+                  const display = digits.length === 10
+                    ? `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`
+                    : m[0].trim();
+                  matches.push({ display, digits });
                 }
                 const phones = matches.length > 0
                   ? matches
-                  : [{ display: lead.phone, digits: lead.phone.replace(/[^\d+]/g, "") }];
+                  : [{
+                      display: lead.phone.replace(/[A-Za-z()]/g, "").trim(),
+                      digits: lead.phone.replace(/[^\d+]/g, ""),
+                    }];
                 return (
                   <span className="flex flex-col gap-0.5">
                     {phones.map((p, i) => (
