@@ -879,10 +879,10 @@ export default function HomePage() {
         <div className="bg-card rounded-xl p-5">
           <div className="flex items-center justify-between mb-3">
             <div>
-              <h2 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-                <Eye className="w-3.5 h-3.5" /> Recently Viewed
+              <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
+                <Eye className="w-5 h-5" /> Recently Viewed
               </h2>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 Profiles you opened on this device
               </p>
             </div>
@@ -905,13 +905,13 @@ export default function HomePage() {
                       className="flex items-start justify-between gap-3 hover:bg-muted/50 -mx-2 px-2 py-1.5 rounded-md"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                          <span className="font-medium text-sm text-foreground truncate">
+                        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                          <span className="font-semibold text-base text-foreground truncate">
                             {lead?.name ?? entry.name}
                           </span>
                           {info.phone && (
-                            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
-                              <Phone className="w-3 h-3" />
+                            <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground tabular-nums">
+                              <Phone className="w-4 h-4" />
                               {info.phone}
                             </span>
                           )}
@@ -920,24 +920,24 @@ export default function HomePage() {
                           info.carrier ||
                           info.premium ||
                           info.appDateLabel) && (
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs">
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1.5 text-sm">
                             {info.stateAbbr && (
-                              <span className="inline-flex items-center gap-1 text-muted-foreground">
-                                <MapPin className="w-3 h-3" />
+                              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                                <MapPin className="w-4 h-4" />
                                 <span className="font-semibold text-foreground">
                                   {info.stateAbbr}
                                 </span>
                               </span>
                             )}
                             {info.carrier && (
-                              <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-semibold">
-                                <Shield className="w-3 h-3" />
+                              <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 font-semibold">
+                                <Shield className="w-4 h-4" />
                                 {info.carrier}
                               </span>
                             )}
                             {info.premium && (
-                              <span className="inline-flex items-center gap-1 text-foreground font-semibold tabular-nums">
-                                <DollarSign className="w-3 h-3" />
+                              <span className="inline-flex items-center gap-1.5 text-foreground font-semibold tabular-nums">
+                                <DollarSign className="w-4 h-4" />
                                 {info.premium}
                                 <span className="text-muted-foreground font-normal">
                                   /AP
@@ -945,15 +945,15 @@ export default function HomePage() {
                               </span>
                             )}
                             {info.appDateLabel && (
-                              <span className="inline-flex items-center gap-1 text-muted-foreground">
-                                <CalendarDays className="w-3 h-3" />
+                              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                                <CalendarDays className="w-4 h-4" />
                                 Applied {info.appDateLabel}
                               </span>
                             )}
                           </div>
                         )}
                       </div>
-                      <span className="text-[10px] text-muted-foreground flex-shrink-0 mt-0.5">
+                      <span className="text-xs text-muted-foreground flex-shrink-0 mt-1">
                         {new Date(entry.viewedAt).toLocaleString()}
                       </span>
                     </Link>
