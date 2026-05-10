@@ -7,11 +7,6 @@ import {
   TrendingDown,
   DollarSign,
   Eye,
-  Activity as ActivityIcon,
-  PhoneIncoming,
-  PhoneOutgoing,
-  MessageCircle,
-  Tag,
   Trophy,
   CalendarDays,
   ChevronRight,
@@ -33,8 +28,6 @@ import {
   getGetSalesDashboardQueryKey,
   useGetActivityDashboard,
   getGetActivityDashboardQueryKey,
-  useGetRecentActivity,
-  getGetRecentActivityQueryKey,
   useSetLeadSpend,
   useGetLeadSpend,
   getGetLeadSpendQueryKey,
@@ -230,18 +223,6 @@ export default function HomePage() {
       refetchInterval: pickedMonth ? false : 60_000,
     },
   });
-
-  // Cross-lead activity feed for the dashboard's "Recent Activity"
-  // card — newest 10 events across the agent's whole book. Polled at
-  // the same cadence as the other live tiles so it stays current.
-  const recentActivityParams = useMemo(() => ({ limit: 10 }), []);
-  const { data: recentActivityData } = useGetRecentActivity(recentActivityParams, {
-    query: {
-      queryKey: getGetRecentActivityQueryKey(recentActivityParams),
-      refetchInterval: 60_000,
-    },
-  });
-  const recentActivity = recentActivityData?.items ?? [];
 
   // Recently-viewed leads come from localStorage (per-device). Subscribe
   // so opening a profile in another tab updates the dashboard live.
@@ -801,12 +782,9 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* Bottom row — three quick-glance cards: leads the agent has
-          most recently opened, the latest cross-lead activity feed,
-          and the recent sold/cancelled list. Stacks on mobile. */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        {/* Recently viewed leads — sourced from localStorage so each
-            device shows the agent's own browse history. */}
+      {/* Bottom row — full-width "Recently Viewed" card so the agent
+          can jump straight back into any profile they had open. */}
+      <div>
         <div className="bg-card rounded-xl p-5">
           <div className="flex items-center justify-between mb-3">
             <div>
@@ -843,171 +821,6 @@ export default function HomePage() {
           )}
         </div>
 
-        {/* Recent activity — newest cross-lead engagement events
-            (calls, texts, status flips). Pulls from the new
-            /dashboard/recent-activity endpoint. */}
-        <div className="bg-card rounded-xl p-5">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <h2 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-                <ActivityIcon className="w-3.5 h-3.5" /> Recent Activity
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Latest engagement across your leads
-              </p>
-            </div>
-          </div>
-          {recentActivity.length === 0 ? (
-            <div className="py-12 text-center text-sm text-muted-foreground">
-              No activity yet.
-            </div>
-          ) : (
-            <ul className="divide-y">
-              {recentActivity.map((entry) => {
-                const { icon: ActIcon, label, tone } = (() => {
-                  switch (entry.type) {
-                    case "call_out":
-                      return { icon: PhoneOutgoing, label: "Outbound call", tone: "text-emerald-600 dark:text-emerald-400" };
-                    case "call_in":
-                      return { icon: PhoneIncoming, label: "Inbound call", tone: "text-blue-600 dark:text-blue-400" };
-                    case "sms_out":
-                      return { icon: MessageCircle, label: "Text sent", tone: "text-violet-600 dark:text-violet-400" };
-                    case "sms_in":
-                      return { icon: MessageCircle, label: "Text received", tone: "text-blue-600 dark:text-blue-400" };
-                    case "status_change":
-                      return { icon: Tag, label: "Status changed", tone: "text-amber-600 dark:text-amber-400" };
-                    case "stage_change":
-                      return { icon: Tag, label: "Stage changed", tone: "text-amber-600 dark:text-amber-400" };
-                    case "policy_status_change":
-                      return { icon: Tag, label: "Policy updated", tone: "text-amber-600 dark:text-amber-400" };
-                    case "appointment_set":
-                      return { icon: CalendarCheck, label: "Appointment set", tone: "text-blue-600 dark:text-blue-400" };
-                    default:
-                      return { icon: ActivityIcon, label: entry.type, tone: "text-muted-foreground" };
-                  }
-                })();
-                return (
-                  <li key={entry.activityId} className="py-2.5">
-                    <Link
-                      href={`/leads/${entry.leadId}`}
-                      className="flex items-start gap-3 hover:bg-muted/50 -mx-2 px-2 py-1.5 rounded-md"
-                    >
-                      <ActIcon className={cn("w-4 h-4 mt-0.5 flex-shrink-0", tone)} />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium text-sm text-foreground truncate">
-                            {entry.leadName}
-                          </span>
-                          {!entry.isMine && (
-                            <Badge
-                              variant="outline"
-                              className="text-[10px] py-0 px-1.5 font-normal bg-muted/60"
-                            >
-                              Teammate
-                            </Badge>
-                          )}
-                        </div>
-                        <div className="text-xs text-muted-foreground mt-0.5 truncate">
-                          {label}
-                          {entry.content ? ` · ${entry.content}` : ""}
-                        </div>
-                      </div>
-                      <span className="text-[10px] text-muted-foreground flex-shrink-0 mt-0.5">
-                        {new Date(entry.createdAt).toLocaleString()}
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-
-        {/* Recent sold list — was full-width, now lives as the third
-            card in the dashboard's bottom row. */}
-        <div className="bg-card rounded-xl p-5">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <h2 className="text-sm font-semibold text-foreground">
-                Recent Sold &amp; Cancelled
-              </h2>
-              <p className="text-xs text-muted-foreground" data-testid="recent-window-label">
-                {windowLabel}
-              </p>
-            </div>
-            <Link
-              href="/pipeline"
-              className="text-xs text-primary hover:underline flex items-center gap-1"
-            >
-              Open pipeline <ChevronRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          {summary.recentSold.length === 0 ? (
-            isLoading ? (
-              <div className="py-12 text-center text-sm text-muted-foreground">
-                Loading…
-              </div>
-            ) : null
-          ) : (
-            <ul className="divide-y">
-              {summary.recentSold.map((entry) => (
-                <li key={entry.leadId + entry.soldAt} className="py-2.5">
-                  <Link
-                    href={`/leads/${entry.leadId}`}
-                    className="flex items-center justify-between gap-3 hover:bg-muted/50 -mx-2 px-2 py-1.5 rounded-md"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-sm text-foreground truncate">
-                          {entry.leadName}
-                        </span>
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            "text-[10px] py-0 px-1.5 font-normal",
-                            entry.status === "sold"
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30"
-                              : "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30",
-                          )}
-                        >
-                          {entry.status === "sold" ? "Sold" : "Cancelled"}
-                        </Badge>
-                        {!entry.isMine && (
-                          <Badge
-                            variant="outline"
-                            className="text-[10px] py-0 px-1.5 font-normal bg-muted/60"
-                          >
-                            Teammate
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="text-xs text-muted-foreground mt-0.5">
-                        {new Date(entry.soldAt).toLocaleString()}
-                      </div>
-                    </div>
-                    <div className="text-right flex-shrink-0">
-                      <div
-                        className={cn(
-                          "text-sm font-semibold tabular-nums",
-                          entry.status === "sold"
-                            ? "text-emerald-700 dark:text-emerald-300"
-                            : "text-rose-700 dark:text-rose-300",
-                        )}
-                      >
-                        {entry.status === "cancelled" ? "−" : ""}
-                        <Money n={entry.annualPremium} />
-                      </div>
-                      <div className="text-[10px] text-muted-foreground">
-                        annual premium
-                      </div>
-                    </div>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
       </div>
     </div>
     </ActivityProvider>
