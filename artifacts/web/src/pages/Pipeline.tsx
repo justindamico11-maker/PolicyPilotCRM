@@ -293,18 +293,29 @@ export default function Pipeline() {
     const ids = Array.from(selected);
     setBulkDeleting(true);
     try {
-      await customFetch("/api/leads/bulk", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids }),
-      });
+      // The server caps bulk-delete at 500 ids per request, so chunk
+      // larger selections into sequential batches. This lets agents
+      // wipe entire stages (often thousands of dead leads) in one go.
+      const BATCH = 500;
+      for (let i = 0; i < ids.length; i += BATCH) {
+        const slice = ids.slice(i, i + BATCH);
+        await customFetch("/api/leads/bulk", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: slice }),
+        });
+      }
       toast({ title: `${ids.length} ${ids.length === 1 ? "lead" : "leads"} deleted` });
       setSelected(new Set());
       setBulkDeleteOpen(false);
       qc.invalidateQueries({ queryKey: getListLeadsQueryKey() });
       qc.invalidateQueries({ queryKey: getGetPipelineStatsQueryKey() });
-    } catch {
-      toast({ title: "Failed to delete leads", variant: "destructive" });
+    } catch (e) {
+      toast({
+        title: "Failed to delete leads",
+        description: e instanceof Error ? e.message : undefined,
+        variant: "destructive",
+      });
     } finally {
       setBulkDeleting(false);
     }

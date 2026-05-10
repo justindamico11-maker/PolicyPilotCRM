@@ -564,7 +564,6 @@ router.patch("/leads/:id/sale", async (req, res) => {
 router.delete("/leads/bulk", async (req, res) => {
   try {
     const userId = req.userId!;
-    req.log.info({ body: req.body, contentType: req.headers["content-type"] }, "bulk-delete request received");
     const { ids } = req.body as { ids?: unknown };
     if (!Array.isArray(ids) || ids.length === 0) {
       res.status(400).json({ error: "ids must be a non-empty array" });
