@@ -964,7 +964,7 @@ export default function HomePage() {
               Open a lead profile to see it here.
             </div>
           ) : (
-            <ul className="divide-y">
+            <ul className="divide-y divide-violet-500/30">
               {recentlyViewed.slice(0, 5).map((entry, idx) => {
                 const lead = recentlyViewedLeadQueries[idx]?.data as
                   | (Record<string, unknown> & { name?: string; phone?: string })
@@ -999,7 +999,7 @@ export default function HomePage() {
                     Open a lead profile to see it here.
                   </div>
                 ) : (
-                  <ul className="divide-y">
+                  <ul className="divide-y divide-violet-500/30">
                     {recentlyViewed.map((entry, idx) => {
                       const lead = recentlyViewedLeadQueries[idx]?.data as
                         | (Record<string, unknown> & { name?: string; phone?: string })
