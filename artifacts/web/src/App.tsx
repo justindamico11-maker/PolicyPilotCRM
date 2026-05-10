@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ClerkProvider, SignIn, SignUp, Show, useClerk } from "@clerk/react";
+import { ClerkProvider, SignIn, SignUp, Show, useClerk, useAuth } from "@clerk/react";
+import { setAuthTokenGetter } from "@workspace/api-client-react";
 import { Switch, Route, useLocation, Router as WouterRouter, Redirect } from "wouter";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -249,16 +250,45 @@ function ProfileGate() {
   );
 }
 
+function AuthTokenBridge({ children }: { children: React.ReactNode }) {
+  const { isLoaded, isSignedIn, getToken } = useAuth();
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    if (isSignedIn) {
+      setAuthTokenGetter(() => getToken());
+      setReady(true);
+    } else {
+      setAuthTokenGetter(null);
+      setReady(true);
+    }
+    return () => {
+      setAuthTokenGetter(null);
+    };
+  }, [isLoaded, isSignedIn, getToken]);
+
+  if (!isLoaded || !ready) {
+    return (
+      <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">
+        Loading...
+      </div>
+    );
+  }
+
+  return <>{children}</>;
+}
+
 function AuthenticatedApp() {
   return (
-    <>
+    <AuthTokenBridge>
       <Show when="signed-in">
         <ProfileGate />
       </Show>
       <Show when="signed-out">
         <LandingPage />
       </Show>
-    </>
+    </AuthTokenBridge>
   );
 }
 
