@@ -662,8 +662,8 @@ export default function HomePage() {
           Wrapped together so the vertical dividers in the top + bottom
           rows visually connect with the horizontal divider in between
           (forms a clean + cross at the centre). */}
-      <div className="group">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-0 divide-y sm:divide-y-0 sm:divide-x divide-transparent group-hover:divide-violet-500/30 transition-colors">
+      <div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-0 divide-y sm:divide-y-0 sm:divide-x divide-violet-500/30">
         <Tile
           label="Policies Delivered"
           sub={null}
@@ -733,12 +733,12 @@ export default function HomePage() {
           can tweak their cut without leaving the dashboard. While
           editing, the card-level click-to-open-page is suppressed so
           the inputs behave normally. */}
-      <div className="border-t border-transparent group-hover:border-violet-500/30 -mt-px transition-colors">
+      <div>
         <div
           className={cn(
-            "bg-card rounded-none p-6 transition-colors",
+            "bg-card rounded-none p-6 transition-colors ring-1 ring-transparent ring-inset",
             !editingPct &&
-              "hover:bg-muted/30 cursor-pointer",
+              "hover:bg-violet-500/5 hover:ring-violet-500/40 cursor-pointer",
           )}
           role={editingPct ? undefined : "button"}
           tabIndex={editingPct ? undefined : 0}
@@ -1713,8 +1713,8 @@ function LeadSpendCard() {
     <>
       <div
           className={cn(
-            "bg-card rounded-xl p-6 transition-colors border-t border-border",
-            !editingSpend && "hover:bg-muted/30 cursor-pointer",
+            "bg-card rounded-xl p-6 transition-colors ring-1 ring-transparent ring-inset",
+            !editingSpend && "hover:bg-violet-500/5 hover:ring-violet-500/40 cursor-pointer",
           )}
           data-testid="tile-lead-spend"
           role={editingSpend ? undefined : "button"}
@@ -2098,8 +2098,8 @@ function Tile({
   return (
     <Wrap
       className={cn(
-        "bg-card rounded-none p-5 text-left w-full block transition-colors",
-        clickable && "hover:bg-muted/30 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+        "bg-card rounded-none p-5 text-left w-full block transition-colors ring-1 ring-transparent ring-inset",
+        clickable && "hover:bg-violet-500/5 hover:ring-violet-500/40 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
       )}
       data-testid={testId}
       {...(clickable
