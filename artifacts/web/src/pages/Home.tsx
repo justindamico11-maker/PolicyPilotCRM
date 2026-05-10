@@ -1660,9 +1660,9 @@ function OutreachCallsCard({
           <div className="flex items-center gap-2">
             <PhoneCall className="w-4 h-4 text-blue-600 dark:text-blue-300 shrink-0" />
             <div className="flex items-baseline gap-2">
-              <h2 className="text-sm font-semibold text-foreground">Phone Calls</h2>
+              <h2 className="text-lg font-semibold text-foreground">Phone Calls</h2>
               <span
-                className="text-xl font-bold text-foreground tabular-nums leading-none"
+                className="text-2xl font-bold text-foreground tabular-nums leading-none"
                 data-testid="calls-today-total"
               >
                 {isLoading ? "—" : calls.total}
