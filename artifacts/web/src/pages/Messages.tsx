@@ -486,8 +486,13 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
   }, [data?.messages.length]);
 
   const send = () => {
-    const body = draft.trim();
-    if (!body || !data) return;
+    const raw = draft.trim();
+    if (!raw || !data) return;
+    // Auto-fill any merge tags ({{firstName}}, {{company}}, etc.) right
+    // before sending — covers the case where the agent typed or pasted
+    // a template directly without using the Templates picker.
+    const mergeMap = buildScriptMergeMap((fullLead ?? data.lead) as any, profile ?? null);
+    const body = applyScriptMerge(raw, mergeMap).merged;
     smsMut.mutate(
       { data: { to: data.lead.phone, message: body, leadId, channel } },
       {
