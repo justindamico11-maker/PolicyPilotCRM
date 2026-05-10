@@ -663,7 +663,7 @@ export default function HomePage() {
           rows visually connect with the horizontal divider in between
           (forms a clean + cross at the centre). */}
       <div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-0 divide-y sm:divide-y-0 sm:divide-x divide-violet-500/60">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-0 divide-y sm:divide-y-0 sm:divide-x divide-violet-500/30">
         <Tile
           label="Policies Delivered"
           sub={null}
@@ -733,7 +733,7 @@ export default function HomePage() {
           can tweak their cut without leaving the dashboard. While
           editing, the card-level click-to-open-page is suppressed so
           the inputs behave normally. */}
-      <div className="border-t border-violet-500/60 -mt-px">
+      <div className="border-t border-violet-500/30 -mt-px">
         <div
           className={cn(
             "bg-card rounded-none p-6 transition-colors",
@@ -856,7 +856,7 @@ export default function HomePage() {
       {/* Lead Spend — sits directly below Your Commission, separated
           by the same violet divider used elsewhere on the dashboard so
           income and acquisition cost read as a connected stack. */}
-      <div className="border-t border-violet-500/60 -mt-px">
+      <div className="border-t border-violet-500/30 -mt-px">
         <LeadSpendCard />
       </div>
 
