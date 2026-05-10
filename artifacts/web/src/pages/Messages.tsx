@@ -657,10 +657,14 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
                 <ChevronDown className="w-3 h-3 text-muted-foreground" />
               </Button>
             </PopoverTrigger>
-            <PopoverContent align="start" className="w-64 p-1" sideOffset={4}>
+            <PopoverContent align="start" className="w-72 p-1" sideOffset={4}>
               {templates ? (
                 Object.entries(TEMPLATE_LABEL).map(([key, label]) => {
                   const text = (templates as any)[key] as string | undefined;
+                  // Pre-fill merge tags using the current lead so the
+                  // preview shows exactly what will be sent.
+                  const previewMap = buildScriptMergeMap((data?.lead ?? {}) as any, profile ?? null);
+                  const preview = text ? applyScriptMerge(text, previewMap).merged : "";
                   return (
                     <button
                       key={key}
@@ -671,7 +675,7 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
                     >
                       <div className="font-medium text-foreground">{label}</div>
                       {text ? (
-                        <div className="text-xs text-muted-foreground truncate mt-0.5">{text}</div>
+                        <div className="text-xs text-muted-foreground line-clamp-2 mt-0.5 whitespace-pre-wrap">{preview}</div>
                       ) : (
                         <div className="text-xs text-muted-foreground italic mt-0.5">Not set — edit in Settings</div>
                       )}
