@@ -882,9 +882,6 @@ export default function HomePage() {
               <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
                 <Eye className="w-5 h-5" /> Recently Viewed
               </h2>
-              <p className="text-sm text-muted-foreground">
-                Profiles you opened on this device
-              </p>
             </div>
           </div>
           {recentlyViewed.length === 0 ? (
