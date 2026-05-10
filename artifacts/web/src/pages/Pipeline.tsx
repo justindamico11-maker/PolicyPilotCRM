@@ -381,7 +381,7 @@ export default function Pipeline() {
       {/* Header */}
       <div className="border-b border-border bg-card px-6 py-4 flex items-center gap-4">
         <div>
-          <h1 className="font-display text-xl text-foreground leading-tight">Pipeline</h1>
+          <h1 className="font-display text-xl text-foreground leading-tight">Leads</h1>
           <p className="text-xs text-muted-foreground mt-0.5">
             {leads.length} {leads.length === 1 ? "lead" : "leads"}
           </p>
