@@ -214,17 +214,34 @@ export default function MessagesPage() {
               filteredThreads.map((t) => {
                 const active = t.leadId === selectedLeadId;
                 return (
-                  <button
+                  <div
                     key={t.leadId}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
                     onClick={() => setSelectedLeadId(t.leadId)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelectedLeadId(t.leadId);
+                      }
+                    }}
                     className={cn(
-                      "w-full text-left px-4 py-3 border-b transition-colors",
+                      "w-full text-left px-4 py-3 border-b transition-colors cursor-pointer",
                       active ? "bg-primary/10" : "hover:bg-muted/50",
                     )}
                   >
                     <div className="flex items-baseline justify-between gap-2 mb-0.5">
-                      <span className="font-medium text-sm text-foreground truncate">{t.leadName}</span>
+                      {/* Tapping the name jumps to the lead profile;
+                          tapping anywhere else on the row just selects
+                          the conversation. */}
+                      <Link
+                        href={`/leads/${t.leadId}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="font-medium text-sm text-foreground truncate hover:underline hover:text-primary"
+                        title="Open lead profile"
+                      >
+                        {t.leadName}
+                      </Link>
                       <span className="text-[10px] text-muted-foreground flex-shrink-0">
                         {formatTimeShort(t.lastAt)}
                       </span>
@@ -254,7 +271,7 @@ export default function MessagesPage() {
                         {t.messageCount} msg{t.messageCount === 1 ? "" : "s"}
                       </span>
                     </div>
-                  </button>
+                  </div>
                 );
               })
             )}
