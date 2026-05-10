@@ -609,7 +609,7 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
             <h2 className="text-2xl font-extrabold text-foreground truncate">…</h2>
           )}
         </div>
-        <LeadInfoStrip leadId={leadId} fullLead={fullLead ?? null} fallbackLead={data?.lead ?? null} />
+        <LeadInfoStrip leadId={leadId} fullLead={(fullLead ?? null) as Record<string, unknown> | null} fallbackLead={data?.lead ?? null} />
       </div>
 
       {/* Messages */}

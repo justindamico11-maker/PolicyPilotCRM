@@ -404,6 +404,7 @@ export default function LeadDetail({
       });
       return () => cancelAnimationFrame(id);
     }
+    return undefined;
   }, [apptOpen, apptDateOnly, apptTimeOnly]);
   const [apptNotes, setApptNotes] = useState("");
   const [agentPhone, setAgentPhone] = useState("");

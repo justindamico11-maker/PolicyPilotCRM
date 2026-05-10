@@ -100,6 +100,7 @@ export default function LeadSchedulePopover({
       });
       return () => cancelAnimationFrame(id);
     }
+    return undefined;
   }, [day, time, step]);
 
   // Step 3 form state.
