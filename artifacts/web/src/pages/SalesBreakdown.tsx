@@ -263,26 +263,40 @@ export default function SalesBreakdownPage() {
         </div>
         <div className="text-xs text-muted-foreground mt-1">{headlineSub}</div>
 
-        {tile === "net" && (
-          <div className="mt-5 pt-4 border-t grid grid-cols-2 gap-4 text-sm">
-            <div>
-              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                Annual premium
+        {tile === "net" && dashboard && (() => {
+          const avgPolicy =
+            dashboard.soldCount > 0
+              ? dashboard.soldPremium / dashboard.soldCount
+              : 0;
+          const showCancelled = dashboard.cancelledPremium > 0;
+          return (
+            <div className="mt-5 pt-4 border-t grid grid-cols-2 gap-4 text-sm">
+              <div>
+                <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                  Avg policy
+                </div>
+                <div className={cn(
+                  "text-lg font-semibold tabular-nums mt-1",
+                  avgPolicy > 0
+                    ? "text-blue-700 dark:text-blue-400"
+                    : "text-foreground",
+                )}>
+                  <Money n={avgPolicy} />
+                </div>
               </div>
-              <div className="text-lg font-semibold tabular-nums text-blue-700 dark:text-blue-400 mt-1">
-                <Money n={netPremium} />
-              </div>
+              {showCancelled && (
+                <div>
+                  <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                    Cancelled
+                  </div>
+                  <div className="text-lg font-semibold tabular-nums text-rose-700 dark:text-rose-300 mt-1">
+                    −<Money n={dashboard.cancelledPremium} />
+                  </div>
+                </div>
+              )}
             </div>
-            <div>
-              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                Your cut
-              </div>
-              <div className="text-lg font-semibold tabular-nums text-emerald-700 dark:text-emerald-300 mt-1">
-                <Money n={yourCut} />
-              </div>
-            </div>
-          </div>
-        )}
+          );
+        })()}
       </div>
 
       {/* Lead list — the meat of the page. Each row is a Link to the
