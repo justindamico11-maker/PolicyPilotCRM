@@ -894,24 +894,50 @@ export default function LeadDetail({
               })()}
             </div>
             <p className="text-muted-foreground inline-flex items-center gap-1 flex-wrap">
-              <a
-                href={`tel:${lead.phone.replace(/[^\d+]/g, "")}`}
-                className="inline-flex items-center gap-1.5 text-base font-semibold text-green-600 dark:text-green-400 hover:underline underline-offset-2"
-                data-testid="lead-phone-link"
-                onClick={() => logNativeCallMut.mutate()}
-              >
-                <Phone className="w-4 h-4" />
-                {lead.phone}
-              </a>
-              <a
-                href={`sms:${lead.phone.replace(/[^\d+]/g, "")}`}
-                className="ml-1 inline-flex items-center justify-center w-6 h-6 rounded-full text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 transition-colors"
-                aria-label="Text this number"
-                title="Text this number"
-                data-testid="lead-phone-sms-link"
-              >
-                <MessageSquare className="w-3.5 h-3.5" />
-              </a>
+              {(() => {
+                // Imports often cram multiple phone numbers (and a trailing
+                // tag like "(TPS)") into a single string. Pull out every
+                // phone-shaped run so each gets its own clickable row +
+                // SMS button instead of rendering as one giant link.
+                const re = /(\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4})(\s*\([^)]+\))?/g;
+                const matches: { display: string; digits: string }[] = [];
+                let m: RegExpExecArray | null;
+                while ((m = re.exec(lead.phone)) !== null) {
+                  matches.push({
+                    display: (m[1] + (m[2] ?? "")).trim(),
+                    digits: m[1].replace(/\D/g, ""),
+                  });
+                }
+                const phones = matches.length > 0
+                  ? matches
+                  : [{ display: lead.phone, digits: lead.phone.replace(/[^\d+]/g, "") }];
+                return (
+                  <span className="flex flex-col gap-0.5">
+                    {phones.map((p, i) => (
+                      <span key={i} className="inline-flex items-center gap-1">
+                        <a
+                          href={`tel:${p.digits}`}
+                          className="inline-flex items-center gap-1.5 text-base font-semibold text-green-600 dark:text-green-400 hover:underline underline-offset-2"
+                          data-testid={i === 0 ? "lead-phone-link" : `lead-phone-link-${i}`}
+                          onClick={() => i === 0 && logNativeCallMut.mutate()}
+                        >
+                          <Phone className="w-4 h-4" />
+                          {p.display}
+                        </a>
+                        <a
+                          href={`sms:${p.digits}`}
+                          className="ml-1 inline-flex items-center justify-center w-6 h-6 rounded-full text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 transition-colors"
+                          aria-label="Text this number"
+                          title="Text this number"
+                          data-testid={i === 0 ? "lead-phone-sms-link" : `lead-phone-sms-link-${i}`}
+                        >
+                          <MessageSquare className="w-3.5 h-3.5" />
+                        </a>
+                      </span>
+                    ))}
+                  </span>
+                );
+              })()}
               {(() => {
                 // Compute and surface the lead's age right next to the
                 // phone so the agent sees it at a glance without
