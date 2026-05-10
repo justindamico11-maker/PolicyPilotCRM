@@ -379,7 +379,7 @@ function NewMessageDialog({
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              iMessage (blue)
+              iMessage
             </button>
             <button
               type="button"
@@ -632,7 +632,7 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              iMessage (blue)
+              iMessage
             </button>
             <button
               type="button"
