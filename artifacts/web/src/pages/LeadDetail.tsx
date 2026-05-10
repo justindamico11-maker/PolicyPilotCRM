@@ -1096,7 +1096,7 @@ export default function LeadDetail({
                   data-testid="lead-premium-pill"
                 >
                   <DollarSign className="w-3 h-3" />
-                  {premium}<span className="opacity-70">/yr</span>
+                  {premium}<span className="opacity-70"> AP</span>
                 </span>
               )}
               {appDateLabel && (
