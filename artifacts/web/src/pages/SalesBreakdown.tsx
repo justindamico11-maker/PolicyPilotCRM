@@ -226,12 +226,12 @@ export default function SalesBreakdownPage() {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm animate-in fade-in duration-150 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm animate-in fade-in duration-150 flex items-start justify-center p-4 pt-16 overflow-y-auto"
       onClick={goBack}
       data-testid="sales-breakdown-backdrop"
     >
       <div
-        className="w-full max-w-2xl max-h-[85vh] overflow-y-auto p-6 space-y-5 bg-card/85 backdrop-blur-xl border rounded-2xl shadow-2xl animate-in zoom-in-95 duration-150"
+        className="w-full max-w-2xl max-h-[85vh] overflow-y-auto p-6 space-y-5 bg-card/85 backdrop-blur-xl border-2 border-violet-500/60 rounded-2xl shadow-2xl animate-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
       >
       {/* Headline card — same visual language as the tile that was
