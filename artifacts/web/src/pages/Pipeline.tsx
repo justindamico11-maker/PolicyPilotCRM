@@ -651,7 +651,7 @@ export default function Pipeline() {
                       // sm + foreground/90 for readability on dark mode.
                       const parts: string[] = [];
                       if (stateAbbr) parts.push(stateAbbr);
-                      if (premium) parts.push(`${premium} AP`);
+                      if (premium) parts.push(`${premium}/AP`);
                       if (carrier) parts.push(carrier);
                       if (appDate) parts.push(appDate);
                       return (
