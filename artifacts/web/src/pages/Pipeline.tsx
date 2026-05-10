@@ -644,31 +644,16 @@ export default function Pipeline() {
                       const carrier = anyLead.carrier as string | undefined;
                       const stateAbbr = extractState(lead.address);
                       if (!premium && !appDate && !carrier && !stateAbbr) return null;
+                      // Plain text meta line — no pill bubbles. Items are
+                      // separated by middots so the row stays scannable.
+                      const parts: string[] = [];
+                      if (stateAbbr) parts.push(stateAbbr);
+                      if (premium) parts.push(`${premium}/yr`);
+                      if (appDate) parts.push(appDate);
+                      if (carrier) parts.push(carrier);
                       return (
-                        <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                          {stateAbbr && (
-                            <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
-                              <MapPin className="w-2.5 h-2.5" />
-                              {stateAbbr}
-                            </span>
-                          )}
-                          {premium && (
-                            <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                              <DollarSign className="w-2.5 h-2.5" />
-                              {premium}/yr
-                            </span>
-                          )}
-                          {appDate && (
-                            <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200">
-                              <CalendarDays className="w-2.5 h-2.5" />
-                              {appDate}
-                            </span>
-                          )}
-                          {carrier && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground border">
-                              {carrier}
-                            </span>
-                          )}
+                        <div className="text-xs text-muted-foreground mt-0.5">
+                          {parts.join(" · ")}
                         </div>
                       );
                     })()}
