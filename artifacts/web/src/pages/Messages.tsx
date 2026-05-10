@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MessageCircle, Send, ChevronRight, Search, Inbox, User, Users, Bot, Sparkles, Zap, Settings as SettingsIcon, FileText, CreditCard, ChevronDown } from "lucide-react";
+import { MessageCircle, Send, ChevronRight, Search, Inbox, User, Users, Bot, Sparkles, Zap, Settings as SettingsIcon, FileText, CreditCard, ChevronDown, Plus } from "lucide-react";
 import {
   customFetch,
   useSendSms,
@@ -23,6 +23,14 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { fetchMyProfile, updateAiSettings, type UserProfile } from "@/lib/api-users";
@@ -36,6 +44,8 @@ export default function MessagesPage() {
   const [tab, setTab] = useState<Tab>("inbox");
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  // New-message composer (text any phone number, no lead required).
+  const [composeOpen, setComposeOpen] = useState(false);
   // "team" = my leads + teammates' leads (default). "mine" = just my leads.
   const [scope, setScope] = useState<"mine" | "team">("team");
 
@@ -86,6 +96,19 @@ export default function MessagesPage() {
           <div className="flex items-center gap-2">
             <MessageCircle className="w-5 h-5 text-primary" />
             <h1 className="text-lg font-bold text-foreground">Messages</h1>
+            {/* New-message button: text any phone number from this
+                tab without having to create a lead first. */}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="ml-auto h-7 px-2 text-xs gap-1"
+              onClick={() => setComposeOpen(true)}
+              data-testid="btn-new-message"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              New
+            </Button>
           </div>
 
           {/* Top-level Inbox / AI Assist tabs. AI Assist is where the
@@ -267,7 +290,151 @@ export default function MessagesPage() {
           <AiAssistPane />
         )}
       </div>
+
+      <NewMessageDialog
+        open={composeOpen}
+        onOpenChange={setComposeOpen}
+        onSent={() => {
+          refresh();
+          toast({ title: "Message sent" });
+        }}
+      />
     </div>
+  );
+}
+
+/**
+ * Compose a brand-new SMS to any phone number — no lead required.
+ * Hits the same /api/sms endpoint the conversation pane uses, just
+ * without a leadId so it goes straight out via Twilio.
+ */
+function NewMessageDialog({
+  open,
+  onOpenChange,
+  onSent,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  onSent: () => void;
+}) {
+  const { toast } = useToast();
+  const smsMut = useSendSms();
+  const [to, setTo] = useState("");
+  const [body, setBody] = useState("");
+  const [channel, setChannel] = useState<"twilio" | "sendblue">("twilio");
+
+  // Reset the form whenever the dialog reopens so the agent always
+  // starts clean (no stale draft from the previous send).
+  useEffect(() => {
+    if (open) {
+      setTo("");
+      setBody("");
+    }
+  }, [open]);
+
+  const send = () => {
+    const cleanTo = to.trim();
+    const message = body.trim();
+    if (!cleanTo || !message) return;
+    smsMut.mutate(
+      { data: { to: cleanTo, message, channel } },
+      {
+        onSuccess: () => {
+          onOpenChange(false);
+          onSent();
+        },
+        onError: (e: unknown) => {
+          toast({
+            title: "Failed to send",
+            description: e instanceof Error ? e.message : "Try again in a moment.",
+            variant: "destructive",
+          });
+        },
+      },
+    );
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>New message</DialogTitle>
+          <DialogDescription>
+            Text any phone number directly. No lead record required — the
+            text will be sent right away.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-3">
+          {/* Channel picker — same colors/labels as the conversation
+              composer so the agent doesn't have to relearn it. */}
+          <div className="flex items-center gap-1 rounded-lg bg-muted p-1 text-xs w-fit">
+            <button
+              type="button"
+              onClick={() => setChannel("sendblue")}
+              className={cn(
+                "px-3 py-1.5 rounded-md transition-colors",
+                channel === "sendblue"
+                  ? "bg-[#007AFF] text-white shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              iMessage (blue)
+            </button>
+            <button
+              type="button"
+              onClick={() => setChannel("twilio")}
+              className={cn(
+                "px-3 py-1.5 rounded-md transition-colors",
+                channel === "twilio"
+                  ? "bg-[#65C466] text-white shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              SMS (green)
+            </button>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              To
+            </label>
+            <Input
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+              placeholder="(555) 123-4567"
+              type="tel"
+              autoFocus
+              data-testid="input-new-message-to"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Message
+            </label>
+            <Textarea
+              rows={4}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              placeholder="Type your message…"
+              className="text-sm resize-none"
+              data-testid="input-new-message-body"
+            />
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={smsMut.isPending}>
+            Cancel
+          </Button>
+          <Button onClick={send} disabled={smsMut.isPending || !to.trim() || !body.trim()}>
+            <Send className="w-4 h-4 mr-1" />
+            {smsMut.isPending ? "Sending…" : "Send"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
