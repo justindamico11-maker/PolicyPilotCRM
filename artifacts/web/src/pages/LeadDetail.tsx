@@ -1123,19 +1123,19 @@ export default function LeadDetail({
                    Right-alignment is handled by items-end on the column. */}
               {carrier && (
                 <span
-                  className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900 pl-2 pr-3 py-0.5 text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900 pl-2.5 pr-3.5 py-1 text-sm font-semibold"
                   data-testid="lead-carrier-pill"
                 >
-                  <Shield className="w-3 h-3 flex-shrink-0" />
+                  <Shield className="w-3.5 h-3.5 flex-shrink-0" />
                   <span>{carrier}</span>
                 </span>
               )}
               {premium && (
                 <span
-                  className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900 pl-2 pr-3 py-0.5 text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900 pl-2.5 pr-3.5 py-1 text-sm font-semibold"
                   data-testid="lead-premium-pill"
                 >
-                  <DollarSign className="w-3 h-3 flex-shrink-0" />
+                  <DollarSign className="w-3.5 h-3.5 flex-shrink-0" />
                   <span>
                     {premium}<span className="opacity-70">/AP</span>
                   </span>
@@ -1143,10 +1143,10 @@ export default function LeadDetail({
               )}
               {appDateLabel && (
                 <span
-                  className="inline-flex items-center gap-1 rounded-full bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-900 pl-2 pr-3 py-0.5 text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-900 pl-2.5 pr-3.5 py-1 text-sm font-semibold"
                   data-testid="lead-appdate-pill"
                 >
-                  <CalendarIcon className="w-3 h-3 flex-shrink-0" />
+                  <CalendarIcon className="w-3.5 h-3.5 flex-shrink-0" />
                   <span>Applied {appDateLabel}</span>
                 </span>
               )}
