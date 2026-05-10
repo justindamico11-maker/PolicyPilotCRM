@@ -92,6 +92,78 @@ const SHORT_MONTHS = [
 ];
 
 /**
+ * Shared row renderer for a single recently-viewed lead entry used in
+ * both the dashboard preview list and the full-list dialog.
+ */
+function renderRecentlyViewedRow(
+  entry: { id: string; name: string; viewedAt: string },
+  idx: number,
+  lead: (Record<string, unknown> & { name?: string; phone?: string }) | undefined,
+  info: ReturnType<typeof extractLeadHeaderInfo>,
+  onNavigate?: () => void,
+) {
+  return (
+    <li key={entry.id} className="py-3">
+      <Link
+        href={`/leads/${entry.id}`}
+        onClick={onNavigate}
+        className="flex items-start justify-between gap-3 hover:bg-muted/50 -mx-2 px-2 py-1.5 rounded-md"
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <span className="font-semibold text-base text-foreground truncate">
+              {lead?.name ?? entry.name}
+            </span>
+            {info.phone && (
+              <a
+                href={`tel:${info.phone.replace(/\D/g, "")}`}
+                onClick={(e) => e.stopPropagation()}
+                className="inline-flex items-center gap-1.5 text-sm text-emerald-600 dark:text-emerald-400 tabular-nums hover:underline"
+              >
+                <Phone className="w-4 h-4" />
+                {info.phone}
+              </a>
+            )}
+          </div>
+          {(info.stateAbbr || info.carrier || info.premium || info.appDateLabel) && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1.5 text-sm">
+              {info.stateAbbr && (
+                <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                  <MapPin className="w-4 h-4" />
+                  <span className="font-semibold text-foreground">{info.stateAbbr}</span>
+                </span>
+              )}
+              {info.carrier && (
+                <span className="inline-flex items-center gap-1.5 text-blue-800 dark:text-blue-300 font-semibold">
+                  <Shield className="w-4 h-4" />
+                  {info.carrier}
+                </span>
+              )}
+              {info.premium && (
+                <span className="inline-flex items-center gap-1.5 text-white font-semibold tabular-nums">
+                  <DollarSign className="w-4 h-4" />
+                  {info.premium}
+                  <span className="font-normal opacity-70">/AP</span>
+                </span>
+              )}
+              {info.appDateLabel && (
+                <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                  <CalendarDays className="w-4 h-4" />
+                  Applied {info.appDateLabel}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+        <span className="text-xs text-muted-foreground flex-shrink-0 mt-1">
+          {new Date(entry.viewedAt).toLocaleString()}
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+/**
  * Pull the same set of "at-a-glance" fields the lead profile header
  * displays out of a raw lead row. Returns formatted, ready-to-render
  * strings (or empty strings when missing) so callers can branch on
@@ -331,6 +403,7 @@ export default function HomePage() {
     staleTime: 30_000,
   });
 
+  const [recentlyViewedAllOpen, setRecentlyViewedAllOpen] = useState(false);
   const [editingPct, setEditingPct] = useState(false);
   const [pctDraft, setPctDraft] = useState("0");
   const [savingPct, setSavingPct] = useState(false);
@@ -878,11 +951,13 @@ export default function HomePage() {
       <div>
         <div className="bg-card rounded-xl p-5">
           <div className="flex items-center justify-between mb-3">
-            <div>
-              <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
-                <Eye className="w-5 h-5" /> Recently Viewed
-              </h2>
-            </div>
+            <button
+              onClick={() => setRecentlyViewedAllOpen(true)}
+              className="flex items-center gap-2 text-lg font-semibold text-foreground hover:text-primary transition-colors cursor-pointer"
+            >
+              <Eye className="w-5 h-5" /> Recently Viewed
+              <ChevronRight className="w-4 h-4 text-muted-foreground" />
+            </button>
           </div>
           {recentlyViewed.length === 0 ? (
             <div className="py-12 text-center text-sm text-muted-foreground">
@@ -890,79 +965,55 @@ export default function HomePage() {
             </div>
           ) : (
             <ul className="divide-y">
-              {recentlyViewed.map((entry, idx) => {
+              {recentlyViewed.slice(0, 5).map((entry, idx) => {
                 const lead = recentlyViewedLeadQueries[idx]?.data as
                   | (Record<string, unknown> & { name?: string; phone?: string })
                   | undefined;
                 const info = extractLeadHeaderInfo(lead);
-                return (
-                  <li key={entry.id} className="py-3">
-                    <Link
-                      href={`/leads/${entry.id}`}
-                      className="flex items-start justify-between gap-3 hover:bg-muted/50 -mx-2 px-2 py-1.5 rounded-md"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                          <span className="font-semibold text-base text-foreground truncate">
-                            {lead?.name ?? entry.name}
-                          </span>
-                          {info.phone && (
-                            <a
-                              href={`tel:${info.phone.replace(/\D/g, "")}`}
-                              onClick={(e) => e.stopPropagation()}
-                              className="inline-flex items-center gap-1.5 text-sm text-emerald-600 dark:text-emerald-400 tabular-nums hover:underline"
-                            >
-                              <Phone className="w-4 h-4" />
-                              {info.phone}
-                            </a>
-                          )}
-                        </div>
-                        {(info.stateAbbr ||
-                          info.carrier ||
-                          info.premium ||
-                          info.appDateLabel) && (
-                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1.5 text-sm">
-                            {info.stateAbbr && (
-                              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                                <MapPin className="w-4 h-4" />
-                                <span className="font-semibold text-foreground">
-                                  {info.stateAbbr}
-                                </span>
-                              </span>
-                            )}
-                            {info.carrier && (
-                              <span className="inline-flex items-center gap-1.5 text-blue-800 dark:text-blue-300 font-semibold">
-                                <Shield className="w-4 h-4" />
-                                {info.carrier}
-                              </span>
-                            )}
-                            {info.premium && (
-                              <span className="inline-flex items-center gap-1.5 text-white font-semibold tabular-nums">
-                                <DollarSign className="w-4 h-4" />
-                                {info.premium}
-                                <span className="font-normal opacity-70">
-                                  /AP
-                                </span>
-                              </span>
-                            )}
-                            {info.appDateLabel && (
-                              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                                <CalendarDays className="w-4 h-4" />
-                                Applied {info.appDateLabel}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                      <span className="text-xs text-muted-foreground flex-shrink-0 mt-1">
-                        {new Date(entry.viewedAt).toLocaleString()}
-                      </span>
-                    </Link>
-                  </li>
-                );
+                return renderRecentlyViewedRow(entry, idx, lead, info);
               })}
             </ul>
           )}
+          {recentlyViewed.length > 5 && (
+            <button
+              onClick={() => setRecentlyViewedAllOpen(true)}
+              className="mt-3 text-xs text-primary hover:underline w-full text-center"
+            >
+              +{recentlyViewed.length - 5} more — view all
+            </button>
+          )}
+
+          <Dialog open={recentlyViewedAllOpen} onOpenChange={setRecentlyViewedAllOpen}>
+            <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <Eye className="w-5 h-5" /> Recently Viewed
+                </DialogTitle>
+                <DialogDescription>
+                  All leads you have opened on this device, most recent first.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="overflow-y-auto flex-1 -mx-6 px-6">
+                {recentlyViewed.length === 0 ? (
+                  <div className="py-12 text-center text-sm text-muted-foreground">
+                    Open a lead profile to see it here.
+                  </div>
+                ) : (
+                  <ul className="divide-y">
+                    {recentlyViewed.map((entry, idx) => {
+                      const lead = recentlyViewedLeadQueries[idx]?.data as
+                        | (Record<string, unknown> & { name?: string; phone?: string })
+                        | undefined;
+                      const info = extractLeadHeaderInfo(lead);
+                      return renderRecentlyViewedRow(entry, idx, lead, info, () =>
+                        setRecentlyViewedAllOpen(false),
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            </DialogContent>
+          </Dialog>
         </div>
 
       </div>

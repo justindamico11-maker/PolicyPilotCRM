@@ -8,7 +8,7 @@
  */
 
 const KEY = "policypilot.recentlyViewedLeads.v1";
-const MAX = 8;
+const MAX = 20;
 
 export type RecentlyViewedLead = {
   id: string;
