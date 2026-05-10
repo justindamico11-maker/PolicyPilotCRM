@@ -39,18 +39,13 @@ app.use(cors({ credentials: true, origin: true }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Use publishableKeyFromHost so that multi-domain / custom-domain flows
-// resolve the correct key automatically, with the env-var key as a
-// fallback for dev instances where the host may not match any Clerk domain.
-// If publishableKeyFromHost can't derive a key (returns falsy), fall back
-// to the env var directly so dev sessions are never blocked by an empty key.
 app.use(
-  clerkMiddleware((req) => {
-    const host = getClerkProxyHost(req) ?? "";
-    const derived = publishableKeyFromHost(host, process.env.CLERK_PUBLISHABLE_KEY);
-    const publishableKey = derived || process.env.CLERK_PUBLISHABLE_KEY;
-    return { publishableKey };
-  }),
+  clerkMiddleware((req) => ({
+    publishableKey: publishableKeyFromHost(
+      getClerkProxyHost(req) ?? "",
+      process.env.CLERK_PUBLISHABLE_KEY,
+    ),
+  })),
 );
 
 app.use("/api", router);
