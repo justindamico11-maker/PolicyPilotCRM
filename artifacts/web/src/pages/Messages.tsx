@@ -400,35 +400,31 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
   });
 
   return (
-    <div className="flex flex-1 min-h-0 min-w-0">
-      {/* Conversation column (header + messages + composer) */}
-      <div className="flex flex-col flex-1 min-w-0">
+    <>
       {/* Header — name itself is the link to the lead profile (no
-          separate "Open lead" button; the whole name is clickable). */}
-      <div className="px-6 py-4 border-b bg-card flex items-center gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            {data ? (
-              <Link href={`/leads/${data.lead.id}`}>
-                <a
-                  className="font-semibold text-foreground truncate hover:underline underline-offset-4 decoration-2 decoration-violet-500/60"
-                  title="Open lead profile"
-                  data-testid="conv-lead-name-link"
-                >
-                  {data.lead.name}
-                </a>
-              </Link>
-            ) : (
-              <h2 className="font-semibold text-foreground truncate">…</h2>
-            )}
-            {data && (
-              <Badge variant="outline" className="text-[10px]">{data.lead.stage}</Badge>
-            )}
-          </div>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {data?.lead.phone ?? ""}
-          </p>
+          separate "Open lead" button; the whole name is clickable).
+          Profile info sits directly below the name as a horizontal
+          strip so the agent can see all the context at a glance. */}
+      <div className="px-6 py-3 border-b bg-card">
+        <div className="flex items-center gap-2">
+          {data ? (
+            <Link href={`/leads/${data.lead.id}`}>
+              <a
+                className="text-lg font-semibold text-foreground truncate hover:underline underline-offset-4 decoration-2 decoration-violet-500/60"
+                title="Open lead profile"
+                data-testid="conv-lead-name-link"
+              >
+                {data.lead.name}
+              </a>
+            </Link>
+          ) : (
+            <h2 className="text-lg font-semibold text-foreground truncate">…</h2>
+          )}
+          {data && (
+            <Badge variant="outline" className="text-[10px]">{data.lead.stage}</Badge>
+          )}
         </div>
+        <LeadInfoStrip leadId={leadId} fullLead={fullLead ?? null} fallbackLead={data?.lead ?? null} />
       </div>
 
       {/* Messages */}
@@ -597,24 +593,17 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
           </Button>
         </div>
       </div>
-      </div>{/* end conversation column */}
-
-      {/* Right info sidebar — vertical, scannable lead profile so the
-          agent has all the context they need without leaving the
-          conversation. Hidden on narrow screens to keep the message
-          area readable; lead name in the header still links to the
-          full profile page. */}
-      <LeadInfoSidebar leadId={leadId} fullLead={fullLead ?? null} fallbackLead={data?.lead ?? null} />
-    </div>
+    </>
   );
 }
 
 /**
- * Vertical lead info column shown on the right of the message thread.
- * Renders only the fields that are populated so the panel never feels
- * empty. Each row is a small label + value pair, easy to scan.
+ * Horizontal lead info strip shown directly under the lead name at the
+ * top of the conversation. Renders only the fields that are populated
+ * so the strip stays compact when there isn't much on file. Each chip
+ * is a small label + value pair, easy to scan left-to-right.
  */
-function LeadInfoSidebar({
+function LeadInfoStrip({
   leadId,
   fullLead,
   fallbackLead,
@@ -705,47 +694,35 @@ function LeadInfoSidebar({
 
   const notes = get("notes");
 
+  void leadId;
+  if (rows.length === 0 && !notes) {
+    return null;
+  }
+
   return (
-    <aside
-      className="hidden lg:block w-72 border-l bg-muted/20 overflow-y-auto"
-      data-testid="conv-lead-sidebar"
+    <dl
+      className="mt-2 flex flex-wrap items-start gap-x-5 gap-y-1.5"
+      data-testid="conv-lead-info-strip"
     >
-      <div className="px-4 py-3 border-b bg-card">
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-          Lead Profile
-        </p>
-        <Link href={`/leads/${leadId}`}>
-          <a className="block text-sm font-semibold text-foreground hover:underline underline-offset-4 decoration-violet-500/60 mt-0.5 truncate">
-            {get("name") ?? "Lead"}
-          </a>
-        </Link>
-      </div>
-      <dl className="px-4 py-3 space-y-2.5">
-        {rows.map((r) => (
-          <div key={r.label} className="flex flex-col gap-0.5">
-            <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-              {r.label}
-            </dt>
-            <dd className="text-xs text-foreground break-words">{r.value}</dd>
-          </div>
-        ))}
-        {notes && (
-          <div className="flex flex-col gap-0.5 pt-2 border-t">
-            <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-              Notes
-            </dt>
-            <dd className="text-xs text-foreground whitespace-pre-wrap break-words">
-              {notes}
-            </dd>
-          </div>
-        )}
-        {rows.length === 0 && !notes && (
-          <p className="text-xs text-muted-foreground italic">
-            No extra profile info on file yet.
-          </p>
-        )}
-      </dl>
-    </aside>
+      {rows.map((r) => (
+        <div key={r.label} className="flex flex-col leading-tight">
+          <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            {r.label}
+          </dt>
+          <dd className="text-xs text-foreground">{r.value}</dd>
+        </div>
+      ))}
+      {notes && (
+        <div className="flex flex-col leading-tight basis-full">
+          <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Notes
+          </dt>
+          <dd className="text-xs text-foreground whitespace-pre-wrap break-words">
+            {notes}
+          </dd>
+        </div>
+      )}
+    </dl>
   );
 }
 
