@@ -7,6 +7,7 @@ import {
   useSendSms,
   useListMessageThreads,
   useGetMessageThread,
+  useGetLead,
   useGetTemplates,
   getGetTemplatesQueryKey,
   getListMessageThreadsQueryKey,
@@ -306,6 +307,11 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
     },
   });
 
+  // Full lead profile so the right-side info column can show every
+  // useful field (address, mortgage company, premium, dates, etc).
+  // The thread endpoint only returns the four columns it needs.
+  const { data: fullLead } = useGetLead(leadId);
+
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -394,14 +400,27 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
   });
 
   return (
-    <>
-      {/* Header */}
-      <div className="px-6 py-4 border-b bg-card flex items-center justify-between gap-3">
+    <div className="flex flex-1 min-h-0 min-w-0">
+      {/* Conversation column (header + messages + composer) */}
+      <div className="flex flex-col flex-1 min-w-0">
+      {/* Header — name itself is the link to the lead profile (no
+          separate "Open lead" button; the whole name is clickable). */}
+      <div className="px-6 py-4 border-b bg-card flex items-center gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <h2 className="font-semibold text-foreground truncate">
-              {data?.lead.name ?? "…"}
-            </h2>
+            {data ? (
+              <Link href={`/leads/${data.lead.id}`}>
+                <a
+                  className="font-semibold text-foreground truncate hover:underline underline-offset-4 decoration-2 decoration-violet-500/60"
+                  title="Open lead profile"
+                  data-testid="conv-lead-name-link"
+                >
+                  {data.lead.name}
+                </a>
+              </Link>
+            ) : (
+              <h2 className="font-semibold text-foreground truncate">…</h2>
+            )}
             {data && (
               <Badge variant="outline" className="text-[10px]">{data.lead.stage}</Badge>
             )}
@@ -410,13 +429,6 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
             {data?.lead.phone ?? ""}
           </p>
         </div>
-        {data && (
-          <Link href={`/leads/${data.lead.id}`}>
-            <a className="text-xs text-primary hover:underline flex items-center gap-1 flex-shrink-0">
-              Open lead <ChevronRight className="w-3.5 h-3.5" />
-            </a>
-          </Link>
-        )}
       </div>
 
       {/* Messages */}
@@ -585,7 +597,155 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
           </Button>
         </div>
       </div>
-    </>
+      </div>{/* end conversation column */}
+
+      {/* Right info sidebar — vertical, scannable lead profile so the
+          agent has all the context they need without leaving the
+          conversation. Hidden on narrow screens to keep the message
+          area readable; lead name in the header still links to the
+          full profile page. */}
+      <LeadInfoSidebar leadId={leadId} fullLead={fullLead ?? null} fallbackLead={data?.lead ?? null} />
+    </div>
+  );
+}
+
+/**
+ * Vertical lead info column shown on the right of the message thread.
+ * Renders only the fields that are populated so the panel never feels
+ * empty. Each row is a small label + value pair, easy to scan.
+ */
+function LeadInfoSidebar({
+  leadId,
+  fullLead,
+  fallbackLead,
+}: {
+  leadId: string;
+  fullLead: Record<string, unknown> | null;
+  fallbackLead: { id: string; name: string; phone: string; stage: string } | null;
+}) {
+  const lead = (fullLead ?? fallbackLead) as Record<string, unknown> | null;
+  if (!lead) {
+    return (
+      <aside className="hidden lg:block w-72 border-l bg-muted/20 p-4 text-xs text-muted-foreground">
+        Loading lead…
+      </aside>
+    );
+  }
+
+  const get = (k: string): string | null => {
+    const v = lead[k];
+    if (v == null) return null;
+    const s = String(v).trim();
+    return s ? s : null;
+  };
+
+  // Compute current age from DOB when available; fall back to the
+  // free-text `age` column for spreadsheet imports.
+  let age: number | null = null;
+  const dob = get("dateOfBirth");
+  if (dob) {
+    const d = new Date(dob);
+    if (!Number.isNaN(d.getTime())) {
+      const now = new Date();
+      let a = now.getFullYear() - d.getFullYear();
+      const m = now.getMonth() - d.getMonth();
+      if (m < 0 || (m === 0 && now.getDate() < d.getDate())) a--;
+      if (a > 0 && a < 130) age = a;
+    }
+  }
+  if (age == null) {
+    const raw = get("age");
+    const parsed = raw ? parseInt(raw.replace(/[^0-9]/g, ""), 10) : NaN;
+    if (Number.isFinite(parsed) && parsed > 0 && parsed < 130) age = parsed;
+  }
+
+  const cents = lead.annualPremiumCents as number | null | undefined;
+  const premium =
+    typeof cents === "number"
+      ? new Intl.NumberFormat("en-US", {
+          style: "currency",
+          currency: "USD",
+          maximumFractionDigits: cents % 100 === 0 ? 0 : 2,
+        }).format(cents / 100)
+      : null;
+
+  const fmtDate = (iso: string | null): string | null => {
+    if (!iso) return null;
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  };
+
+  const rows: { label: string; value: string | null }[] = [
+    { label: "Phone", value: get("phone") },
+    { label: "Email", value: get("email") },
+    { label: "Stage", value: get("stage") },
+    { label: "Status", value: get("status") },
+    { label: "Policy Status", value: get("policyStatus") },
+    { label: "Freshness", value: get("freshness") },
+    { label: "Age", value: age != null ? String(age) : null },
+    { label: "Date of Birth", value: fmtDate(dob) },
+    { label: "Address", value: get("address") },
+    { label: "City", value: get("city") },
+    { label: "State", value: get("state") },
+    { label: "ZIP", value: get("zip") },
+    { label: "Mortgage Company", value: get("mortgageCompany") },
+    { label: "Loan Amount", value: get("loanAmount") },
+    { label: "Carrier", value: get("carrier") },
+    { label: "Product", value: get("product") },
+    { label: "Policy Number", value: get("policyNumber") },
+    { label: "Annual Premium", value: premium },
+    { label: "Application Date", value: fmtDate(get("applicationDate")) },
+    { label: "Sold At", value: fmtDate(get("soldAt")) },
+    { label: "Cancelled At", value: fmtDate(get("cancelledAt")) },
+    { label: "SSN (last 4)", value: get("ssnLast4") },
+    { label: "Created", value: fmtDate(get("createdAt")) },
+    { label: "Last Updated", value: fmtDate(get("updatedAt")) },
+  ].filter((r) => r.value);
+
+  const notes = get("notes");
+
+  return (
+    <aside
+      className="hidden lg:block w-72 border-l bg-muted/20 overflow-y-auto"
+      data-testid="conv-lead-sidebar"
+    >
+      <div className="px-4 py-3 border-b bg-card">
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          Lead Profile
+        </p>
+        <Link href={`/leads/${leadId}`}>
+          <a className="block text-sm font-semibold text-foreground hover:underline underline-offset-4 decoration-violet-500/60 mt-0.5 truncate">
+            {get("name") ?? "Lead"}
+          </a>
+        </Link>
+      </div>
+      <dl className="px-4 py-3 space-y-2.5">
+        {rows.map((r) => (
+          <div key={r.label} className="flex flex-col gap-0.5">
+            <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              {r.label}
+            </dt>
+            <dd className="text-xs text-foreground break-words">{r.value}</dd>
+          </div>
+        ))}
+        {notes && (
+          <div className="flex flex-col gap-0.5 pt-2 border-t">
+            <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              Notes
+            </dt>
+            <dd className="text-xs text-foreground whitespace-pre-wrap break-words">
+              {notes}
+            </dd>
+          </div>
+        )}
+        {rows.length === 0 && !notes && (
+          <p className="text-xs text-muted-foreground italic">
+            No extra profile info on file yet.
+          </p>
+        )}
+      </dl>
+    </aside>
   );
 }
 
