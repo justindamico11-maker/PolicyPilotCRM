@@ -531,6 +531,49 @@ export const GetActivityCallsResponse = zod
   .describe("Per-call drilldown for the dashboard's phone-call strip.");
 
 /**
+ * @summary Latest lead-engagement events (calls, texts, status flips) across all visible leads
+ */
+export const GetRecentActivityQueryParams = zod.object({
+  limit: zod.coerce
+    .number()
+    .optional()
+    .describe("Max rows to return (1-50). Defaults to 10."),
+});
+
+export const GetRecentActivityResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      activityId: zod.number(),
+      leadId: zod.string(),
+      leadName: zod.string(),
+      type: zod.enum([
+        "call_out",
+        "call_in",
+        "sms_out",
+        "sms_in",
+        "status_change",
+        "stage_change",
+        "policy_status_change",
+        "appointment_set",
+      ]),
+      content: zod.string().nullish(),
+      outcome: zod
+        .enum([
+          "contacted",
+          "voicemail",
+          "no_answer",
+          "appointment_set",
+          "wrong_number",
+        ])
+        .nullish(),
+      ownerId: zod.string(),
+      isMine: zod.boolean(),
+      createdAt: zod.string(),
+    }),
+  ),
+});
+
+/**
  * @summary Get the caller's recorded lead spend for a given week
  */
 export const GetLeadSpendQueryParams = zod.object({

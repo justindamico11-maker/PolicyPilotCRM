@@ -351,6 +351,67 @@ router.put("/lead-spend", async (req, res) => {
 });
 
 /**
+ * GET /api/dashboard/recent-activity?limit=
+ *
+ * Newest-first stream of lead_activity rows across every lead the
+ * caller can see. Powers the dashboard's "Recent Activity" card so
+ * the agent can glance at what's happening across their book without
+ * opening individual profiles. No date window — just the latest N.
+ */
+router.get("/dashboard/recent-activity", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    const visibleIds = await getVisibleUserIds(userId);
+
+    const limitRaw = req.query["limit"];
+    let limit = 10;
+    if (typeof limitRaw === "string") {
+      const n = Number.parseInt(limitRaw, 10);
+      if (Number.isFinite(n) && n > 0) limit = Math.min(n, 50);
+    }
+
+    const rows = await db
+      .select({
+        activityId: leadActivity.id,
+        leadId: leads.id,
+        leadName: leads.name,
+        type: leadActivity.type,
+        content: leadActivity.content,
+        outcome: leadActivity.outcome,
+        ownerId: leads.userId,
+        createdAt: leadActivity.createdAt,
+      })
+      .from(leadActivity)
+      .innerJoin(leads, eq(leads.id, leadActivity.leadId))
+      .where(
+        and(
+          isNotNull(leads.userId),
+          inArray(leads.userId, visibleIds),
+        ),
+      )
+      .orderBy(desc(leadActivity.createdAt))
+      .limit(limit);
+
+    res.json({
+      items: rows.map((r) => ({
+        activityId: r.activityId,
+        leadId: r.leadId,
+        leadName: r.leadName,
+        type: r.type,
+        content: r.content,
+        outcome: r.outcome,
+        ownerId: r.ownerId ?? "",
+        isMine: r.ownerId === userId,
+        createdAt: r.createdAt.toISOString(),
+      })),
+    });
+  } catch (err) {
+    req.log.error({ err }, "Failed to load recent activity");
+    res.status(500).json({ error: "Failed to load recent activity" });
+  }
+});
+
+/**
  * GET /api/dashboard/activity/calls?period=&outcome=
  *
  * Per-call drilldown for the home dashboard's phone-call strip. For

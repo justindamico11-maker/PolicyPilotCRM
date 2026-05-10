@@ -668,6 +668,48 @@ export interface ActivityCallsResponse {
   calls: CallBreakdownEntry[];
 }
 
+export type RecentActivityEntryType =
+  (typeof RecentActivityEntryType)[keyof typeof RecentActivityEntryType];
+
+export const RecentActivityEntryType = {
+  call_out: "call_out",
+  call_in: "call_in",
+  sms_out: "sms_out",
+  sms_in: "sms_in",
+  status_change: "status_change",
+  stage_change: "stage_change",
+  policy_status_change: "policy_status_change",
+  appointment_set: "appointment_set",
+} as const;
+
+export type RecentActivityEntryOutcome =
+  | (typeof RecentActivityEntryOutcome)[keyof typeof RecentActivityEntryOutcome]
+  | null;
+
+export const RecentActivityEntryOutcome = {
+  contacted: "contacted",
+  voicemail: "voicemail",
+  no_answer: "no_answer",
+  appointment_set: "appointment_set",
+  wrong_number: "wrong_number",
+} as const;
+
+export interface RecentActivityEntry {
+  activityId: number;
+  leadId: string;
+  leadName: string;
+  type: RecentActivityEntryType;
+  content?: string | null;
+  outcome?: RecentActivityEntryOutcome;
+  ownerId: string;
+  isMine: boolean;
+  createdAt: string;
+}
+
+export interface RecentActivityResponse {
+  items: RecentActivityEntry[];
+}
+
 export interface LeadSpend {
   weekStart: string;
   amountDollars: number;
@@ -777,6 +819,13 @@ export const GetActivityCallsOutcome = {
   untagged: "untagged",
   all: "all",
 } as const;
+
+export type GetRecentActivityParams = {
+  /**
+   * Max rows to return (1-50). Defaults to 10.
+   */
+  limit?: number;
+};
 
 export type GetLeadSpendParams = {
   /**

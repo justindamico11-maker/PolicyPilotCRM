@@ -25,6 +25,7 @@ import { AtSign } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchMyProfile, type UserProfile } from "@/lib/api-users";
 import { buildScriptMergeMap, applyScriptMerge } from "@/lib/script-merge";
+import { recordLeadView } from "@/lib/recently-viewed";
 import {
   useGetLead,
   getGetLeadQueryKey,
@@ -319,6 +320,15 @@ export default function LeadDetail({
   const { data: lead, isLoading } = useGetLead(id!, {
     query: { queryKey: getGetLeadQueryKey(id!), enabled: !!id },
   });
+
+  // Track this profile in the local "Recently Viewed" list surfaced
+  // on the home dashboard. Fires once per id+name combination so a
+  // rename mid-session refreshes the cached label without spamming
+  // the list with duplicates.
+  useEffect(() => {
+    if (!id || !lead?.name) return;
+    recordLeadView(id, lead.name);
+  }, [id, lead?.name]);
 
   const { data: allAppts = [] } = useListAppointments({
     query: { queryKey: getListAppointmentsQueryKey() },
