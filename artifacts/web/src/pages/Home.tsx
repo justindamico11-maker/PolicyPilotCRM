@@ -1697,7 +1697,7 @@ function LeadSpendCard() {
               {isLoading ? "—" : <Money n={spend} />}
             </div>
           )}
-          <div className="pt-4 border-t grid grid-cols-2 gap-4">
+          <div className="pt-4 grid grid-cols-2 gap-4">
             <div>
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
                 {manualLeadsCount !== null ? `Leads ${sub} (imported)` : `Leads added ${sub}`}
@@ -1971,7 +1971,7 @@ function Tile({
       {bottomStats && bottomStats.length > 0 && (
         <div
           className={cn(
-            "mt-3 pt-3 border-t",
+            "mt-3 pt-3",
             // One stat = single line; two or more = side-by-side row so
             // siblings like "Close rate" and "Cancellations" sit on the
             // same baseline at the same size.
