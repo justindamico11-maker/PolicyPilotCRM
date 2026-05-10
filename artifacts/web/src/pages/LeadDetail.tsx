@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useLocation } from "wouter";
-import { ArrowLeft, Phone, MessageSquare, Calendar as CalendarIcon, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles, Clock, Pencil, Check, CheckCircle2, XCircle, Loader2, Tag, FileText, Maximize2, ChevronRight, Activity as ActivityIcon, Shield, DollarSign } from "lucide-react";
+import { ArrowLeft, Phone, MessageSquare, Calendar as CalendarIcon, Trash2, PhoneIncoming, PhoneOutgoing, MessageCircle, StickyNote, Send, X, Sparkles, Clock, Pencil, Check, CheckCircle2, XCircle, Loader2, Tag, FileText, Maximize2, ChevronRight, Activity as ActivityIcon, Shield, DollarSign, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -1012,6 +1012,22 @@ export default function LeadDetail({
               // stacked block instead of wrapping under the lead name.
               void carrier; void appDateLabel; void premium; void product;
               return null;
+            })()}
+            {/* Address — surfaces the mailing/property address right in
+                the header so the agent sees it without expanding Customer
+                Details. Only renders when the lead actually has one. */}
+            {(() => {
+              const addr = (lead as { address?: string | null }).address?.trim();
+              if (!addr) return null;
+              return (
+                <p
+                  className="text-sm text-muted-foreground mt-1 flex items-start gap-1.5"
+                  data-testid="lead-address"
+                >
+                  <MapPin className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
+                  <span>{addr}</span>
+                </p>
+              );
             })()}
             {/* Lead-age line: shows when this lead first landed in the CRM,
                 plus a plain-English "X days ago" so the agent can tell at a
