@@ -15,6 +15,8 @@ import {
 import {
   useGetSalesDashboard,
   getGetSalesDashboardQueryKey,
+  useGetActivityDashboard,
+  getGetActivityDashboardQueryKey,
   type SalesDashboardEntry,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -136,6 +138,13 @@ export default function SalesBreakdownPage() {
   const { data: dashboard, isLoading } = useGetSalesDashboard(queryInput, {
     query: {
       queryKey: getGetSalesDashboardQueryKey(queryInput),
+      refetchInterval: pickedMonth ? false : 60_000,
+    },
+  });
+
+  const { data: activity } = useGetActivityDashboard(queryInput, {
+    query: {
+      queryKey: getGetActivityDashboardQueryKey(queryInput),
       refetchInterval: pickedMonth ? false : 60_000,
     },
   });
@@ -262,6 +271,44 @@ export default function SalesBreakdownPage() {
           {isLoading ? "—" : headlineValue}
         </div>
         <div className="text-xs text-muted-foreground mt-1">{headlineSub}</div>
+
+        {tile === "sold" && dashboard && (() => {
+          const appointmentsSet = activity?.calls?.appointmentSet ?? 0;
+          const closeRate =
+            appointmentsSet > 0
+              ? Math.round((dashboard.soldCount / appointmentsSet) * 100)
+              : 0;
+          return (
+            <div className="mt-5 pt-4 border-t grid grid-cols-2 gap-4 text-sm">
+              <div>
+                <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                  Close rate
+                </div>
+                <div className={cn(
+                  "text-lg font-semibold tabular-nums mt-1",
+                  closeRate > 0
+                    ? "text-blue-700 dark:text-blue-400"
+                    : "text-foreground",
+                )}>
+                  {closeRate}%
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                  Cancellations
+                </div>
+                <div className={cn(
+                  "text-lg font-semibold tabular-nums mt-1",
+                  dashboard.cancelledCount > 0
+                    ? "text-rose-700 dark:text-rose-300"
+                    : "text-foreground",
+                )}>
+                  {dashboard.cancelledCount}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {tile === "net" && dashboard && (() => {
           const avgPolicy =
