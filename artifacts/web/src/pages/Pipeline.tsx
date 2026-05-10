@@ -625,8 +625,14 @@ export default function Pipeline() {
                       )}
                     </div>
                     <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                      <Phone className="w-3 h-3 flex-shrink-0" />
-                      <span>{lead.phone}</span>
+                      <a
+                        href={`tel:${lead.phone.replace(/\D/g, "")}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 hover:underline tabular-nums"
+                      >
+                        <Phone className="w-3 h-3 flex-shrink-0" />
+                        {lead.phone}
+                      </a>
                       {lead.address && <span className="truncate">· {lead.address}</span>}
                     </div>
                     {lead.mortgageCompany && (
