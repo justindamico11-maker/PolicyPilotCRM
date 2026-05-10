@@ -907,10 +907,14 @@ export default function HomePage() {
                             {lead?.name ?? entry.name}
                           </span>
                           {info.phone && (
-                            <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground tabular-nums">
+                            <a
+                              href={`tel:${info.phone.replace(/\D/g, "")}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex items-center gap-1.5 text-sm text-emerald-600 dark:text-emerald-400 tabular-nums hover:underline"
+                            >
                               <Phone className="w-4 h-4" />
                               {info.phone}
-                            </span>
+                            </a>
                           )}
                         </div>
                         {(info.stateAbbr ||
