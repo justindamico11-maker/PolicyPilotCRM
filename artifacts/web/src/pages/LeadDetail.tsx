@@ -1149,7 +1149,7 @@ export default function LeadDetail({
                    Right-alignment is handled by items-end on the column. */}
               {carrier && (
                 <span
-                  className="inline-flex items-center gap-2 text-purple-800 dark:text-purple-300 text-lg font-semibold"
+                  className="inline-flex items-center gap-2 text-blue-800 dark:text-blue-300 text-lg font-semibold"
                   data-testid="lead-carrier-pill"
                 >
                   <Shield className="w-4 h-4 flex-shrink-0" />
