@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MessageCircle, Send, ChevronRight, Search, Inbox, User, Users, Bot, Sparkles, Zap, Settings as SettingsIcon, FileText, CreditCard, ChevronDown, Plus } from "lucide-react";
+import { MessageCircle, Send, ChevronRight, Search, Inbox, User, Users, Bot, Sparkles, Zap, Settings as SettingsIcon, FileText, CreditCard, ChevronDown, SquarePen } from "lucide-react";
 import {
   customFetch,
   useSendSms,
@@ -96,19 +96,6 @@ export default function MessagesPage() {
           <div className="flex items-center gap-2">
             <MessageCircle className="w-5 h-5 text-primary" />
             <h1 className="text-lg font-bold text-foreground">Messages</h1>
-            {/* New-message button: text any phone number from this
-                tab without having to create a lead first. */}
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="ml-auto h-7 px-2 text-xs gap-1"
-              onClick={() => setComposeOpen(true)}
-              data-testid="btn-new-message"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              New
-            </Button>
           </div>
 
           {/* Top-level Inbox / AI Assist tabs. AI Assist is where the
@@ -183,14 +170,27 @@ export default function MessagesPage() {
                 </button>
               </div>
 
-              <div className="relative">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search name, phone, message…"
-                  className="pl-8 h-9 text-sm"
-                />
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1">
+                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search name, phone, message…"
+                    className="pl-8 h-9 text-sm"
+                  />
+                </div>
+                {/* iPhone-style compose button — square with pencil icon. */}
+                <button
+                  type="button"
+                  onClick={() => setComposeOpen(true)}
+                  aria-label="New message"
+                  title="New message"
+                  data-testid="btn-new-message"
+                  className="flex-shrink-0 h-9 w-9 flex items-center justify-center rounded-full bg-muted/60 text-foreground hover:bg-muted transition-colors border border-border"
+                >
+                  <SquarePen className="w-4 h-4" />
+                </button>
               </div>
             </>
           )}
