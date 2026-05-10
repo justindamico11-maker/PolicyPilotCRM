@@ -108,6 +108,20 @@ export function deleteStateLicense(stateAbbr: string): Promise<void> {
   return customFetch(`/api/users/me/state-licenses/${stateAbbr}`, { method: "DELETE" });
 }
 
+export type LeadSpendEntry = {
+  weekStart: string;
+  amountDollars: number;
+  leadsCount: number | null;
+};
+
+export function listLeadSpend(start: Date, end: Date): Promise<LeadSpendEntry[]> {
+  const params = new URLSearchParams({
+    start: start.toISOString(),
+    end: end.toISOString(),
+  });
+  return customFetch(`/api/lead-spend/list?${params.toString()}`);
+}
+
 export function searchUsers(q: string): Promise<UserProfile[]> {
   const params = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
   return customFetch(`/api/users/search${params}`);

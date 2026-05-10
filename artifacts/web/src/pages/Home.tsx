@@ -70,7 +70,9 @@ import {
 import {
   fetchMyProfile,
   updateCommission,
+  listLeadSpend,
   type UserProfile,
+  type LeadSpendEntry,
 } from "@/lib/api-users";
 
 type Period = "day" | "week" | "month";
@@ -1709,6 +1711,34 @@ function LeadSpendCard() {
     selectedWeek, setSelectedWeek, currentWeekMonday, isCurrentWeek,
     saveSpend, shiftWeek, setSpend,
   } = useActivity();
+
+  // Compute the [start, end) window for the active period so the
+  // drilldown can list every weekly spend record that falls in it.
+  const periodBounds = useMemo(() => {
+    const now = new Date();
+    if (period === "day") {
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const end = new Date(start);
+      end.setDate(end.getDate() + 1);
+      return { start, end };
+    }
+    if (period === "week") {
+      const start = weekStartOf(now);
+      const end = new Date(start);
+      end.setDate(end.getDate() + 7);
+      return { start, end };
+    }
+    const start = new Date(now.getFullYear(), now.getMonth(), 1);
+    const end = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    return { start, end };
+  }, [period]);
+
+  const { data: spendList = [], isLoading: spendListLoading } = useQuery<LeadSpendEntry[]>({
+    queryKey: ["lead-spend-list", periodBounds.start.toISOString(), periodBounds.end.toISOString()],
+    queryFn: () => listLeadSpend(periodBounds.start, periodBounds.end),
+    enabled: spendDialogOpen,
+  });
+
   return (
     <>
       <div
@@ -1885,70 +1915,135 @@ function LeadSpendCard() {
           </div>
         </div>
 
-      {/* Drilldown for Lead Spend. Shows the period total, the
-          underlying weekly amount the agent has on file, and a CTA
-          to open the inline editor for finer-grained changes. */}
-      <Dialog open={spendDialogOpen} onOpenChange={setSpendDialogOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Lead Spend — {subTitle}</DialogTitle>
-            <DialogDescription>
-              {period === "day"
-                ? "Today's share is one-seventh of this week's recorded spend."
-                : period === "week"
-                ? "What you've spent acquiring leads this week (Mon–Sun)."
-                : "Sum of every weekly spend record that overlaps the active month."}
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="rounded-lg border bg-muted/30 p-4 space-y-2 text-sm">
-            <Row label={`Spend ${sub}`} value={<span className={numCls(spend, "text-red-600 dark:text-red-400")}><Money n={spend} /></span>} bold />
-            <Row
-              label={
-                manualLeadsCount !== null
-                  ? `Leads ${sub} (manual count)`
-                  : `Leads added ${sub}`
-              }
-              value={String(leadsAdded)}
-            />
-            <Row
-              label="Cost per lead"
-              value={leadsAdded > 0 ? <span className={numCls(costPerLead, "text-red-600 dark:text-red-400")}><Money n={costPerLead} /></span> : "—"}
-              bold
-            />
-          </div>
-
-          <div className="rounded-lg border p-4 text-xs text-muted-foreground space-y-1">
-            <div className="font-medium text-foreground text-sm mb-1">
-              Selected week ({fmtWeekRange(selectedWeek)})
+      {/* Drilldown for Lead Spend. Mirrors the SalesBreakdown overlay
+          (top-aligned card with a purple border) and lists every
+          weekly spend record that falls inside the selected period. */}
+      {spendDialogOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm animate-in fade-in duration-150 flex items-start justify-center p-4 pt-16 overflow-y-auto"
+          onClick={() => setSpendDialogOpen(false)}
+          data-testid="lead-spend-backdrop"
+        >
+          <div
+            className="w-full max-w-2xl max-h-[85vh] overflow-y-auto p-6 space-y-5 bg-card/85 backdrop-blur-xl border-2 border-violet-500/60 rounded-2xl shadow-2xl animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Headline card — same visual language as the tile. */}
+            <div className="bg-card border rounded-xl p-6">
+              <div className="flex items-center gap-2 mb-1">
+                <Banknote className="w-4 h-4 text-emerald-600 dark:text-emerald-300" />
+                <h2 className="text-sm font-semibold text-foreground">
+                  Lead Spend — {subTitle}
+                </h2>
+              </div>
+              <div
+                className={cn(
+                  "text-5xl md:text-6xl font-bold tabular-nums tracking-tight mt-2",
+                  numCls(spend, "text-red-600 dark:text-red-400"),
+                )}
+              >
+                {isLoading ? "—" : <Money n={spend} />}
+              </div>
+              <div className="text-xs text-muted-foreground mt-2">
+                {period === "day"
+                  ? "Today's share is one-seventh of this week's recorded spend."
+                  : period === "week"
+                  ? "What you've spent acquiring leads this week (Mon–Sun)."
+                  : "Sum of every weekly spend record that overlaps the active month."}
+              </div>
+              <div className="grid grid-cols-2 gap-4 mt-4 pt-4 border-t">
+                <div>
+                  <div className="text-[11px] uppercase tracking-wide text-muted-foreground font-medium">
+                    {manualLeadsCount !== null ? `Leads ${sub} (manual)` : `Leads added ${sub}`}
+                  </div>
+                  <div className="text-2xl font-bold tabular-nums text-foreground mt-1">
+                    {leadsAdded}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] uppercase tracking-wide text-muted-foreground font-medium">
+                    Cost per lead
+                  </div>
+                  <div className={cn(
+                    "text-2xl font-bold tabular-nums mt-1",
+                    numCls(leadsAdded > 0 ? costPerLead : 0, "text-red-600 dark:text-red-400"),
+                  )}>
+                    {leadsAdded > 0 ? <Money n={costPerLead} /> : "—"}
+                  </div>
+                </div>
+              </div>
             </div>
-            <Row label="Recorded spend" value={<span className={numCls(selectedWeekSpend, "text-red-600 dark:text-red-400")}><Money n={selectedWeekSpend} /></span>} />
-            <Row
-              label="Recorded leads"
-              value={
-                manualLeadsCount !== null
-                  ? String(manualLeadsCount)
-                  : "auto from leads table"
-              }
-            />
-          </div>
 
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setSpendDialogOpen(false)}>
-              Close
-            </Button>
-            <Button
-              onClick={() => {
-                setSpendDialogOpen(false);
-                setEditingSpend(true);
-              }}
-              data-testid="lead-spend-dialog-edit"
-            >
-              <Pencil className="w-3.5 h-3.5 mr-1" /> Edit weekly amounts
-            </Button>
+            {/* Per-week breakdown for the selected period. */}
+            <div className="bg-card border rounded-xl p-4">
+              <div className="text-sm font-semibold text-foreground mb-2 flex items-center justify-between">
+                <span>Weekly spend in this period</span>
+                <span className="text-xs font-normal text-muted-foreground">
+                  {spendList.length} {spendList.length === 1 ? "week" : "weeks"}
+                </span>
+              </div>
+              {spendListLoading ? (
+                <div className="text-sm text-muted-foreground py-6 text-center">Loading…</div>
+              ) : spendList.length === 0 ? (
+                <div className="text-sm text-muted-foreground py-6 text-center">
+                  No weekly spend recorded for this period yet.
+                </div>
+              ) : (
+                <ul className="divide-y">
+                  {spendList.map((entry) => {
+                    const ws = new Date(entry.weekStart);
+                    const cpl =
+                      entry.leadsCount && entry.leadsCount > 0
+                        ? entry.amountDollars / entry.leadsCount
+                        : null;
+                    return (
+                      <li
+                        key={entry.weekStart}
+                        className="flex items-center justify-between py-2.5 text-sm"
+                      >
+                        <div>
+                          <div className="font-medium text-foreground">
+                            {fmtWeekRange(ws)}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {entry.leadsCount !== null
+                              ? `${entry.leadsCount} leads`
+                              : "auto leads"}
+                            {cpl !== null && (
+                              <> · <Money n={cpl} /> per lead</>
+                            )}
+                          </div>
+                        </div>
+                        <div className={cn(
+                          "font-bold tabular-nums",
+                          numCls(entry.amountDollars, "text-red-600 dark:text-red-400"),
+                        )}>
+                          <Money n={entry.amountDollars} />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setSpendDialogOpen(false)}>
+                Close
+              </Button>
+              <Button
+                onClick={() => {
+                  setSpendDialogOpen(false);
+                  setEditingSpend(true);
+                }}
+                data-testid="lead-spend-dialog-edit"
+              >
+                <Pencil className="w-3.5 h-3.5 mr-1" /> Edit weekly amounts
+              </Button>
+            </div>
           </div>
-        </DialogContent>
-      </Dialog>
+        </div>
+      )}
     </>
   );
 }

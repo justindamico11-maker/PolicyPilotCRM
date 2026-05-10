@@ -351,6 +351,51 @@ router.put("/lead-spend", async (req, res) => {
 });
 
 /**
+ * GET /api/lead-spend/list?start=ISO&end=ISO
+ * Returns every weekly spend row whose week overlaps [start, end).
+ * Used by the dashboard's Lead Spend drilldown to show a per-week
+ * breakdown for the selected period.
+ */
+router.get("/lead-spend/list", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    const startStr = typeof req.query["start"] === "string" ? req.query["start"] : "";
+    const endStr = typeof req.query["end"] === "string" ? req.query["end"] : "";
+    const start = new Date(startStr);
+    const end = new Date(endStr);
+    if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) {
+      res.status(400).json({ error: "start and end must be valid ISO dates" });
+      return;
+    }
+    const rows = await db
+      .select({
+        weekStart: leadSpend.weekStart,
+        amountCents: leadSpend.amountCents,
+        leadsCount: leadSpend.leadsCount,
+      })
+      .from(leadSpend)
+      .where(
+        and(
+          eq(leadSpend.userId, userId),
+          lt(leadSpend.weekStart, end),
+          sql`${leadSpend.weekStart} + interval '7 days' > ${start}`,
+        ),
+      )
+      .orderBy(desc(leadSpend.weekStart));
+    res.json(
+      rows.map((r) => ({
+        weekStart: r.weekStart.toISOString(),
+        amountDollars: (r.amountCents ?? 0) / 100,
+        leadsCount: r.leadsCount ?? null,
+      })),
+    );
+  } catch (err) {
+    req.log.error({ err }, "Failed to list lead spend");
+    res.status(500).json({ error: "Failed to list lead spend" });
+  }
+});
+
+/**
  * GET /api/dashboard/recent-activity?limit=
  *
  * Newest-first stream of lead_activity rows across every lead the
