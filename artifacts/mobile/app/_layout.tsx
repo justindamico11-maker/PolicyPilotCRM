@@ -38,6 +38,17 @@ function RootLayoutNav() {
     <Stack screenOptions={{ headerBackTitle: "Back" }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="lead/[id]" options={{ headerShown: false }} />
+      <Stack.Screen name="search" options={{ headerShown: false, presentation: "modal" }} />
+      <Stack.Screen name="notifications" options={{ headerShown: true }} />
+      <Stack.Screen name="settings" options={{ headerShown: false }} />
+      <Stack.Screen name="upload" options={{ headerShown: false }} />
+      <Stack.Screen name="email" options={{ headerShown: false }} />
+      <Stack.Screen name="scripts" options={{ headerShown: false }} />
+      <Stack.Screen name="team" options={{ headerShown: false }} />
+      <Stack.Screen name="time-clock" options={{ headerShown: false }} />
+      <Stack.Screen name="links" options={{ headerShown: false }} />
+      <Stack.Screen name="history" options={{ headerShown: false }} />
+      <Stack.Screen name="export" options={{ headerShown: false }} />
     </Stack>
   );
 }

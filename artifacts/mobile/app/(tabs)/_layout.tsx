@@ -9,24 +9,37 @@ import { Platform, StyleSheet, View, useColorScheme } from "react-native";
 
 import { useColors } from "@/hooks/useColors";
 
+/**
+ * Five-tab layout matching the web CRM's most-used destinations:
+ *   Dashboard · Leads · Messages · Calendar · More
+ *
+ * The "More" tab opens a list of secondary destinations (Email,
+ * Scripts, Team, Time Clock, Links, History, Export, Import,
+ * Settings) so the tab bar stays finger-friendly while every
+ * web route remains reachable in two taps.
+ */
 function NativeTabLayout() {
   return (
     <NativeTabs>
       <NativeTabs.Trigger name="index">
+        <Icon sf={{ default: "house", selected: "house.fill" }} />
+        <Label>Dashboard</Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="leads">
         <Icon sf={{ default: "person.2", selected: "person.2.fill" }} />
-        <Label>Pipeline</Label>
+        <Label>Leads</Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="appointments">
+      <NativeTabs.Trigger name="messages">
+        <Icon sf={{ default: "message", selected: "message.fill" }} />
+        <Label>Messages</Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="calendar">
         <Icon sf={{ default: "calendar", selected: "calendar.badge.clock" }} />
-        <Label>Appointments</Label>
+        <Label>Calendar</Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="upload">
-        <Icon sf={{ default: "square.and.arrow.up", selected: "square.and.arrow.up.fill" }} />
-        <Label>Import</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="settings">
-        <Icon sf={{ default: "gearshape", selected: "gearshape.fill" }} />
-        <Label>Settings</Label>
+      <NativeTabs.Trigger name="more">
+        <Icon sf={{ default: "ellipsis.circle", selected: "ellipsis.circle.fill" }} />
+        <Label>More</Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );
@@ -45,6 +58,7 @@ function ClassicTabLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.mutedForeground,
+        tabBarLabelStyle: { fontFamily: "Inter_500Medium", fontSize: 10 },
         tabBarStyle: {
           position: "absolute",
           backgroundColor: isIOS ? "transparent" : colors.background,
@@ -73,7 +87,19 @@ function ClassicTabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Pipeline",
+          title: "Dashboard",
+          tabBarIcon: ({ color }) =>
+            isIOS ? (
+              <SymbolView name="house" tintColor={color} size={22} />
+            ) : (
+              <Ionicons name="home-outline" size={22} color={color} />
+            ),
+        }}
+      />
+      <Tabs.Screen
+        name="leads"
+        options={{
+          title: "Leads",
           tabBarIcon: ({ color }) =>
             isIOS ? (
               <SymbolView name="person.2" tintColor={color} size={22} />
@@ -83,9 +109,21 @@ function ClassicTabLayout() {
         }}
       />
       <Tabs.Screen
-        name="appointments"
+        name="messages"
         options={{
-          title: "Appointments",
+          title: "Messages",
+          tabBarIcon: ({ color }) =>
+            isIOS ? (
+              <SymbolView name="message" tintColor={color} size={22} />
+            ) : (
+              <Ionicons name="chatbubbles-outline" size={22} color={color} />
+            ),
+        }}
+      />
+      <Tabs.Screen
+        name="calendar"
+        options={{
+          title: "Calendar",
           tabBarIcon: ({ color }) =>
             isIOS ? (
               <SymbolView name="calendar" tintColor={color} size={22} />
@@ -95,26 +133,14 @@ function ClassicTabLayout() {
         }}
       />
       <Tabs.Screen
-        name="upload"
+        name="more"
         options={{
-          title: "Import",
+          title: "More",
           tabBarIcon: ({ color }) =>
             isIOS ? (
-              <SymbolView name="square.and.arrow.up" tintColor={color} size={22} />
+              <SymbolView name="ellipsis.circle" tintColor={color} size={22} />
             ) : (
-              <Feather name="upload-cloud" size={22} color={color} />
-            ),
-        }}
-      />
-      <Tabs.Screen
-        name="settings"
-        options={{
-          title: "Settings",
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="gearshape" tintColor={color} size={22} />
-            ) : (
-              <Feather name="settings" size={22} color={color} />
+              <Feather name="more-horizontal" size={22} color={color} />
             ),
         }}
       />

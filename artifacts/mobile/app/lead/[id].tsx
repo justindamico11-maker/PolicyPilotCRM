@@ -2,7 +2,8 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Contacts from "expo-contacts";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { recordLeadView } from "@/lib/recently-viewed";
 import type { ComponentProps } from "react";
 import {
   Alert,
@@ -99,6 +100,12 @@ export default function LeadDetailScreen() {
     useLeads();
 
   const lead = getLeadById(id);
+
+  // Track recently-viewed leads so the global search can surface the
+  // last few profiles the agent opened (mirrors web behavior).
+  useEffect(() => {
+    if (lead) recordLeadView(lead.id, lead.name);
+  }, [lead]);
   const appointments = getAppointmentsForLead(id);
 
   const [notes, setNotes] = useState(lead?.notes ?? "");
