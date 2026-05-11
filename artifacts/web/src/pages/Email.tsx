@@ -485,7 +485,7 @@ export default function Email() {
                   type="button"
                   onClick={() => setOpenId(m.id)}
                   className={cn(
-                    "w-full flex items-start gap-4 px-6 py-4 text-left bg-background hover:bg-muted/30 transition-colors",
+                    "w-full flex items-start gap-4 px-6 py-4 text-left bg-background transition-colors hover:bg-violet-100 dark:hover:bg-violet-900/40",
                     m.unread && "bg-blue-50/40 dark:bg-background",
                   )}
                   data-testid={`gmail-message-${m.id}`}
