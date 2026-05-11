@@ -12,3 +12,27 @@ id = "nbetLiz2LecPgh_PaURes"
 uri = "file://attached_assets/generated_images/policypilot_logo.png"
 type = "image"
 title = "generated_image"
+
+[[generated]]
+id = "BaHmAje0s_fXPlRg4jcnL"
+uri = "file://artifacts/marketing/public/images/hero-dashboard.png"
+type = "image"
+title = "hero dashboard ui"
+
+[[generated]]
+id = "scDLNJ6lGV-V-_qyoR2cr"
+uri = "file://artifacts/marketing/public/images/feature-pipeline.png"
+type = "image"
+title = "pipeline visualization"
+
+[[generated]]
+id = "BcE8W3re7nOxtvxcZwuJh"
+uri = "file://artifacts/marketing/public/images/feature-comm.png"
+type = "image"
+title = "communications interface"
+
+[[generated]]
+id = "P08lF5Ugsq6rUWhWEhz-c"
+uri = "file://artifacts/marketing/public/images/feature-calendar.png"
+type = "image"
+title = "calendar schedule"
