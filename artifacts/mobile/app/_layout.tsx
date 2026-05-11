@@ -50,6 +50,7 @@ function RootLayoutNav() {
       <Stack.Screen name="links" options={{ headerShown: false }} />
       <Stack.Screen name="history" options={{ headerShown: false }} />
       <Stack.Screen name="export" options={{ headerShown: false }} />
+      <Stack.Screen name="appointments" options={{ headerShown: false }} />
     </Stack>
   );
 }

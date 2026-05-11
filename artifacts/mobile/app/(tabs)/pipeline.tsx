@@ -159,6 +159,7 @@ export default function PipelineScreen() {
       <AppHeader
         title="Pipeline"
         subtitle={`${leads.length} total leads`}
+        showPeriod
         rightActions={headerExtras}
       />
 

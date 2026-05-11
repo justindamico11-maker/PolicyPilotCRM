@@ -18,6 +18,8 @@ interface ComingSoonScreenProps {
   iconName: keyof typeof import("@expo/vector-icons/build/Ionicons").default.glyphMap;
   /** Show a back button in the header (for non-tab routes). */
   withBack?: boolean;
+  /** Show the Day/Week/Month/Custom period picker in the header. */
+  showPeriod?: boolean;
 }
 
 /**
@@ -31,6 +33,7 @@ export function ComingSoonScreen({
   description,
   iconName,
   withBack = false,
+  showPeriod = false,
 }: ComingSoonScreenProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -39,6 +42,7 @@ export function ComingSoonScreen({
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <AppHeader
         title={title}
+        showPeriod={showPeriod}
         rightActions={
           withBack ? (
             <TouchableOpacity
