@@ -418,7 +418,7 @@ export default function Pipeline() {
           )}
           <Button variant="outline" size="sm" onClick={() => setImportOpen(true)} data-tour="import-leads">
             <Upload className="w-4 h-4 mr-2" />
-            Import
+            Upload Leads
           </Button>
           <Button size="sm" onClick={() => setAddOpen(true)} data-tour="add-lead">
             <Plus className="w-4 h-4 mr-2" />
