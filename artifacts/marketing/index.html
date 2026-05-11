@@ -7,6 +7,18 @@
     <meta name="description" content="The confident, modern CRM for independent mortgage protection life insurance agents. Stop juggling tools and close more policies." />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="https://pilotpolicyai.com/" />
+    <script>
+      // Host-based redirect: app subdomain should serve the CRM at "/",
+      // not the marketing site. Send users to / before any React loads.
+      (function () {
+        var h = window.location.hostname;
+        if (h === "app.pilotpolicyai.com") {
+          window.location.replace(
+            "/" + window.location.search + window.location.hash
+          );
+        }
+      })();
+    </script>
 
     <meta property="og:title" content="PolicyPilot — The CRM Built For Life Insurance Agents" />
     <meta property="og:description" content="The confident, modern CRM for independent mortgage protection life insurance agents. Stop juggling tools and close more policies." />
