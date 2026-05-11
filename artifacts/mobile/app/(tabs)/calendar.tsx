@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import React, { useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Dimensions,
   FlatList,
   Platform,
   Pressable,
@@ -381,8 +382,24 @@ function WeekView({
   onCreate: (d: Date) => void;
 }) {
   const colors = useColors();
+  const HOUR_START = 6;
+  const HOUR_END = 22;
+  const ROW_PX = 44;
+  const GUTTER = 36;
   const start = startOfWeek(selectedDay);
   const week = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  const hours = Array.from(
+    { length: HOUR_END - HOUR_START + 1 },
+    (_, i) => HOUR_START + i,
+  );
+  const screenW = Dimensions.get("window").width;
+  // 7 day columns share whatever's left after the hour gutter; the
+  // grid scrolls horizontally if columns get too narrow on small phones.
+  const colW = Math.max(72, (screenW - 32 - GUTTER) / 7);
+  const gridW = GUTTER + colW * 7;
+  const gridH = (HOUR_END - HOUR_START + 1) * ROW_PX;
+  const now = new Date();
+
   return (
     <View>
       <NavRow
@@ -391,72 +408,199 @@ function WeekView({
         onNext={() => setSelectedDay(addDays(selectedDay, 7))}
         onToday={() => setSelectedDay(startOfDay(new Date()))}
       />
-      <View style={[styles.weekStrip, { borderBottomColor: colors.border }]}>
-        {week.map((d) => {
-          const isSel = isSameDay(d, selectedDay);
-          const tod = isToday(d);
-          const count = (byDay.get(dayKey(d)) ?? []).length;
-          return (
-            <TouchableOpacity
-              key={d.toISOString()}
-              style={[styles.weekDay, isSel && { backgroundColor: colors.primary + "14" }]}
-              onPress={() => {
-                setSelectedDay(startOfDay(d));
-                setView("day");
-              }}
-              testID={`week-day-${dayKey(d)}`}
-            >
-              <Text style={[styles.weekDayLabel, { color: colors.mutedForeground }]}>
-                {d.toLocaleDateString([], { weekday: "short" }).toUpperCase()}
-              </Text>
-              <View style={[styles.weekDayPill, tod && { backgroundColor: colors.primary }]}>
-                <Text
-                  style={{
-                    color: tod ? "#fff" : colors.foreground,
-                    fontFamily: tod ? "Inter_700Bold" : "Inter_500Medium",
-                    fontSize: 14,
-                  }}
-                >
-                  {d.getDate()}
-                </Text>
-              </View>
-              {count > 0 ? (
-                <View style={[styles.weekDot, { backgroundColor: colors.primary }]} />
-              ) : (
-                <View style={styles.weekDot} />
-              )}
-            </TouchableOpacity>
-          );
-        })}
-      </View>
 
-      {/* Stack each day's events with a quick-add tap target. */}
-      {week.map((d) => {
-        const list = byDay.get(dayKey(d)) ?? [];
-        return (
-          <View key={d.toISOString()} style={styles.weekSection}>
-            <View style={styles.weekSectionHeader}>
-              <Text style={[styles.weekSectionTitle, { color: colors.foreground }]}>
-                {formatDayShort(d)}
-              </Text>
-              <TouchableOpacity onPress={() => onCreate(d)} testID={`week-add-${dayKey(d)}`}>
-                <Text style={{ color: colors.primary, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>
-                  + Add
-                </Text>
-              </TouchableOpacity>
-            </View>
-            {list.length === 0 ? (
-              <Text style={{ color: colors.mutedForeground, fontSize: 11, paddingHorizontal: 16, paddingBottom: 8 }}>
-                Nothing scheduled.
-              </Text>
-            ) : (
-              list.map((a) => (
-                <EventRow key={a.id} appointment={a} onPress={() => onOpen(a)} compact />
-              ))
-            )}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ paddingHorizontal: 16 }}
+      >
+        <View style={{ width: gridW }}>
+          {/* Day-of-week header strip */}
+          <View
+            style={[
+              styles.weekHeaderStrip,
+              { borderBottomColor: colors.border, height: 50 },
+            ]}
+          >
+            <View style={{ width: GUTTER }} />
+            {week.map((d) => {
+              const isSel = isSameDay(d, selectedDay);
+              const tod = isToday(d);
+              return (
+                <TouchableOpacity
+                  key={d.toISOString()}
+                  style={[
+                    styles.weekHeaderCol,
+                    { width: colW },
+                    isSel && { backgroundColor: colors.primary + "14" },
+                  ]}
+                  onPress={() => {
+                    setSelectedDay(startOfDay(d));
+                    setView("day");
+                  }}
+                  testID={`week-day-${dayKey(d)}`}
+                >
+                  <Text style={[styles.weekHeaderLabel, { color: colors.mutedForeground }]}>
+                    {d.toLocaleDateString([], { weekday: "short" }).toUpperCase()}
+                  </Text>
+                  <View
+                    style={[
+                      styles.weekHeaderPill,
+                      tod && { backgroundColor: colors.primary },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        color: tod ? "#fff" : colors.foreground,
+                        fontFamily: tod ? "Inter_700Bold" : "Inter_500Medium",
+                        fontSize: 13,
+                      }}
+                    >
+                      {d.getDate()}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
           </View>
-        );
-      })}
+
+          {/* Time grid */}
+          <View style={{ width: gridW, height: gridH, position: "relative" }}>
+            {/* Hour rows + per-day tap targets */}
+            {hours.map((h, i) => (
+              <View
+                key={h}
+                style={{
+                  position: "absolute",
+                  left: 0,
+                  right: 0,
+                  top: i * ROW_PX,
+                  height: ROW_PX,
+                  flexDirection: "row",
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                  borderTopColor: colors.border,
+                }}
+              >
+                <Text
+                  style={[
+                    styles.weekGutterLabel,
+                    { color: colors.mutedForeground, width: GUTTER },
+                  ]}
+                >
+                  {new Date(2024, 0, 1, h, 0).toLocaleTimeString([], {
+                    hour: "numeric",
+                  })}
+                </Text>
+                {week.map((d) => (
+                  <Pressable
+                    key={d.toISOString()}
+                    style={{
+                      width: colW,
+                      height: ROW_PX,
+                      borderLeftWidth: StyleSheet.hairlineWidth,
+                      borderLeftColor: colors.border,
+                    }}
+                    onPress={() => {
+                      const tap = new Date(d);
+                      tap.setHours(h, 0, 0, 0);
+                      onCreate(tap);
+                    }}
+                    testID={`week-slot-${dayKey(d)}-${h}`}
+                  />
+                ))}
+              </View>
+            ))}
+
+            {/* Now-line if current week contains today */}
+            {week.some((d) => isToday(d)) ? (() => {
+              const mins = (now.getHours() - HOUR_START) * 60 + now.getMinutes();
+              if (mins < 0 || mins > (HOUR_END - HOUR_START + 1) * 60) return null;
+              const todayIdx = week.findIndex((d) => isToday(d));
+              return (
+                <View
+                  style={{
+                    position: "absolute",
+                    top: (mins / 60) * ROW_PX,
+                    left: GUTTER + todayIdx * colW,
+                    width: colW,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    zIndex: 5,
+                  }}
+                  pointerEvents="none"
+                >
+                  <View
+                    style={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: 3,
+                      backgroundColor: "#EF4444",
+                    }}
+                  />
+                  <View style={{ flex: 1, height: 1, backgroundColor: "#EF4444" }} />
+                </View>
+              );
+            })() : null}
+
+            {/* Event blocks per day column */}
+            {week.map((d, dayIdx) => {
+              const list = byDay.get(dayKey(d)) ?? [];
+              return list.map((a) => {
+                const ad = new Date(a.date);
+                const mins = (ad.getHours() - HOUR_START) * 60 + ad.getMinutes();
+                if (mins < 0 || mins > (HOUR_END - HOUR_START + 1) * 60) return null;
+                const top = (mins / 60) * ROW_PX;
+                const height = Math.max(28, (30 / 60) * ROW_PX);
+                const cat = categorize(a);
+                const sty = CATEGORY_STYLES[cat];
+                const done = !!a.completedAt;
+                return (
+                  <Pressable
+                    key={a.id}
+                    style={{
+                      position: "absolute",
+                      top,
+                      left: GUTTER + dayIdx * colW + 2,
+                      width: colW - 4,
+                      height,
+                      paddingHorizontal: 4,
+                      paddingVertical: 2,
+                      borderLeftWidth: 2,
+                      borderLeftColor: done ? "#10B981" : sty.bar,
+                      borderRadius: 4,
+                      backgroundColor: done ? "#10B98114" : sty.bg,
+                      overflow: "hidden",
+                    }}
+                    onPress={() => onOpen(a)}
+                    testID={`week-event-${a.id}`}
+                  >
+                    <Text
+                      style={{
+                        color: done ? "#10B981" : sty.fg,
+                        fontFamily: "Inter_700Bold",
+                        fontSize: 9,
+                      }}
+                    >
+                      {formatTime(ad)}
+                    </Text>
+                    <Text
+                      style={{
+                        color: colors.foreground,
+                        fontFamily: "Inter_500Medium",
+                        fontSize: 10,
+                        textDecorationLine: done ? "line-through" : "none",
+                      }}
+                      numberOfLines={1}
+                    >
+                      {a.leadName || "Event"}
+                    </Text>
+                  </Pressable>
+                );
+              });
+            })}
+          </View>
+        </View>
+      </ScrollView>
     </View>
   );
 }
@@ -863,42 +1007,35 @@ const styles = StyleSheet.create({
   },
   selectedDayTitle: { fontFamily: "Inter_600SemiBold", fontSize: 13 },
 
-  // Week
-  weekStrip: {
+  // Week (time-grid)
+  weekHeaderStrip: {
     flexDirection: "row",
-    paddingVertical: 6,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  weekDay: {
-    flex: 1,
+  weekHeaderCol: {
     alignItems: "center",
-    paddingVertical: 6,
+    justifyContent: "center",
     gap: 4,
-    borderRadius: 8,
-    marginHorizontal: 2,
+    paddingVertical: 6,
   },
-  weekDayLabel: { fontFamily: "Inter_600SemiBold", fontSize: 9, letterSpacing: 1 },
-  weekDayPill: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+  weekHeaderLabel: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 9,
+    letterSpacing: 1,
+  },
+  weekHeaderPill: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     alignItems: "center",
     justifyContent: "center",
   },
-  weekDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
+  weekGutterLabel: {
+    paddingLeft: 4,
+    paddingTop: 2,
+    fontFamily: "Inter_500Medium",
+    fontSize: 9,
   },
-  weekSection: { paddingTop: 10 },
-  weekSectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingBottom: 6,
-  },
-  weekSectionTitle: { fontFamily: "Inter_600SemiBold", fontSize: 12 },
 
   // Day
   dayWrap: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: 4 },
