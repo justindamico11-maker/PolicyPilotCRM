@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Modal,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,9 +11,14 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useQuery } from "@tanstack/react-query";
 import { useColors } from "@/hooks/useColors";
 import { openSse } from "@/lib/sse";
 import { endCallSession } from "@/lib/api-extras";
+import { listScripts, type CallScript } from "@/lib/api-scripts";
+import { fetchMyProfile, type UserProfile } from "@/lib/api-users";
+import { applyScriptMerge, buildScriptMergeMap } from "@/lib/script-merge";
+import { getGetLeadQueryKey, useGetLead } from "@workspace/api-client-react";
 
 type TranscriptLine = { speaker: "agent" | "lead"; text: string; at: number };
 type Suggestion = { text: string; at: number };
@@ -27,12 +33,16 @@ type StreamMsg =
 export default function LiveCallCoachModal({
   visible,
   sessionId,
+  leadId,
   leadName,
   onClose,
   onEnded,
 }: {
   visible: boolean;
   sessionId: string | null;
+  /** Optional — when provided, the in-call Scripts button is enabled
+   *  and merge tags in scripts are filled with the lead's actual data. */
+  leadId?: string | null;
   leadName: string;
   onClose: () => void;
   /** Fired exactly once when the call transitions to "ended". Mirrors
@@ -49,6 +59,53 @@ export default function LiveCallCoachModal({
   const transcriptRef = useRef<ScrollView>(null);
   const suggestionsRef = useRef<ScrollView>(null);
   const endedFiredRef = useRef<string | null>(null);
+
+  // In-call script overlay state
+  const [scriptsOpen, setScriptsOpen] = useState(false);
+  const [activeScriptId, setActiveScriptId] = useState<string | null>(null);
+
+  const { data: scripts } = useQuery<CallScript[]>({
+    queryKey: ["scripts"],
+    queryFn: listScripts,
+    enabled: visible,
+    staleTime: 30_000,
+  });
+  const { data: profile } = useQuery<UserProfile>({
+    queryKey: ["me"],
+    queryFn: fetchMyProfile,
+    enabled: visible,
+    staleTime: 60_000,
+  });
+  const leadQ = useGetLead(leadId ?? "", {
+    query: {
+      queryKey: getGetLeadQueryKey(leadId ?? ""),
+      enabled: visible && !!leadId,
+      staleTime: 60_000,
+    },
+  });
+
+  const activeScript = useMemo(
+    () => scripts?.find((s) => s.id === activeScriptId) ?? null,
+    [scripts, activeScriptId],
+  );
+  const mergedScript = useMemo(() => {
+    if (!activeScript) return "";
+    const map = buildScriptMergeMap(
+      (leadQ.data ?? {}) as Record<string, string>,
+      profile ?? null,
+    );
+    return applyScriptMerge(activeScript.content, map).merged;
+  }, [activeScript, leadQ.data, profile]);
+
+  const scriptsByCategory = useMemo(() => {
+    const out = new Map<string, CallScript[]>();
+    for (const s of scripts ?? []) {
+      const arr = out.get(s.category) ?? [];
+      arr.push(s);
+      out.set(s.category, arr);
+    }
+    return out;
+  }, [scripts]);
 
   // Reset everything when the modal closes or the session changes so
   // a second call doesn't show stale lines from the first one.
@@ -159,6 +216,16 @@ export default function LiveCallCoachModal({
                 <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
                 <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
               </View>
+              {leadId && (
+                <TouchableOpacity
+                  onPress={() => setScriptsOpen(true)}
+                  style={[styles.scriptBtn, { backgroundColor: colors.secondary }]}
+                  testID="open-scripts"
+                >
+                  <Ionicons name="document-text-outline" size={14} color={colors.foreground} />
+                  <Text style={[styles.scriptBtnText, { color: colors.foreground }]}>Scripts</Text>
+                </TouchableOpacity>
+              )}
               {status !== "ended" && (
                 <TouchableOpacity
                   onPress={handleEnd}
@@ -291,8 +358,126 @@ export default function LiveCallCoachModal({
               </ScrollView>
             </View>
           </View>
+
+          {/* Persistent in-call script overlay — sits above the AI
+              suggestions while the agent is reading from a script so
+              they never have to leave the coach. Tap × to dismiss. */}
+          {activeScript && (
+            <View
+              style={[
+                styles.scriptOverlay,
+                { backgroundColor: colors.card, borderTopColor: colors.border },
+              ]}
+            >
+              <View style={styles.scriptOverlayHeader}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.scriptOverlayLabel, { color: "#A855F7" }]}>
+                    SCRIPT
+                  </Text>
+                  <Text
+                    style={[styles.scriptOverlayName, { color: colors.foreground }]}
+                    numberOfLines={1}
+                  >
+                    {activeScript.name}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => setScriptsOpen(true)}
+                  style={[styles.scriptSwap, { borderColor: colors.border }]}
+                  testID="swap-script"
+                >
+                  <Ionicons name="swap-horizontal" size={14} color={colors.foreground} />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setActiveScriptId(null)}
+                  style={styles.scriptClose}
+                  testID="close-script-overlay"
+                >
+                  <Ionicons name="close" size={18} color={colors.mutedForeground} />
+                </TouchableOpacity>
+              </View>
+              <ScrollView
+                style={styles.scriptOverlayScroll}
+                contentContainerStyle={{ padding: 12 }}
+              >
+                <Text
+                  style={[styles.scriptOverlayText, { color: colors.foreground }]}
+                  selectable
+                >
+                  {mergedScript || activeScript.content}
+                </Text>
+              </ScrollView>
+            </View>
+          )}
         </View>
       </View>
+
+      {/* Script picker modal */}
+      <Modal visible={scriptsOpen} transparent animationType="slide">
+        <Pressable style={styles.pickerOverlay} onPress={() => setScriptsOpen(false)}>
+          <Pressable
+            style={[
+              styles.pickerSheet,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <View style={[styles.pickerHandle, { backgroundColor: colors.border }]} />
+            <Text style={[styles.pickerTitle, { color: colors.foreground }]}>
+              Pick a script
+            </Text>
+            <ScrollView style={{ maxHeight: 420 }}>
+              {!scripts || scripts.length === 0 ? (
+                <Text
+                  style={[styles.pickerEmpty, { color: colors.mutedForeground }]}
+                >
+                  No scripts yet. Add some from the Scripts library.
+                </Text>
+              ) : (
+                Array.from(scriptsByCategory.entries()).map(([cat, list]) => (
+                  <View key={cat} style={{ marginBottom: 14 }}>
+                    <Text
+                      style={[styles.pickerCat, { color: colors.mutedForeground }]}
+                    >
+                      {cat.toUpperCase()}
+                    </Text>
+                    {list.map((s) => (
+                      <TouchableOpacity
+                        key={s.id}
+                        onPress={() => {
+                          setActiveScriptId(s.id);
+                          setScriptsOpen(false);
+                        }}
+                        style={[
+                          styles.pickerRow,
+                          { borderColor: colors.border },
+                          s.id === activeScriptId && {
+                            backgroundColor: colors.primary + "10",
+                            borderColor: colors.primary,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[styles.pickerName, { color: colors.foreground }]}
+                          numberOfLines={1}
+                        >
+                          {s.name}
+                          {s.isPrimary ? "  ★" : ""}
+                        </Text>
+                        <Text
+                          style={[styles.pickerPreview, { color: colors.mutedForeground }]}
+                          numberOfLines={2}
+                        >
+                          {s.content}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                ))
+              )}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </Modal>
   );
 }
@@ -391,4 +576,83 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
   },
   suggestionText: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 18 },
+  scriptBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: 6,
+  },
+  scriptBtnText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  scriptOverlay: {
+    maxHeight: "45%",
+    borderTopWidth: 2,
+  },
+  scriptOverlayHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 6,
+  },
+  scriptOverlayLabel: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 0.8,
+  },
+  scriptOverlayName: { fontSize: 14, fontFamily: "Inter_700Bold", marginTop: 1 },
+  scriptSwap: {
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  scriptClose: { padding: 4 },
+  scriptOverlayScroll: { flex: 1 },
+  scriptOverlayText: { fontSize: 15, fontFamily: "Inter_400Regular", lineHeight: 22 },
+  pickerOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    justifyContent: "flex-end",
+  },
+  pickerSheet: {
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 24,
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
+    borderWidth: 1,
+    gap: 8,
+  },
+  pickerHandle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: "center",
+    marginBottom: 8,
+  },
+  pickerTitle: { fontSize: 16, fontFamily: "Inter_700Bold", marginBottom: 6 },
+  pickerEmpty: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    textAlign: "center",
+    paddingVertical: 24,
+  },
+  pickerCat: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 0.8,
+    marginBottom: 6,
+  },
+  pickerRow: {
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    marginBottom: 6,
+    gap: 3,
+  },
+  pickerName: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  pickerPreview: { fontSize: 12, fontFamily: "Inter_400Regular" },
 });

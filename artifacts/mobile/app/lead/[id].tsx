@@ -663,6 +663,7 @@ export default function LeadDetailScreen() {
       <LiveCallCoachModal
         visible={coachOpen}
         sessionId={coachSession}
+        leadId={lead.id}
         leadName={lead.name}
         onClose={() => setCoachOpen(false)}
         onEnded={() => {
