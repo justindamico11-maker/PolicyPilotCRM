@@ -95,8 +95,9 @@ export default function GlobalLeadSearch() {
         }}
         placeholder="Search name, phone, policy #, last 4 SSN…"
         className={cn(
-          "w-full h-9 pl-9 pr-9 text-sm rounded-md border bg-card",
+          "w-full h-9 pl-9 pr-9 text-sm rounded-md border bg-card transition-colors",
           "placeholder:text-muted-foreground/70",
+          "hover:border-violet-500 dark:hover:border-violet-400",
           "focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent",
         )}
         data-testid="global-lead-search"
