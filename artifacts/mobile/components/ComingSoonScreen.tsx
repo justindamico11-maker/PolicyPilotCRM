@@ -1,13 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
 import React from "react";
-import {
-  Platform,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { AppHeader } from "@/components/AppHeader";
@@ -35,21 +28,7 @@ export function ComingSoonScreen({
       <AppHeader
         title={title}
         showPeriod={showPeriod}
-        rightActions={
-          withBack ? (
-            <TouchableOpacity
-              onPress={() => router.back()}
-              style={[
-                styles.backBtn,
-                { backgroundColor: colors.secondary, borderRadius: colors.radius },
-              ]}
-              testID="coming-soon-back"
-              accessibilityLabel="Go back"
-            >
-              <Ionicons name="arrow-back" size={18} color={colors.foreground} />
-            </TouchableOpacity>
-          ) : undefined
-        }
+        showBack={withBack}
       />
 
       <View
@@ -88,12 +67,6 @@ export function ComingSoonScreen({
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  backBtn: {
-    width: 36,
-    height: 36,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   body: {
     flex: 1,
     alignItems: "center",
