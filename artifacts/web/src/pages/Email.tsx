@@ -457,7 +457,7 @@ export default function Email() {
         </div>
       ) : (
         <div className="flex-1 overflow-y-auto p-4">
-          <div className="bg-card rounded-xl border overflow-hidden">
+          <div className="bg-background rounded-xl border border-border/40 overflow-hidden">
           {list.isLoading ? (
             <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">
               Loading inbox…
@@ -485,8 +485,8 @@ export default function Email() {
                   type="button"
                   onClick={() => setOpenId(m.id)}
                   className={cn(
-                    "w-full flex items-start gap-4 px-6 py-4 text-left hover:bg-muted/30 transition-colors",
-                    m.unread && "bg-blue-50/40",
+                    "w-full flex items-start gap-4 px-6 py-4 text-left bg-background hover:bg-muted/30 transition-colors",
+                    m.unread && "bg-blue-50/40 dark:bg-background",
                   )}
                   data-testid={`gmail-message-${m.id}`}
                 >
