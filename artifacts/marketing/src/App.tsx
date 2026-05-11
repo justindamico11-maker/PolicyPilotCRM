@@ -25,6 +25,12 @@ function stripBase(path: string): string {
     : path;
 }
 
+function isOutsideBase(to: string): boolean {
+  if (!basePath) return false;
+  if (/^https?:\/\//i.test(to)) return true;
+  return to.startsWith("/") && !to.startsWith(basePath + "/") && to !== basePath;
+}
+
 function Router() {
   return (
     <Switch>
@@ -44,8 +50,20 @@ function ClerkProviderWithRoutes() {
       proxyUrl={clerkProxyUrl}
       signInUrl={`${basePath}/sign-in`}
       signUpUrl={`${basePath}/sign-up`}
-      routerPush={(to) => setLocation(stripBase(to))}
-      routerReplace={(to) => setLocation(stripBase(to), { replace: true })}
+      routerPush={(to) => {
+        if (isOutsideBase(to)) {
+          window.location.assign(to);
+          return;
+        }
+        setLocation(stripBase(to));
+      }}
+      routerReplace={(to) => {
+        if (isOutsideBase(to)) {
+          window.location.replace(to);
+          return;
+        }
+        setLocation(stripBase(to), { replace: true });
+      }}
     >
       <Router />
     </ClerkProvider>
