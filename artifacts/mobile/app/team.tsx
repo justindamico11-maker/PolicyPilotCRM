@@ -23,15 +23,20 @@ import {
   createTeam,
   declineInvitation,
   deleteTeam,
-  fetchSalesDashboard,
   fetchTeamData,
+  fetchTeamPerformance,
   inviteTeamMember,
   removeTeamMember,
   updateTeam,
-  type OverrideEntry,
-  type SalesDashboard,
   type TeamData,
+  type TeamPerformanceItem,
+  type TeamPerformanceResponse,
 } from "@/lib/api-mobile";
+import {
+  PERIOD_LABEL,
+  useSalesDashboardParams,
+  useTimePeriod,
+} from "@/lib/time-period";
 
 export default function TeamScreen() {
   const colors = useColors();
@@ -43,60 +48,30 @@ export default function TeamScreen() {
     queryFn: fetchTeamData,
   });
 
-  const [perfPeriod, setPerfPeriod] = useState<"day" | "week" | "month">("week");
-  const perfQ = useQuery<SalesDashboard>({
-    queryKey: ["dashboard", "sales", perfPeriod],
-    queryFn: () => fetchSalesDashboard({ period: perfPeriod }),
+  // Use the shared time-period context so the Team screen stays in
+  // sync with every other screen's period picker (the AppHeader chip).
+  const { period: ctxPeriod, customRange } = useTimePeriod();
+  const perfParams = useSalesDashboardParams();
+  const perfQ = useQuery<TeamPerformanceResponse>({
+    queryKey: ["dashboard", "team-performance", perfParams],
+    queryFn: () => fetchTeamPerformance(perfParams),
   });
   const [drillFor, setDrillFor] = useState<string | null>(null); // sellerUserId
 
-  const teammateRollup = useMemo(() => {
-    const entries = perfQ.data?.overridesByTeammate ?? [];
-    const map = new Map<
-      string,
-      {
-        sellerUserId: string;
-        sellerEmail: string;
-        soldCount: number;
-        cancelledCount: number;
-        soldPremium: number;
-        cancelledPremium: number;
-        overrideEarned: number;
-        rows: OverrideEntry[];
-      }
-    >();
-    for (const e of entries) {
-      const existing = map.get(e.sellerUserId) ?? {
-        sellerUserId: e.sellerUserId,
-        sellerEmail: e.sellerEmail,
-        soldCount: 0,
-        cancelledCount: 0,
-        soldPremium: 0,
-        cancelledPremium: 0,
-        overrideEarned: 0,
-        rows: [] as OverrideEntry[],
-      };
-      if (e.cancelledAt) {
-        existing.cancelledCount += 1;
-        existing.cancelledPremium += e.premium;
-        existing.overrideEarned -= e.override;
-      } else {
-        existing.soldCount += 1;
-        existing.soldPremium += e.premium;
-        existing.overrideEarned += e.override;
-      }
-      existing.rows.push(e);
-      map.set(e.sellerUserId, existing);
-    }
-    return Array.from(map.values()).sort(
-      (a, b) => b.overrideEarned - a.overrideEarned,
-    );
-  }, [perfQ.data]);
+  const perfItems: TeamPerformanceItem[] = useMemo(
+    () => perfQ.data?.items ?? [],
+    [perfQ.data],
+  );
 
   const drillEntry = useMemo(
-    () => teammateRollup.find((t) => t.sellerUserId === drillFor) ?? null,
-    [teammateRollup, drillFor],
+    () => perfItems.find((t) => t.sellerUserId === drillFor) ?? null,
+    [perfItems, drillFor],
   );
+
+  const periodLabel =
+    ctxPeriod === "custom" && customRange
+      ? `${customRange.from} → ${customRange.to}`
+      : PERIOD_LABEL[ctxPeriod];
 
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
@@ -187,7 +162,7 @@ export default function TeamScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <AppHeader title="Team" showBack />
+      <AppHeader title="Team" showBack showPeriod />
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={[
@@ -258,113 +233,89 @@ export default function TeamScreen() {
           </View>
         )}
 
-        {/* Team Performance KPIs */}
+        {/* Team Performance KPIs (per agent, period-aware via shared header) */}
         <View
           style={[
             styles.card,
             { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius },
           ]}
         >
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
             <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
               Team Performance
             </Text>
-            <View
-              style={[
-                styles.periodTabs,
-                { backgroundColor: colors.secondary, borderRadius: colors.radius },
-              ]}
-            >
-              {(["day", "week", "month"] as const).map((p) => {
-                const active = perfPeriod === p;
-                return (
-                  <TouchableOpacity
-                    key={p}
-                    onPress={() => setPerfPeriod(p)}
-                    style={[
-                      styles.periodTabBtn,
-                      active && { backgroundColor: colors.background, borderRadius: colors.radius - 2 },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: active ? colors.foreground : colors.mutedForeground,
-                        fontSize: 11,
-                        fontFamily: active ? "Inter_700Bold" : "Inter_500Medium",
-                      }}
-                    >
-                      {p === "day" ? "Day" : p === "week" ? "Week" : "Month"}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            <Text style={{ color: colors.mutedForeground, fontSize: 11, fontFamily: "Inter_500Medium" }}>
+              {periodLabel}
+            </Text>
           </View>
 
           {perfQ.isLoading ? (
             <View style={{ padding: 16, alignItems: "center" }}>
               <ActivityIndicator color={colors.primary} />
             </View>
+          ) : perfItems.length === 0 ? (
+            <Text style={[styles.empty, { color: colors.mutedForeground }]}>
+              No agent activity in this window yet.
+            </Text>
           ) : (
             <>
-              <View style={styles.kpiGrid}>
-                <KpiCell
-                  label="My sold"
-                  value={String(perfQ.data?.soldCount ?? 0)}
-                  sub={fmtMoney0(perfQ.data?.soldPremium ?? 0)}
-                  colors={colors}
-                />
-                <KpiCell
-                  label="My cut"
-                  value={fmtMoney0(perfQ.data?.yourCut ?? 0)}
-                  sub={`${(perfQ.data?.commissionPercent ?? 0).toFixed(1)}%`}
-                  colors={colors}
-                />
-                <KpiCell
-                  label="Override earned"
-                  value={fmtMoney0(perfQ.data?.overrideEarned ?? 0)}
-                  sub={`${teammateRollup.length} ${teammateRollup.length === 1 ? "teammate" : "teammates"}`}
-                  colors={colors}
-                />
-              </View>
-
-              {teammateRollup.length === 0 ? (
-                <Text style={[styles.empty, { color: colors.mutedForeground }]}>
-                  No teammate sales in this window yet.
+              {/* Column header */}
+              <View style={[styles.perfHeader, { borderBottomColor: colors.border }]}>
+                <Text style={[styles.perfHeaderText, { color: colors.mutedForeground, flex: 2 }]}>
+                  Agent
                 </Text>
-              ) : (
-                teammateRollup.map((t) => (
+                <Text style={[styles.perfHeaderText, { color: colors.mutedForeground, flex: 1, textAlign: "right" }]}>
+                  Sold
+                </Text>
+                <Text style={[styles.perfHeaderText, { color: colors.mutedForeground, flex: 1.4, textAlign: "right" }]}>
+                  Net Premium
+                </Text>
+                <Text style={[styles.perfHeaderText, { color: colors.mutedForeground, flex: 1, textAlign: "right" }]}>
+                  Calls
+                </Text>
+                <Text style={[styles.perfHeaderText, { color: colors.mutedForeground, flex: 1, textAlign: "right" }]}>
+                  Appts
+                </Text>
+              </View>
+              {perfItems.map((t) => {
+                const isMe = perfQ.data?.currentUserId === t.sellerUserId;
+                return (
                   <TouchableOpacity
                     key={t.sellerUserId}
                     onPress={() => setDrillFor(t.sellerUserId)}
-                    style={[
-                      styles.teammateRow,
-                      { borderTopColor: colors.border },
-                    ]}
+                    accessibilityLabel={`View details for ${t.sellerEmail || "teammate"}`}
+                    style={[styles.perfRow, { borderTopColor: colors.border }]}
                   >
-                    <View style={{ flex: 1, minWidth: 0 }}>
+                    <View style={{ flex: 2, minWidth: 0 }}>
                       <Text
                         style={[styles.memberEmail, { color: colors.foreground }]}
                         numberOfLines={1}
                       >
                         {t.sellerEmail || "Teammate"}
-                      </Text>
-                      <Text style={[styles.memberRole, { color: colors.mutedForeground }]}>
-                        {t.soldCount} sold · {t.cancelledCount} cancelled ·{" "}
-                        {fmtMoney0(t.soldPremium - t.cancelledPremium)} net premium
+                        {isMe ? " · You" : ""}
                       </Text>
                     </View>
-                    <View style={{ alignItems: "flex-end" }}>
-                      <Text style={[styles.teamName, { color: colors.primary, fontSize: 14 }]}>
-                        {fmtMoney0(t.overrideEarned)}
-                      </Text>
-                      <Text style={[styles.memberRole, { color: colors.mutedForeground }]}>
-                        Tap to view leads
-                      </Text>
-                    </View>
+                    <Text style={[styles.perfCell, { color: colors.foreground, flex: 1 }]}>
+                      {t.soldCount}
+                    </Text>
+                    <Text style={[styles.perfCell, { color: colors.foreground, flex: 1.4 }]}>
+                      {fmtMoney0(t.netPremium)}
+                    </Text>
+                    <Text style={[styles.perfCell, { color: colors.foreground, flex: 1 }]}>
+                      {t.callsCount}
+                    </Text>
+                    <Text style={[styles.perfCell, { color: colors.foreground, flex: 1 }]}>
+                      {t.apptsSet}
+                    </Text>
                   </TouchableOpacity>
-                ))
-              )}
+                );
+              })}
             </>
           )}
         </View>
@@ -580,62 +531,14 @@ export default function TeamScreen() {
               {drillEntry.sellerEmail || "Teammate"}
             </Text>
             <Text style={{ color: colors.mutedForeground, fontSize: 12, fontFamily: "Inter_400Regular" }}>
-              {drillEntry.soldCount} sold · {drillEntry.cancelledCount} cancelled ·{" "}
-              {fmtMoney0(drillEntry.overrideEarned)} override
+              {periodLabel}
             </Text>
-            <ScrollView style={{ maxHeight: 360 }} contentContainerStyle={{ gap: 8 }}>
-              {drillEntry.rows.map((r, idx) => (
-                <TouchableOpacity
-                  key={`${r.leadId}-${idx}`}
-                  onPress={() => {
-                    setDrillFor(null);
-                    router.push(`/lead/${r.leadId}`);
-                  }}
-                  style={[
-                    styles.drillRow,
-                    {
-                      backgroundColor: colors.secondary,
-                      borderRadius: colors.radius,
-                    },
-                  ]}
-                >
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text
-                      style={{ color: colors.foreground, fontSize: 13, fontFamily: "Inter_600SemiBold" }}
-                      numberOfLines={1}
-                    >
-                      Lead {r.leadId.slice(0, 8)}
-                    </Text>
-                    <Text
-                      style={{
-                        color: colors.mutedForeground,
-                        fontSize: 11,
-                        fontFamily: "Inter_400Regular",
-                        marginTop: 2,
-                      }}
-                    >
-                      {r.cancelledAt ? "Cancelled" : "Sold"} ·{" "}
-                      {new Date(r.cancelledAt ?? r.soldAt).toLocaleDateString(undefined, {
-                        month: "short",
-                        day: "numeric",
-                      })}
-                      {" · "}
-                      {fmtMoney0(r.premium)} premium
-                    </Text>
-                  </View>
-                  <Text
-                    style={{
-                      color: r.cancelledAt ? "#EF4444" : colors.primary,
-                      fontSize: 13,
-                      fontFamily: "Inter_700Bold",
-                    }}
-                  >
-                    {r.cancelledAt ? "-" : "+"}
-                    {fmtMoney0(r.override)}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+            <View style={styles.drillKpiGrid}>
+              <DrillKpi label="Sold" value={String(drillEntry.soldCount)} colors={colors} />
+              <DrillKpi label="Net Premium" value={fmtMoney0(drillEntry.netPremium)} colors={colors} />
+              <DrillKpi label="Calls" value={String(drillEntry.callsCount)} colors={colors} />
+              <DrillKpi label="Appts Set" value={String(drillEntry.apptsSet)} colors={colors} />
+            </View>
             <View style={fieldStyles.actions}>
               <TouchableOpacity
                 onPress={() => setDrillFor(null)}
@@ -662,21 +565,19 @@ function fmtMoney0(n: number): string {
   });
 }
 
-function KpiCell({
+function DrillKpi({
   label,
   value,
-  sub,
   colors,
 }: {
   label: string;
   value: string;
-  sub: string;
   colors: ReturnType<typeof useColors>;
 }) {
   return (
     <View
       style={[
-        styles.kpiCell,
+        styles.drillKpiCell,
         { backgroundColor: colors.secondary, borderRadius: colors.radius },
       ]}
     >
@@ -691,11 +592,15 @@ function KpiCell({
       >
         {label}
       </Text>
-      <Text style={{ color: colors.foreground, fontSize: 16, fontFamily: "Inter_700Bold" }}>
+      <Text
+        style={{
+          color: colors.foreground,
+          fontSize: 18,
+          fontFamily: "Inter_700Bold",
+          marginTop: 4,
+        }}
+      >
         {value}
-      </Text>
-      <Text style={{ color: colors.mutedForeground, fontSize: 11, fontFamily: "Inter_400Regular" }}>
-        {sub}
       </Text>
     </View>
   );
@@ -864,22 +769,42 @@ const styles = StyleSheet.create({
   },
   memberEmail: { fontSize: 13, fontFamily: "Inter_500Medium" },
   memberRole: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 1 },
-  periodTabs: { flexDirection: "row", padding: 2 },
-  periodTabBtn: { paddingHorizontal: 10, paddingVertical: 6, alignItems: "center" },
-  kpiGrid: { flexDirection: "row", gap: 8, marginTop: 4 },
-  kpiCell: { flex: 1, padding: 10, gap: 2 },
-  teammateRow: {
+  perfHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    paddingVertical: 6,
+    marginTop: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 6,
+  },
+  perfHeaderText: {
+    fontSize: 10,
+    fontFamily: "Inter_600SemiBold",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  perfRow: {
+    flexDirection: "row",
+    alignItems: "center",
     paddingVertical: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 6,
   },
-  drillRow: {
+  perfCell: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+    textAlign: "right",
+  },
+  drillKpiGrid: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    padding: 10,
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 4,
+  },
+  drillKpiCell: {
+    flexBasis: "47%",
+    flexGrow: 1,
+    padding: 12,
   },
 });
 

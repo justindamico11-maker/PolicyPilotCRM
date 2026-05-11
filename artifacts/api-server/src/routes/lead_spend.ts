@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { and, eq, gte, lt, inArray, isNotNull, sql, desc } from "drizzle-orm";
-import { db, leadSpend, leads, leadActivity, CALL_OUTCOMES, type CallOutcome } from "@workspace/db";
+import { db, leadSpend, leads, leadActivity, users, CALL_OUTCOMES, type CallOutcome } from "@workspace/db";
 import { getVisibleUserIds } from "../lib/team";
 
 const router = Router();
@@ -392,6 +392,163 @@ router.get("/lead-spend/list", async (req, res) => {
   } catch (err) {
     req.log.error({ err }, "Failed to list lead spend");
     res.status(500).json({ error: "Failed to list lead spend" });
+  }
+});
+
+/**
+ * GET /api/dashboard/team-performance?period=day|week|month&start=&end=
+ *
+ * Per-agent KPI rollup for the Team screen. For every agent visible
+ * to the caller (themselves + every teammate they share a team with)
+ * returns four numbers bucketed to the requested window:
+ *   - soldCount:   leads with sold_at in [start, end)
+ *   - netPremium:  sum(annual_premium) of those sold leads, minus
+ *                  cancelled premium in the same window (dollars)
+ *   - callsCount:  outbound call_out activity rows in the window
+ *   - apptsSet:    appointment_set activity rows in the window
+ *
+ * Window selection mirrors /api/dashboard/sales: explicit start+end
+ * win, otherwise the period bucket is used.
+ */
+router.get("/dashboard/team-performance", async (req, res) => {
+  try {
+    const userId = req.userId!;
+    const visibleIds = await getVisibleUserIds(userId);
+
+    const periodParam = req.query["period"];
+    const period: "day" | "week" | "month" =
+      periodParam === "day" || periodParam === "week" || periodParam === "month"
+        ? periodParam
+        : "week";
+
+    const parseIso = (v: unknown): Date | null => {
+      if (typeof v !== "string" || v.length === 0) return null;
+      const d = new Date(v);
+      return Number.isFinite(d.getTime()) ? d : null;
+    };
+    const customStart = parseIso(req.query["start"]);
+    const customEnd = parseIso(req.query["end"]);
+    const useCustom = customStart && customEnd && customEnd > customStart;
+    const { start, end } = useCustom
+      ? { start: customStart!, end: customEnd! }
+      : periodWindow(period, new Date());
+
+    // Sold/cancelled premium rollup per owner.
+    const soldRows = await db
+      .select({
+        ownerId: leads.userId,
+        annualPremiumCents: leads.annualPremiumCents,
+        soldAt: leads.soldAt,
+        cancelledAt: leads.cancelledAt,
+      })
+      .from(leads)
+      .where(
+        and(
+          isNotNull(leads.userId),
+          inArray(leads.userId, visibleIds),
+          // sold OR cancelled inside the window
+        ),
+      );
+
+    type Row = {
+      sellerUserId: string;
+      sellerEmail: string;
+      soldCount: number;
+      netPremium: number;
+      callsCount: number;
+      apptsSet: number;
+    };
+    const byUser = new Map<string, Row>();
+    const ensure = (uid: string): Row => {
+      const existing = byUser.get(uid);
+      if (existing) return existing;
+      const created: Row = {
+        sellerUserId: uid,
+        sellerEmail: "",
+        soldCount: 0,
+        netPremium: 0,
+        callsCount: 0,
+        apptsSet: 0,
+      };
+      byUser.set(uid, created);
+      return created;
+    };
+
+    for (const r of soldRows) {
+      const uid = r.ownerId;
+      if (!uid) continue;
+      const sold = r.soldAt;
+      const cancelled = r.cancelledAt;
+      const inSold = sold && sold >= start && sold < end;
+      const inCancelled = cancelled && cancelled >= start && cancelled < end;
+      if (!inSold && !inCancelled) continue;
+      const row = ensure(uid);
+      const premium = (r.annualPremiumCents ?? 0) / 100;
+      if (inSold) {
+        row.soldCount += 1;
+        row.netPremium += premium;
+      }
+      if (inCancelled) {
+        row.netPremium -= premium;
+      }
+    }
+
+    // Activity rollup (calls + appointments_set) per owner in window.
+    const actRows = await db
+      .select({
+        ownerId: leads.userId,
+        type: leadActivity.type,
+      })
+      .from(leadActivity)
+      .innerJoin(leads, eq(leads.id, leadActivity.leadId))
+      .where(
+        and(
+          isNotNull(leads.userId),
+          inArray(leads.userId, visibleIds),
+          inArray(leadActivity.type, ["call_out", "appointment_set"]),
+          gte(leadActivity.createdAt, start),
+          lt(leadActivity.createdAt, end),
+        ),
+      );
+    for (const r of actRows) {
+      const uid = r.ownerId;
+      if (!uid) continue;
+      const row = ensure(uid);
+      if (r.type === "call_out") row.callsCount += 1;
+      else if (r.type === "appointment_set") row.apptsSet += 1;
+    }
+
+    // Always include every visible agent so callers see zeros too.
+    for (const uid of visibleIds) ensure(uid);
+
+    // Hydrate emails in one query.
+    const ids = Array.from(byUser.keys());
+    if (ids.length > 0) {
+      const userRows = await db
+        .select({ id: users.clerkUserId, email: users.email })
+        .from(users)
+        .where(inArray(users.clerkUserId, ids));
+      const emailById = new Map<string, string>();
+      for (const u of userRows) emailById.set(u.id, u.email ?? "");
+      for (const row of byUser.values()) {
+        row.sellerEmail = emailById.get(row.sellerUserId) ?? "";
+      }
+    }
+
+    const items = Array.from(byUser.values()).sort(
+      (a, b) => b.netPremium - a.netPremium,
+    );
+
+    res.json({
+      period: useCustom ? "custom" : period,
+      periodStart: start.toISOString(),
+      periodEnd: end.toISOString(),
+      currentUserId: userId,
+      items,
+    });
+  } catch (err) {
+    req.log.error({ err }, "Failed to load team performance");
+    res.status(500).json({ error: "Failed to load team performance" });
   }
 });
 

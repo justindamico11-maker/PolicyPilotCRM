@@ -344,3 +344,35 @@ export function fetchSalesDashboard(params?: {
   const q = qs.toString();
   return customFetch(`/api/dashboard/sales${q ? `?${q}` : ""}`);
 }
+
+// ─── Team performance (per-agent KPIs) ───────────────────────────────────
+
+export type TeamPerformanceItem = {
+  sellerUserId: string;
+  sellerEmail: string;
+  soldCount: number;
+  netPremium: number;
+  callsCount: number;
+  apptsSet: number;
+};
+
+export type TeamPerformanceResponse = {
+  period: "day" | "week" | "month" | "custom";
+  periodStart: string;
+  periodEnd: string;
+  currentUserId: string;
+  items: TeamPerformanceItem[];
+};
+
+export function fetchTeamPerformance(params?: {
+  period?: "day" | "week" | "month";
+  start?: string;
+  end?: string;
+}): Promise<TeamPerformanceResponse> {
+  const qs = new URLSearchParams();
+  if (params?.period) qs.set("period", params.period);
+  if (params?.start) qs.set("start", params.start);
+  if (params?.end) qs.set("end", params.end);
+  const q = qs.toString();
+  return customFetch(`/api/dashboard/team-performance${q ? `?${q}` : ""}`);
+}
