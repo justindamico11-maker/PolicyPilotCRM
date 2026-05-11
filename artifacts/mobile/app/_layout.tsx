@@ -52,6 +52,7 @@ function RootLayoutNav() {
       <Stack.Screen name="export" options={{ headerShown: false }} />
       <Stack.Screen name="appointments" options={{ headerShown: false }} />
       <Stack.Screen name="sales/[tile]" options={{ headerShown: false }} />
+      <Stack.Screen name="calls/index" options={{ headerShown: false }} />
       <Stack.Screen name="calls/[outcome]" options={{ headerShown: false }} />
     </Stack>
   );

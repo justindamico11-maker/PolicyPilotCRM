@@ -17,7 +17,7 @@ import {
 } from "@workspace/api-client-react";
 import { AppHeader } from "@/components/AppHeader";
 import { useColors } from "@/hooks/useColors";
-import { useActivityDashboardPeriod } from "@/lib/time-period";
+import { useActivityDashboardParams } from "@/lib/time-period";
 
 const OUTCOME_LABEL: Record<string, string> = {
   contacted: "Contacted",
@@ -41,7 +41,7 @@ export default function CallsBreakdown() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { outcome } = useLocalSearchParams<{ outcome: string }>();
-  const period = useActivityDashboardPeriod();
+  const params = useActivityDashboardParams();
 
   const outcomeKey = VALID_OUTCOMES.has(outcome ?? "")
     ? (outcome as GetActivityCallsOutcome)
@@ -50,7 +50,10 @@ export default function CallsBreakdown() {
   const title = outcomeKey ? OUTCOME_LABEL[outcomeKey] : "Calls";
 
   const { data, isLoading } = useGetActivityCalls(
-    outcomeKey ? { period, outcome: outcomeKey } : { period },
+    (outcomeKey ? { ...params, outcome: outcomeKey } : params) as unknown as {
+      period: "day" | "week" | "month";
+      outcome?: GetActivityCallsOutcome;
+    },
   );
 
   const calls = data?.calls ?? [];

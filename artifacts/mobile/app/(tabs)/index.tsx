@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -23,9 +23,11 @@ import { AppHeader } from "@/components/AppHeader";
 import { useColors } from "@/hooks/useColors";
 import {
   useSalesDashboardParams,
-  useActivityDashboardPeriod,
+  useActivityDashboardParams,
 } from "@/lib/time-period";
 import { useRecentlyViewed } from "@/lib/recently-viewed";
+import { useLeads } from "@/context/LeadsContext";
+import { STAGE_LABELS, STAGE_COLORS } from "@/constants/types";
 import { fetchMyProfile, updateCommission } from "@/lib/api-users";
 
 function fmtMoney(n: number): string {
@@ -40,16 +42,19 @@ export default function DashboardScreen() {
   const qc = useQueryClient();
 
   const salesParams = useSalesDashboardParams();
-  const activityPeriod = useActivityDashboardPeriod();
+  const activityParams = useActivityDashboardParams();
 
   const salesQuery = useGetSalesDashboard(salesParams);
-  const activityQuery = useGetActivityDashboard({ period: activityPeriod });
+  const activityQuery = useGetActivityDashboard(
+    activityParams as unknown as { period: "day" | "week" | "month" },
+  );
   const profileQuery = useQuery({
     queryKey: ["me"],
     queryFn: fetchMyProfile,
   });
 
   const recent = useRecentlyViewed();
+  const { getLeadById } = useLeads();
 
   const sales = salesQuery.data;
   const activity = activityQuery.data;
@@ -94,8 +99,15 @@ export default function DashboardScreen() {
   };
 
   const goTile = (k: TileKey) => router.push(`/sales/${k}` as never);
-  const goCalls = (outcome: string) =>
-    router.push(`/calls/${outcome}` as never);
+
+  const recentRows = useMemo(
+    () =>
+      recent.slice(0, 5).map((r) => {
+        const lead = getLeadById(r.id);
+        return { entry: r, lead };
+      }),
+    [recent, getLeadById],
+  );
 
   const loading = salesQuery.isLoading || activityQuery.isLoading;
 
@@ -219,81 +231,38 @@ export default function DashboardScreen() {
           />
         </View>
 
-        {/* Phone calls card */}
-        <View
-          style={[
-            styles.card,
-            {
-              backgroundColor: colors.card,
-              borderColor: colors.border,
-              borderRadius: colors.radius,
-            },
-          ]}
-        >
-          <View style={styles.cardHead}>
-            <View style={styles.cardHeadLeft}>
-              <View
-                style={[
-                  styles.cardIcon,
-                  { backgroundColor: colors.primary + "20" },
-                ]}
-              >
-                <Ionicons name="call-outline" size={16} color={colors.primary} />
-              </View>
-              <Text
-                style={[styles.cardTitle, { color: colors.foreground }]}
-              >
-                Phone Calls
-              </Text>
-            </View>
-            <Text style={[styles.cardTotal, { color: colors.foreground }]}>
-              {activity?.calls.total ?? 0}
-            </Text>
-          </View>
-
-          <View style={styles.chipsGrid}>
-            <CallChip
-              label="Contacted"
-              count={activity?.calls.contacted ?? 0}
-              icon="call"
-              tone={colors.success}
-              colors={colors}
-              onPress={() => goCalls("contacted")}
-            />
-            <CallChip
-              label="Voicemail"
-              count={activity?.calls.voicemail ?? 0}
-              icon="recording-outline"
-              tone={colors.primary}
-              colors={colors}
-              onPress={() => goCalls("voicemail")}
-            />
-            <CallChip
-              label="No answer"
-              count={activity?.calls.noAnswer ?? 0}
-              icon="call-outline"
-              tone={colors.mutedForeground}
-              colors={colors}
-              onPress={() => goCalls("no_answer")}
-            />
-            <CallChip
-              label="Texts sent"
-              count={activity?.calls.textsSent ?? 0}
-              icon="chatbubble-outline"
-              tone={colors.tint}
-              colors={colors}
-              onPress={() => router.push("/messages" as never)}
-            />
-            <CallChip
-              label="Appt set"
-              count={activity?.calls.appointmentSet ?? 0}
-              icon="calendar-outline"
-              tone={colors.warning}
-              colors={colors}
-              onPress={() => goCalls("appointment_set")}
-            />
-          </View>
+        {/* Activity progress */}
+        <View style={styles.tilesRow}>
+          <ActivityCard
+            label="Leads Contacted"
+            value={activity?.leadsContacted ?? 0}
+            icon="people-outline"
+            tone={colors.success}
+            colors={colors}
+            onPress={() => router.push("/calls/contacted" as never)}
+            testID="activity-contacted"
+          />
+          <ActivityCard
+            label="Appointments Set"
+            value={activity?.calls.appointmentSet ?? 0}
+            icon="calendar-outline"
+            tone={colors.warning}
+            colors={colors}
+            onPress={() => router.push("/calls/appointment_set" as never)}
+            testID="activity-appts"
+          />
         </View>
+        <ActivityCard
+          label="Total Calls"
+          value={activity?.calls.total ?? 0}
+          icon="call-outline"
+          tone={colors.primary}
+          colors={colors}
+          onPress={() => router.push("/calls" as never)}
+          testID="activity-calls"
+          full
+          rightHint="See breakdown"
+        />
 
         {/* Recently viewed */}
         <View
@@ -325,36 +294,75 @@ export default function DashboardScreen() {
             </Text>
           </View>
 
-          {recent.length === 0 ? (
+          {recentRows.length === 0 ? (
             <Text
               style={[styles.empty, { color: colors.mutedForeground }]}
             >
               Open a lead to see it here.
             </Text>
           ) : (
-            recent.slice(0, 5).map((r) => (
-              <TouchableOpacity
-                key={r.id}
-                onPress={() => router.push(`/lead/${r.id}` as never)}
-                style={[
-                  styles.recentRow,
-                  { borderColor: colors.border },
-                ]}
-                testID={`recent-${r.id}`}
-              >
-                <Text
-                  style={[styles.recentName, { color: colors.foreground }]}
-                  numberOfLines={1}
+            recentRows.map(({ entry, lead }) => {
+              const stage = lead?.stage;
+              const stageLabel = stage ? STAGE_LABELS[stage] : null;
+              const stageColor = stage ? STAGE_COLORS[stage] : colors.mutedForeground;
+              const premiumStr = (() => {
+                const raw = (lead as { premiumAmount?: string } | undefined)
+                  ?.premiumAmount;
+                if (raw && raw.trim()) return raw.trim();
+                const cents = (lead as { annualPremiumCents?: number | null } | undefined)
+                  ?.annualPremiumCents;
+                if (cents && cents > 0) return fmtMoney(cents / 100);
+                return null;
+              })();
+              return (
+                <TouchableOpacity
+                  key={entry.id}
+                  onPress={() => router.push(`/lead/${entry.id}` as never)}
+                  style={[styles.recentRow, { borderColor: colors.border }]}
+                  testID={`recent-${entry.id}`}
                 >
-                  {r.name}
-                </Text>
-                <Ionicons
-                  name="chevron-forward"
-                  size={14}
-                  color={colors.mutedForeground}
-                />
-              </TouchableOpacity>
-            ))
+                  <View style={styles.recentLeft}>
+                    <Text
+                      style={[styles.recentName, { color: colors.foreground }]}
+                      numberOfLines={1}
+                    >
+                      {lead?.name ?? entry.name}
+                    </Text>
+                    <View style={styles.recentMeta}>
+                      {stageLabel ? (
+                        <View
+                          style={[
+                            styles.stagePill,
+                            { backgroundColor: stageColor + "22" },
+                          ]}
+                        >
+                          <Text
+                            style={[styles.stagePillText, { color: stageColor }]}
+                          >
+                            {stageLabel}
+                          </Text>
+                        </View>
+                      ) : null}
+                      {premiumStr ? (
+                        <Text
+                          style={[
+                            styles.recentPremium,
+                            { color: colors.foreground },
+                          ]}
+                        >
+                          {premiumStr}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+                  <Ionicons
+                    name="chevron-forward"
+                    size={14}
+                    color={colors.mutedForeground}
+                  />
+                </TouchableOpacity>
+              );
+            })
           )}
         </View>
       </ScrollView>
@@ -406,42 +414,59 @@ function Tile({
   );
 }
 
-function CallChip({
+function ActivityCard({
   label,
-  count,
+  value,
   icon,
   tone,
   colors,
   onPress,
+  testID,
+  full,
+  rightHint,
 }: {
   label: string;
-  count: number;
+  value: number;
   icon: keyof typeof import("@expo/vector-icons/build/Ionicons").default.glyphMap;
   tone: string;
   colors: ReturnType<typeof useColors>;
   onPress: () => void;
+  testID?: string;
+  full?: boolean;
+  rightHint?: string;
 }) {
   return (
     <TouchableOpacity
       onPress={onPress}
       activeOpacity={0.85}
       style={[
-        styles.chip,
+        styles.activityCard,
+        full ? styles.activityCardFull : styles.activityCardHalf,
         {
-          backgroundColor: tone + "15",
+          backgroundColor: colors.card,
+          borderColor: colors.border,
           borderRadius: colors.radius,
         },
       ]}
+      testID={testID}
     >
-      <View style={styles.chipHead}>
-        <Ionicons name={icon} size={13} color={tone} />
-        <Text style={[styles.chipLabel, { color: tone }]} numberOfLines={1}>
+      <View style={[styles.activityIcon, { backgroundColor: tone + "22" }]}>
+        <Ionicons name={icon} size={18} color={tone} />
+      </View>
+      <View style={styles.activityText}>
+        <Text style={[styles.activityLabel, { color: colors.mutedForeground }]}>
           {label}
         </Text>
+        <Text style={[styles.activityValue, { color: tone }]}>{value}</Text>
       </View>
-      <Text style={[styles.chipCount, { color: colors.foreground }]}>
-        {count}
-      </Text>
+      {rightHint ? (
+        <View style={styles.activityHint}>
+          <Text style={[styles.activityHintText, { color: colors.mutedForeground }]}>
+            {rightHint}
+          </Text>
+          <Ionicons name="chevron-forward" size={14} color={colors.mutedForeground} />
+        </View>
+      ) : null}
     </TouchableOpacity>
   );
 }
@@ -491,6 +516,27 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  activityCard: {
+    borderWidth: 1,
+    padding: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  activityCardHalf: { flex: 1 },
+  activityCardFull: { width: "100%" },
+  activityIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  activityText: { flex: 1, gap: 2, minWidth: 0 },
+  activityLabel: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  activityValue: { fontSize: 22, fontFamily: "Inter_700Bold" },
+  activityHint: { flexDirection: "row", alignItems: "center", gap: 4 },
+  activityHintText: { fontSize: 11, fontFamily: "Inter_500Medium" },
   card: {
     borderWidth: 1,
     padding: 14,
@@ -510,32 +556,21 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   cardTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
-  cardTotal: { fontSize: 18, fontFamily: "Inter_700Bold" },
   cardSub: { fontSize: 12, fontFamily: "Inter_500Medium" },
-  chipsGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  chip: {
-    width: "31%",
-    minWidth: 96,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    gap: 4,
-    flexGrow: 1,
-  },
-  chipHead: { flexDirection: "row", alignItems: "center", gap: 4 },
-  chipLabel: { fontSize: 11, fontFamily: "Inter_500Medium", flex: 1 },
-  chipCount: { fontSize: 18, fontFamily: "Inter_700Bold" },
   recentRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingVertical: 10,
     borderTopWidth: 1,
+    gap: 8,
   },
-  recentName: { fontSize: 14, fontFamily: "Inter_500Medium", flex: 1 },
+  recentLeft: { flex: 1, minWidth: 0, gap: 4 },
+  recentName: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  recentMeta: { flexDirection: "row", alignItems: "center", gap: 8 },
+  stagePill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8 },
+  stagePillText: { fontSize: 10, fontFamily: "Inter_600SemiBold" },
+  recentPremium: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
   empty: {
     fontSize: 13,
     fontFamily: "Inter_400Regular",

@@ -89,10 +89,15 @@ export function useSalesDashboardParams(): {
   return { period: period === "custom" ? "day" : period };
 }
 
-// Activity dashboard / calls only accept day|week|month — collapse custom to day.
-export function useActivityDashboardPeriod(): "day" | "week" | "month" {
-  const { period } = useTimePeriodContext();
-  return period === "custom" ? "day" : period;
+// Activity dashboard / calls accept the same period+start+end shape as sales —
+// the URL builder forwards any extra fields verbatim. Use this for both the
+// activity dashboard and the calls drilldown so custom ranges stay in sync.
+export function useActivityDashboardParams(): {
+  period: "day" | "week" | "month";
+  start?: string;
+  end?: string;
+} {
+  return useSalesDashboardParams();
 }
 
 export function formatCustomRange(r: CustomRange): string {
