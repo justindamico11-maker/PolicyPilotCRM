@@ -271,6 +271,10 @@ importers:
         version: 3.1.0
 
   artifacts/marketing:
+    dependencies:
+      '@clerk/react':
+        specifier: ^6.5.0
+        version: 6.5.0(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
     devDependencies:
       '@hookform/resolvers':
         specifier: ^3.10.0
