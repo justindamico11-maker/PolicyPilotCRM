@@ -1,15 +1,14 @@
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
 import React, { useMemo } from "react";
 import {
   FlatList,
   Platform,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AppHeader } from "@/components/AppHeader";
 import { AppointmentCard } from "@/components/AppointmentCard";
 import { useLeads } from "@/context/LeadsContext";
 import { useColors } from "@/hooks/useColors";
@@ -62,49 +61,13 @@ export default function AppointmentsScreen() {
     deleteApptMutation.mutate({ id });
   };
 
-  const topPad = Platform.OS === "web" ? 67 : insets.top;
-
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View
-        style={[
-          styles.header,
-          { paddingTop: topPad + 12, backgroundColor: colors.background, borderBottomColor: colors.border },
-        ]}
-      >
-        <View style={styles.headerRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.title, { color: colors.foreground }]}>Calendar</Text>
-            <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-              {upcoming.length} upcoming
-            </Text>
-          </View>
-          <View style={styles.headerActions}>
-            <TouchableOpacity
-              onPress={() => router.push("/search" as never)}
-              style={[
-                styles.iconBtn,
-                { backgroundColor: colors.secondary, borderRadius: colors.radius },
-              ]}
-              testID="header-search"
-              accessibilityLabel="Search leads"
-            >
-              <Ionicons name="search" size={18} color={colors.foreground} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => router.push("/notifications" as never)}
-              style={[
-                styles.iconBtn,
-                { backgroundColor: colors.secondary, borderRadius: colors.radius },
-              ]}
-              testID="header-bell"
-              accessibilityLabel="Notifications"
-            >
-              <Ionicons name="notifications-outline" size={18} color={colors.foreground} />
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
+      <AppHeader
+        title="Calendar"
+        subtitle={`${upcoming.length} upcoming`}
+        showPeriod
+      />
 
       <FlatList<ListItem>
         data={listData}
@@ -153,33 +116,6 @@ export default function AppointmentsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: {
-    paddingHorizontal: 20,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-  },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: 12,
-  },
-  headerActions: { flexDirection: "row", alignItems: "center", gap: 8 },
-  iconBtn: {
-    width: 36,
-    height: 36,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  title: {
-    fontSize: 26,
-    fontFamily: "Inter_700Bold",
-  },
-  subtitle: {
-    fontSize: 13,
-    fontFamily: "Inter_400Regular",
-    marginTop: 2,
-  },
   list: {
     paddingTop: 12,
   },

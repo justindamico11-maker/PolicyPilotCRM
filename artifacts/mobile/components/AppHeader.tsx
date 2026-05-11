@@ -8,6 +8,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -15,21 +16,22 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import {
   PERIOD_LABEL,
-  setActivityPeriod,
-  useActivityPeriod,
+  formatCustomRange,
+  useTimePeriod,
   type ActivityPeriod,
-} from "@/lib/calendar-shared";
+  type CustomRange,
+} from "@/lib/time-period";
 import { fetchUnreadCount } from "@/lib/api-notifications";
 
 const POLL_MS = 30_000;
-const PERIODS: ActivityPeriod[] = ["day", "week", "month"];
+const PERIODS: ActivityPeriod[] = ["day", "week", "month", "custom"];
 
 interface AppHeaderProps {
   /** Page title shown on the left. */
   title: string;
   /** Optional subtitle line. */
   subtitle?: string;
-  /** Show the time-period picker (Day/Week/Month). Default: false. */
+  /** Show the time-period picker (Day/Week/Month/Custom). Default: false. */
   showPeriod?: boolean;
   /** Override the right-side actions. Default: search + bell. */
   rightActions?: React.ReactNode;
@@ -37,16 +39,17 @@ interface AppHeaderProps {
   hideDefaultActions?: boolean;
 }
 
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
 /**
  * Shared header used across every screen in the mobile CRM. Provides:
  *  - Title + optional subtitle
- *  - Optional Day/Week/Month period selector backed by the shared
- *    activity-period store (matches the web dashboard).
+ *  - Optional Day/Week/Month/Custom period selector backed by the
+ *    shared TimePeriodProvider (matches the web dashboard).
  *  - Global lead search trigger (opens /search modal)
  *  - Notification bell with live unread badge
- *
- * Stays accessible on Expo Web (canvas preview) where there is no
- * safe-area inset by accounting for `Platform.OS === "web"` padding.
  */
 export function AppHeader({
   title,
@@ -57,8 +60,11 @@ export function AppHeader({
 }: AppHeaderProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const period = useActivityPeriod();
+  const { period, customRange, setPeriod, setCustomRange } = useTimePeriod();
   const [periodOpen, setPeriodOpen] = useState(false);
+  const [customOpen, setCustomOpen] = useState(false);
+  const [draftFrom, setDraftFrom] = useState<string>(customRange?.from ?? todayIso());
+  const [draftTo, setDraftTo] = useState<string>(customRange?.to ?? todayIso());
 
   const { data: unreadData } = useQuery({
     queryKey: ["notifications", "unread-count"],
@@ -72,6 +78,27 @@ export function AppHeader({
   const unread = unreadData?.count ?? 0;
 
   const topPad = Platform.OS === "web" ? 18 : insets.top;
+
+  const periodLabel =
+    period === "custom" && customRange
+      ? formatCustomRange(customRange)
+      : PERIOD_LABEL[period];
+
+  const openCustom = () => {
+    setDraftFrom(customRange?.from ?? todayIso());
+    setDraftTo(customRange?.to ?? todayIso());
+    setPeriodOpen(false);
+    setCustomOpen(true);
+  };
+
+  const applyCustom = () => {
+    const range: CustomRange =
+      draftFrom <= draftTo
+        ? { from: draftFrom, to: draftTo }
+        : { from: draftTo, to: draftFrom };
+    setCustomRange(range);
+    setCustomOpen(false);
+  };
 
   return (
     <View
@@ -114,7 +141,7 @@ export function AppHeader({
             >
               <Ionicons name="calendar-outline" size={13} color={colors.foreground} />
               <Text style={[styles.periodText, { color: colors.foreground }]}>
-                {PERIOD_LABEL[period]}
+                {periodLabel}
               </Text>
               <Ionicons name="chevron-down" size={12} color={colors.mutedForeground} />
             </TouchableOpacity>
@@ -165,6 +192,7 @@ export function AppHeader({
         </View>
       </View>
 
+      {/* Period menu (Day / Week / Month / Custom) */}
       <Modal
         visible={periodOpen}
         transparent
@@ -186,7 +214,11 @@ export function AppHeader({
               <TouchableOpacity
                 key={p}
                 onPress={() => {
-                  setActivityPeriod(p);
+                  if (p === "custom") {
+                    openCustom();
+                    return;
+                  }
+                  setPeriod(p);
                   setPeriodOpen(false);
                 }}
                 style={[
@@ -213,6 +245,114 @@ export function AppHeader({
               </TouchableOpacity>
             ))}
           </View>
+        </Pressable>
+      </Modal>
+
+      {/* Custom range picker */}
+      <Modal
+        visible={customOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCustomOpen(false)}
+      >
+        <Pressable
+          style={styles.centerBackdrop}
+          onPress={() => setCustomOpen(false)}
+        >
+          <Pressable
+            onPress={(e) => e.stopPropagation()}
+            style={[
+              styles.customCard,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                borderRadius: colors.radius,
+              },
+            ]}
+          >
+            <Text style={[styles.customTitle, { color: colors.foreground }]}>
+              Custom Range
+            </Text>
+            <Text style={[styles.customHint, { color: colors.mutedForeground }]}>
+              Use YYYY-MM-DD format.
+            </Text>
+            <View style={styles.customField}>
+              <Text style={[styles.customLabel, { color: colors.mutedForeground }]}>
+                From
+              </Text>
+              <TextInput
+                value={draftFrom}
+                onChangeText={setDraftFrom}
+                placeholder="YYYY-MM-DD"
+                placeholderTextColor={colors.mutedForeground}
+                style={[
+                  styles.customInput,
+                  {
+                    color: colors.foreground,
+                    backgroundColor: colors.secondary,
+                    borderRadius: colors.radius,
+                  },
+                ]}
+                testID="custom-from"
+                {...(Platform.OS === "web"
+                  ? ({ type: "date" } as Record<string, unknown>)
+                  : {})}
+              />
+            </View>
+            <View style={styles.customField}>
+              <Text style={[styles.customLabel, { color: colors.mutedForeground }]}>
+                To
+              </Text>
+              <TextInput
+                value={draftTo}
+                onChangeText={setDraftTo}
+                placeholder="YYYY-MM-DD"
+                placeholderTextColor={colors.mutedForeground}
+                style={[
+                  styles.customInput,
+                  {
+                    color: colors.foreground,
+                    backgroundColor: colors.secondary,
+                    borderRadius: colors.radius,
+                  },
+                ]}
+                testID="custom-to"
+                {...(Platform.OS === "web"
+                  ? ({ type: "date" } as Record<string, unknown>)
+                  : {})}
+              />
+            </View>
+            <View style={styles.customActions}>
+              <TouchableOpacity
+                onPress={() => setCustomOpen(false)}
+                style={[
+                  styles.customBtn,
+                  { backgroundColor: colors.secondary, borderRadius: colors.radius },
+                ]}
+              >
+                <Text style={[styles.customBtnText, { color: colors.foreground }]}>
+                  Cancel
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={applyCustom}
+                style={[
+                  styles.customBtn,
+                  { backgroundColor: colors.primary, borderRadius: colors.radius },
+                ]}
+                testID="custom-apply"
+              >
+                <Text
+                  style={[
+                    styles.customBtnText,
+                    { color: colors.primaryForeground },
+                  ]}
+                >
+                  Apply
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </Pressable>
         </Pressable>
       </Modal>
     </View>
@@ -295,4 +435,39 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   menuItemText: { fontSize: 14 },
+  centerBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.45)",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 24,
+  },
+  customCard: {
+    width: "100%",
+    maxWidth: 360,
+    borderWidth: 1,
+    padding: 18,
+    gap: 10,
+  },
+  customTitle: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  customHint: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  customField: { gap: 6 },
+  customLabel: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  customInput: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+  },
+  customActions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: 8,
+    marginTop: 6,
+  },
+  customBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  customBtnText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
 });

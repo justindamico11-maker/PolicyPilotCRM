@@ -7,9 +7,10 @@ import { useEffect, useSyncExternalStore } from "react";
  * (`artifacts/web/src/lib/recently-viewed.ts`) but adapted for
  * React Native where storage access is async.
  *
- * Hydration: on first import we kick off an async read; subscribers
- * get notified once the cache is filled. After that all reads are sync
- * off the in-memory cache so the dashboard renders without flicker.
+ * Hydration: a single hydration promise is kicked off the first time
+ * any consumer touches this module. `recordLeadView()` awaits that
+ * promise before mutating the cache, so cold-start writes never wipe
+ * out previously-persisted history.
  */
 const KEY = "@policypilot/recently-viewed-leads";
 const MAX = 20;
@@ -21,7 +22,7 @@ export type RecentlyViewedLead = {
 };
 
 let cache: RecentlyViewedLead[] = [];
-let hydrated = false;
+let hydratePromise: Promise<void> | null = null;
 const subs = new Set<() => void>();
 
 function notify() {
@@ -37,8 +38,7 @@ function subscribe(cb: () => void) {
 
 const getSnapshot = () => cache;
 
-async function hydrate(): Promise<void> {
-  if (hydrated) return;
+async function doHydrate(): Promise<void> {
   try {
     const raw = await AsyncStorage.getItem(KEY);
     if (raw) {
@@ -54,11 +54,18 @@ async function hydrate(): Promise<void> {
       }
     }
   } catch {
-    // ignore
+    // ignore — start with an empty cache
   }
-  hydrated = true;
   notify();
 }
+
+function ensureHydrated(): Promise<void> {
+  if (!hydratePromise) hydratePromise = doHydrate();
+  return hydratePromise;
+}
+
+// Kick off hydration eagerly so the first consumer doesn't pay for it.
+void ensureHydrated();
 
 async function persist(): Promise<void> {
   try {
@@ -68,8 +75,14 @@ async function persist(): Promise<void> {
   }
 }
 
-export function recordLeadView(id: string, name: string): void {
+/**
+ * Record a lead visit. Safe to call before hydration completes — the
+ * function awaits the in-flight hydrate so persisted history is
+ * preserved instead of being overwritten by an empty cache.
+ */
+export async function recordLeadView(id: string, name: string): Promise<void> {
   if (!id || !name) return;
+  await ensureHydrated();
   const now = new Date().toISOString();
   const next = [{ id, name, viewedAt: now }, ...cache.filter((x) => x.id !== id)].slice(0, MAX);
   cache = next;
@@ -81,7 +94,8 @@ export function getRecentlyViewed(): RecentlyViewedLead[] {
   return cache;
 }
 
-export function clearRecentlyViewed(): void {
+export async function clearRecentlyViewed(): Promise<void> {
+  await ensureHydrated();
   cache = [];
   void persist();
   notify();
@@ -93,7 +107,7 @@ export function clearRecentlyViewed(): void {
  */
 export function useRecentlyViewed(): RecentlyViewedLead[] {
   useEffect(() => {
-    void hydrate();
+    void ensureHydrated();
   }, []);
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }

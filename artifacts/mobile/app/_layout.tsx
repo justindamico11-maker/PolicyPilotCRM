@@ -21,6 +21,7 @@ import { setAuthTokenGetter as setLocalAuthTokenGetter } from "@/lib/authToken";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ClerkAuthFlow } from "@/components/ClerkAuthFlow";
 import { LeadsProvider } from "@/context/LeadsContext";
+import { TimePeriodProvider } from "@/lib/time-period";
 
 setBaseUrl(`https://${process.env.EXPO_PUBLIC_DOMAIN}`);
 
@@ -75,7 +76,9 @@ function AuthenticatedApp() {
 
   return (
     <LeadsProvider>
-      <RootLayoutNav />
+      <TimePeriodProvider>
+        <RootLayoutNav />
+      </TimePeriodProvider>
     </LeadsProvider>
   );
 }

@@ -25,9 +25,9 @@ function NativeTabLayout() {
         <Icon sf={{ default: "house", selected: "house.fill" }} />
         <Label>Dashboard</Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="leads">
+      <NativeTabs.Trigger name="pipeline">
         <Icon sf={{ default: "person.2", selected: "person.2.fill" }} />
-        <Label>Leads</Label>
+        <Label>Pipeline</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="messages">
         <Icon sf={{ default: "message", selected: "message.fill" }} />
@@ -97,9 +97,9 @@ function ClassicTabLayout() {
         }}
       />
       <Tabs.Screen
-        name="leads"
+        name="pipeline"
         options={{
-          title: "Leads",
+          title: "Pipeline",
           tabBarIcon: ({ color }) =>
             isIOS ? (
               <SymbolView name="person.2" tintColor={color} size={22} />

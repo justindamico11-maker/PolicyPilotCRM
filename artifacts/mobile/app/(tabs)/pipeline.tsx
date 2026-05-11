@@ -16,6 +16,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AppHeader } from "@/components/AppHeader";
 import { LeadCard } from "@/components/LeadCard";
 import { useLeads } from "@/context/LeadsContext";
 import { useColors } from "@/hooks/useColors";
@@ -38,8 +39,6 @@ export default function PipelineScreen() {
   const [selectedStage, setSelectedStage] = useState<LeadStage | "all">("all");
   const [search, setSearch] = useState("");
   const [bulkSending, setBulkSending] = useState(false);
-
-  const topPad = Platform.OS === "web" ? 67 : insets.top;
 
   const filtered = useMemo(() => {
     let list = leads;
@@ -120,72 +119,51 @@ export default function PipelineScreen() {
     );
   };
 
+  const headerExtras = (
+    <>
+      {newLeads.length > 0 && (
+        <TouchableOpacity
+          onPress={handleBulkSms}
+          disabled={bulkSending}
+          style={[
+            styles.bulkBtn,
+            { backgroundColor: colors.accent + "18", borderRadius: colors.radius },
+          ]}
+          testID="bulk-sms-btn"
+        >
+          {bulkSending ? (
+            <ActivityIndicator size="small" color={colors.accent} />
+          ) : (
+            <Ionicons name="chatbubble-ellipses-outline" size={16} color={colors.accent} />
+          )}
+          <Text style={[styles.bulkBtnText, { color: colors.accent }]}>
+            {bulkSending ? "Sending…" : `SMS ${newLeads.length} New`}
+          </Text>
+        </TouchableOpacity>
+      )}
+      <TouchableOpacity
+        onPress={() => router.push("/upload")}
+        style={[
+          styles.importBtn,
+          { backgroundColor: colors.primary + "18", borderRadius: colors.radius },
+        ]}
+        testID="go-to-upload"
+      >
+        <Ionicons name="cloud-upload-outline" size={18} color={colors.primary} />
+      </TouchableOpacity>
+    </>
+  );
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: topPad + 12, backgroundColor: colors.background }]}>
-        <View style={styles.headerTop}>
-          <View>
-            <Text style={[styles.title, { color: colors.foreground }]}>Pipeline</Text>
-            <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-              {leads.length} total leads
-            </Text>
-          </View>
-          <View style={styles.headerActions}>
-            <TouchableOpacity
-              onPress={() => router.push("/search" as never)}
-              style={[
-                styles.iconBtn,
-                { backgroundColor: colors.secondary, borderRadius: colors.radius },
-              ]}
-              testID="header-search"
-              accessibilityLabel="Search leads"
-            >
-              <Ionicons name="search" size={18} color={colors.foreground} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => router.push("/notifications" as never)}
-              style={[
-                styles.iconBtn,
-                { backgroundColor: colors.secondary, borderRadius: colors.radius },
-              ]}
-              testID="header-bell"
-              accessibilityLabel="Notifications"
-            >
-              <Ionicons name="notifications-outline" size={18} color={colors.foreground} />
-            </TouchableOpacity>
-            {/* Bulk SMS button — always visible when New leads exist */}
-            {newLeads.length > 0 && (
-              <TouchableOpacity
-                onPress={handleBulkSms}
-                disabled={bulkSending}
-                style={[
-                  styles.bulkBtn,
-                  { backgroundColor: colors.accent + "18", borderRadius: colors.radius },
-                ]}
-                testID="bulk-sms-btn"
-              >
-                {bulkSending ? (
-                  <ActivityIndicator size="small" color={colors.accent} />
-                ) : (
-                  <Ionicons name="chatbubble-ellipses-outline" size={16} color={colors.accent} />
-                )}
-                <Text style={[styles.bulkBtnText, { color: colors.accent }]}>
-                  {bulkSending ? "Sending…" : `SMS ${newLeads.length} New`}
-                </Text>
-              </TouchableOpacity>
-            )}
-            <TouchableOpacity
-              onPress={() => router.push("/upload")}
-              style={[styles.importBtn, { backgroundColor: colors.primary + "18", borderRadius: colors.radius }]}
-              testID="go-to-upload"
-            >
-              <Ionicons name="cloud-upload-outline" size={18} color={colors.primary} />
-            </TouchableOpacity>
-          </View>
-        </View>
+      <AppHeader
+        title="Pipeline"
+        subtitle={`${leads.length} total leads`}
+        rightActions={headerExtras}
+      />
 
-        {/* Search */}
+      {/* Inline list filter */}
+      <View style={[styles.subBar, { backgroundColor: colors.background }]}>
         <View
           style={[
             styles.searchBar,
@@ -196,7 +174,7 @@ export default function PipelineScreen() {
           <TextInput
             value={search}
             onChangeText={setSearch}
-            placeholder="Search leads..."
+            placeholder="Filter this list..."
             placeholderTextColor={colors.mutedForeground}
             style={[styles.searchInput, { color: colors.foreground }]}
             testID="lead-search"
@@ -312,25 +290,11 @@ export default function PipelineScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: {
+  subBar: {
     paddingHorizontal: 20,
-    paddingBottom: 12,
-    gap: 12,
+    paddingTop: 10,
+    paddingBottom: 6,
   },
-  headerTop: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-  },
-  headerActions: { flexDirection: "row", alignItems: "center", gap: 8 },
-  iconBtn: {
-    width: 36,
-    height: 36,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  title: { fontSize: 26, fontFamily: "Inter_700Bold" },
-  subtitle: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
   bulkBtn: {
     flexDirection: "row",
     alignItems: "center",
