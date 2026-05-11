@@ -274,7 +274,7 @@ export default function TeamScreen() {
                   Sold
                 </Text>
                 <Text style={[styles.perfHeaderText, { color: colors.mutedForeground, flex: 1.4, textAlign: "right" }]}>
-                  Net Premium
+                  Annual Premium
                 </Text>
                 <Text style={[styles.perfHeaderText, { color: colors.mutedForeground, flex: 1, textAlign: "right" }]}>
                   Calls
@@ -535,7 +535,7 @@ export default function TeamScreen() {
             </Text>
             <View style={styles.drillKpiGrid}>
               <DrillKpi label="Sold" value={String(drillEntry.soldCount)} colors={colors} />
-              <DrillKpi label="Net Premium" value={fmtMoney0(drillEntry.netPremium)} colors={colors} />
+              <DrillKpi label="Annual Premium" value={fmtMoney0(drillEntry.netPremium)} colors={colors} />
               <DrillKpi label="Calls" value={String(drillEntry.callsCount)} colors={colors} />
               <DrillKpi label="Appts Set" value={String(drillEntry.apptsSet)} colors={colors} />
             </View>
