@@ -9,15 +9,6 @@ import { Platform, StyleSheet, View, useColorScheme } from "react-native";
 
 import { useColors } from "@/hooks/useColors";
 
-/**
- * Five-tab layout matching the web CRM's most-used destinations:
- *   Dashboard · Leads · Messages · Calendar · More
- *
- * The "More" tab opens a list of secondary destinations (Email,
- * Scripts, Team, Time Clock, Links, History, Export, Import,
- * Settings) so the tab bar stays finger-friendly while every
- * web route remains reachable in two taps.
- */
 function NativeTabLayout() {
   return (
     <NativeTabs>

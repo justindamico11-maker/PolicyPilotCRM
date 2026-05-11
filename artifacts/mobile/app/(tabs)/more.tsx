@@ -25,13 +25,6 @@ interface MoreItem {
   tint: string;
 }
 
-/**
- * "More" tab — the secondary navigation hub. Surfaces every web CRM
- * destination that doesn't earn a primary tab slot, so agents can
- * still reach Email, Scripts, Team, Time Clock, Links, History,
- * Export, Import, and Settings in two taps. Order roughly matches the
- * web sidebar.
- */
 const ITEMS: ReadonlyArray<{ section: string; items: MoreItem[] }> = [
   {
     section: "Productivity",

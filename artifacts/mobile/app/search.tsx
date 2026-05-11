@@ -17,13 +17,6 @@ import { useLeads } from "@/context/LeadsContext";
 import { useRecentlyViewed } from "@/lib/recently-viewed";
 import type { Lead } from "@/constants/types";
 
-/**
- * Full-screen lead search. Triggered from the global header on every
- * tab. Searches by name, phone, address, and mortgage company against
- * the leads currently in the offline-first LeadsContext (which mirrors
- * the server). Shows recently-viewed leads when the query is empty so
- * the agent can re-open the last few profiles in one tap.
- */
 export default function SearchScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();

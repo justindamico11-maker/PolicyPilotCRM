@@ -1,12 +1,5 @@
 import { customFetch } from "@workspace/api-client-react";
 
-/**
- * Notification API client. Mirrors `artifacts/web/src/lib/api-notifications.ts`
- * exactly so the same backend endpoints power both the web and mobile
- * notification bell. Reuses the shared `customFetch` so auth headers
- * and the API base URL are picked up from the configured client.
- */
-
 export type Notification = {
   id: number;
   userId: string;

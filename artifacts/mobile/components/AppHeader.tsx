@@ -27,19 +27,12 @@ const POLL_MS = 30_000;
 const PERIODS: ActivityPeriod[] = ["day", "week", "month", "custom"];
 
 interface AppHeaderProps {
-  /** Page title shown on the left. */
   title: string;
-  /** Optional subtitle line. */
   subtitle?: string;
-  /** Show the time-period picker (Day/Week/Month/Custom). Default: false. */
   showPeriod?: boolean;
-  /** Render a back chevron before the title. Default: false. */
   showBack?: boolean;
-  /** Custom back handler. Defaults to router.back(). */
   onBack?: () => void;
-  /** Override the right-side actions. Default: search + bell. */
   rightActions?: React.ReactNode;
-  /** Hide the default search + bell action cluster. */
   hideDefaultActions?: boolean;
 }
 
@@ -47,14 +40,6 @@ function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-/**
- * Shared header used across every screen in the mobile CRM. Provides:
- *  - Title + optional subtitle
- *  - Optional Day/Week/Month/Custom period selector backed by the
- *    shared TimePeriodProvider (matches the web dashboard).
- *  - Global lead search trigger (opens /search modal)
- *  - Notification bell with live unread badge
- */
 export function AppHeader({
   title,
   subtitle,
@@ -78,7 +63,6 @@ export function AppHeader({
     refetchInterval: POLL_MS,
     refetchIntervalInBackground: false,
     retry: false,
-    // Avoid noisy 401 retries before the user finishes signing in.
     staleTime: 10_000,
   });
   const unread = unreadData?.count ?? 0;

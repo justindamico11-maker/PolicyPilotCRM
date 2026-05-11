@@ -6,23 +6,11 @@ import React, {
   useState,
 } from "react";
 
-/**
- * Shared "outreach activity period" context — mirrors the web app's
- * dashboard period selector so the header, dashboard KPIs, and any
- * drilldown screens stay locked to the same selected window.
- *
- * Wraps the app in a Provider so every consumer (header, dashboard,
- * messages, calendar) reads from the same source of truth. Supports
- * Day, Week, Month, and a Custom date range (ISO YYYY-MM-DD).
- */
+// Shared activity-period context. Mirrors the web app's dashboard
+// period selector so every screen reads the same window.
 export type ActivityPeriod = "day" | "week" | "month" | "custom";
 
-export type CustomRange = {
-  /** Inclusive start date as ISO YYYY-MM-DD. */
-  from: string;
-  /** Inclusive end date as ISO YYYY-MM-DD. */
-  to: string;
-};
+export type CustomRange = { from: string; to: string };
 
 interface TimePeriodContextValue {
   period: ActivityPeriod;
@@ -46,7 +34,6 @@ export function TimePeriodProvider({ children }: { children: React.ReactNode }) 
 
   const setPeriod = useCallback((p: ActivityPeriod) => {
     setPeriodState(p);
-    // When leaving custom, clear the range so stale dates don't linger.
     if (p !== "custom") setCustomRangeState(null);
   }, []);
 
@@ -75,19 +62,14 @@ function useTimePeriodContext(): TimePeriodContextValue {
   return ctx;
 }
 
-/** Full context (period + custom range + setters). */
 export function useTimePeriod(): TimePeriodContextValue {
   return useTimePeriodContext();
 }
 
-/** Back-compat: just the active period value. */
 export function useActivityPeriod(): ActivityPeriod {
   return useTimePeriodContext().period;
 }
 
-/**
- * Format a custom range for display (e.g. "Jan 5 – Jan 12").
- */
 export function formatCustomRange(r: CustomRange): string {
   try {
     const fmt = (iso: string) => {

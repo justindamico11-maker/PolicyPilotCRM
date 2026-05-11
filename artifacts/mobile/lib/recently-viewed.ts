@@ -1,17 +1,9 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useSyncExternalStore } from "react";
 
-/**
- * AsyncStorage-backed tracker for the leads the agent has most
- * recently opened. Mirrors the web app's localStorage version
- * (`artifacts/web/src/lib/recently-viewed.ts`) but adapted for
- * React Native where storage access is async.
- *
- * Hydration: a single hydration promise is kicked off the first time
- * any consumer touches this module. `recordLeadView()` awaits that
- * promise before mutating the cache, so cold-start writes never wipe
- * out previously-persisted history.
- */
+// AsyncStorage-backed recently-viewed leads. Mirrors the web's
+// localStorage version. recordLeadView awaits a single hydrate
+// promise so cold-start writes never clobber persisted history.
 const KEY = "@policypilot/recently-viewed-leads";
 const MAX = 20;
 
@@ -54,7 +46,7 @@ async function doHydrate(): Promise<void> {
       }
     }
   } catch {
-    // ignore — start with an empty cache
+    // empty cache on failure
   }
   notify();
 }
@@ -64,22 +56,16 @@ function ensureHydrated(): Promise<void> {
   return hydratePromise;
 }
 
-// Kick off hydration eagerly so the first consumer doesn't pay for it.
 void ensureHydrated();
 
 async function persist(): Promise<void> {
   try {
     await AsyncStorage.setItem(KEY, JSON.stringify(cache));
   } catch {
-    // quota / unavailable — non-fatal
+    // non-fatal
   }
 }
 
-/**
- * Record a lead visit. Safe to call before hydration completes — the
- * function awaits the in-flight hydrate so persisted history is
- * preserved instead of being overwritten by an empty cache.
- */
 export async function recordLeadView(id: string, name: string): Promise<void> {
   if (!id || !name) return;
   await ensureHydrated();
@@ -101,10 +87,6 @@ export async function clearRecentlyViewed(): Promise<void> {
   notify();
 }
 
-/**
- * Hook that returns the current recently-viewed list and triggers
- * hydration on first mount. Re-renders when entries change.
- */
 export function useRecentlyViewed(): RecentlyViewedLead[] {
   useEffect(() => {
     void ensureHydrated();

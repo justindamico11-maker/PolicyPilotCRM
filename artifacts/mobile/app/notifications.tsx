@@ -43,11 +43,6 @@ const TYPE_TINT: Record<Notification["type"], string> = {
   task_due: "#F59E0B",
 };
 
-/**
- * In-app notifications screen. Lists mentions, inbound SMS, and due
- * tasks from the existing /api/notifications endpoints. Tapping a row
- * marks it read and (when applicable) opens the source lead.
- */
 export default function NotificationsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
