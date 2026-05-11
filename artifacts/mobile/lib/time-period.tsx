@@ -70,6 +70,31 @@ export function useActivityPeriod(): ActivityPeriod {
   return useTimePeriodContext().period;
 }
 
+// Sales dashboard accepts period + optional custom start/end window.
+export function useSalesDashboardParams(): {
+  period: "day" | "week" | "month";
+  start?: string;
+  end?: string;
+} {
+  const { period, customRange } = useTimePeriodContext();
+  if (period === "custom" && customRange) {
+    return {
+      period: "day",
+      start: new Date(customRange.from + "T00:00:00").toISOString(),
+      end: new Date(
+        new Date(customRange.to + "T00:00:00").getTime() + 24 * 60 * 60 * 1000,
+      ).toISOString(),
+    };
+  }
+  return { period: period === "custom" ? "day" : period };
+}
+
+// Activity dashboard / calls only accept day|week|month — collapse custom to day.
+export function useActivityDashboardPeriod(): "day" | "week" | "month" {
+  const { period } = useTimePeriodContext();
+  return period === "custom" ? "day" : period;
+}
+
 export function formatCustomRange(r: CustomRange): string {
   try {
     const fmt = (iso: string) => {
