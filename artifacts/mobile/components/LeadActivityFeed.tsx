@@ -65,14 +65,14 @@ function fmtTime(iso: string): string {
 }
 
 const STATUS_LABEL: Record<string, string> = {
-  issued: "Issued",
-  pending: "Pending",
-  denied: "Denied",
-  sold: "Sold",
+  sold: "Delivered",
+  in_progress: "In Progress",
+  dead: "Dead",
   cancelled: "Cancelled",
   issued_paid: "Issued / Paid",
   approved: "Approved",
   underwriting: "Underwriting",
+  denied: "Denied",
 };
 
 function statusLabel(raw: string | null): string {

@@ -41,15 +41,22 @@ router.post("/leads/:id/insurance-policies", async (req, res) => {
     const lead = await assertLeadVisible(req.userId!, req.params.id);
     if (!lead) { res.status(404).json({ error: "Lead not found" }); return; }
 
-    const { companyName = "", policyType = "", monthlyPayment = "", annualPremium = "", dateIssued = "", expirationDate = "" } =
-      req.body as Partial<{
-        companyName: string; policyType: string; monthlyPayment: string;
-        annualPremium: string; dateIssued: string; expirationDate: string;
-      }>;
+    const {
+      companyName = "", policyType = "", policyNumber = "", policyStatus = "",
+      monthlyPayment = "", annualPremium = "", dateIssued = "", expirationDate = "",
+    } = req.body as Partial<{
+      companyName: string; policyType: string; policyNumber: string; policyStatus: string;
+      monthlyPayment: string; annualPremium: string; dateIssued: string; expirationDate: string;
+    }>;
 
     const [row] = await db
       .insert(leadInsurancePolicies)
-      .values({ id: randomUUID(), leadId: req.params.id, companyName, policyType, monthlyPayment, annualPremium, dateIssued, expirationDate })
+      .values({
+        id: randomUUID(),
+        leadId: req.params.id,
+        companyName, policyType, policyNumber, policyStatus,
+        monthlyPayment, annualPremium, dateIssued, expirationDate,
+      })
       .returning();
 
     res.status(201).json({ ...row, createdAt: row.createdAt.toISOString() });
@@ -65,15 +72,19 @@ router.put("/leads/:id/insurance-policies/:policyId", async (req, res) => {
     const lead = await assertLeadVisible(req.userId!, req.params.id);
     if (!lead) { res.status(404).json({ error: "Lead not found" }); return; }
 
-    const { companyName, policyType, monthlyPayment, annualPremium, dateIssued, expirationDate } =
-      req.body as Partial<{
-        companyName: string; policyType: string; monthlyPayment: string;
-        annualPremium: string; dateIssued: string; expirationDate: string;
-      }>;
+    const {
+      companyName, policyType, policyNumber, policyStatus,
+      monthlyPayment, annualPremium, dateIssued, expirationDate,
+    } = req.body as Partial<{
+      companyName: string; policyType: string; policyNumber: string; policyStatus: string;
+      monthlyPayment: string; annualPremium: string; dateIssued: string; expirationDate: string;
+    }>;
 
     const patch: Record<string, string> = {};
     if (companyName !== undefined) patch.companyName = companyName;
     if (policyType !== undefined) patch.policyType = policyType;
+    if (policyNumber !== undefined) patch.policyNumber = policyNumber;
+    if (policyStatus !== undefined) patch.policyStatus = policyStatus;
     if (monthlyPayment !== undefined) patch.monthlyPayment = monthlyPayment;
     if (annualPremium !== undefined) patch.annualPremium = annualPremium;
     if (dateIssued !== undefined) patch.dateIssued = dateIssued;

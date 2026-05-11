@@ -96,6 +96,7 @@ interface LeadsContextValue {
   addLeads: (newLeads: Lead[]) => void;
   updateLead: (id: string, updates: Partial<Lead>) => void;
   deleteLead: (id: string) => void;
+  bulkDeleteLeads: (ids: string[]) => Promise<void>;
   logComm: (id: string, entry: CommEntry) => void;
   addAppointment: (appt: Appointment) => void;
   updateAppointment: (id: string, updates: Partial<Appointment>) => void;
@@ -194,6 +195,27 @@ export function LeadsProvider({ children }: { children: React.ReactNode }) {
     [leads, saveLeads]
   );
 
+  const bulkDeleteLeads = useCallback(
+    async (ids: string[]) => {
+      if (ids.length === 0) return;
+      const idSet = new Set(ids);
+      // Single atomic local update so we don't race a stale closure per id.
+      await saveLeads(leads.filter((l) => !idSet.has(l.id)));
+      const base = getApiBase();
+      if (!base) return;
+      try {
+        await fetch(`${base}/api/leads/bulk`, {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json", ...authHeaders() },
+          body: JSON.stringify({ ids }),
+        });
+      } catch {
+        /* non-fatal — local state already reflects the delete */
+      }
+    },
+    [leads, saveLeads]
+  );
+
   const logComm = useCallback(
     (id: string, entry: CommEntry) => {
       const next = leads.map((l) =>
@@ -264,6 +286,7 @@ export function LeadsProvider({ children }: { children: React.ReactNode }) {
         addLeads,
         updateLead,
         deleteLead,
+        bulkDeleteLeads,
         logComm,
         addAppointment,
         updateAppointment,

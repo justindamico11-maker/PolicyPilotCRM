@@ -53,7 +53,7 @@ type LeadExtras = {
 export default function PipelineScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { leads, settings, updateLead, deleteLead } = useLeads();
+  const { leads, settings, updateLead, bulkDeleteLeads } = useLeads();
 
   const [selectedStage, setSelectedStage] = useState<LeadStage | "all">("all");
   const [search, setSearch] = useState("");
@@ -152,10 +152,7 @@ export default function PipelineScreen() {
           onPress: async () => {
             setBulkBusy(true);
             try {
-              // Use the per-lead deleteLead from context (which already
-              // syncs to the API and updates local state). This avoids
-              // double-deleting via a separate /bulk endpoint.
-              for (const id of ids) deleteLead(id);
+              await bulkDeleteLeads(ids);
               if (Platform.OS !== "web") {
                 Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
               }

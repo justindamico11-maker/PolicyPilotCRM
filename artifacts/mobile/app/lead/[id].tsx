@@ -118,6 +118,10 @@ export default function LeadDetailScreen() {
   const [coachSession, setCoachSession] = useState<string | null>(null);
   const [coachOpen, setCoachOpen] = useState(false);
   const [statusPending, setStatusPending] = useState<string | null>(null);
+  const [saleModal, setSaleModal] = useState<null | { status: "sold" | "cancelled" }>(null);
+  const [salePremium, setSalePremium] = useState("");
+  const [salePremiumType, setSalePremiumType] = useState<"monthly" | "annual">("monthly");
+  const [saleSaving, setSaleSaving] = useState(false);
 
   const sendSmsMutation = useSendSms();
   const callMutation = useInitiateCall();
@@ -164,10 +168,19 @@ export default function LeadDetailScreen() {
 
   const setStatus = async (next: string | null) => {
     if (!lead) return;
+    // Sold/Cancelled require an annual premium amount and use a separate
+    // endpoint that stamps soldAt/cancelledAt for the dashboard.
+    if (next === "sold" || next === "cancelled") {
+      const cents = serverLead.annualPremiumCents ?? null;
+      setSalePremiumType("monthly");
+      setSalePremium(cents != null ? (cents / 100 / 12).toFixed(2) : "");
+      setSaleModal({ status: next });
+      return;
+    }
     setStatusPending(next ?? "__clear");
     try {
       await customFetch(`/api/leads/${lead.id}`, {
-        method: "PATCH",
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: next }),
       });
@@ -178,6 +191,52 @@ export default function LeadDetailScreen() {
       Alert.alert("Status error", msg);
     } finally {
       setStatusPending(null);
+    }
+  };
+
+  const clearSaleStatus = async () => {
+    if (!lead) return;
+    setStatusPending("__clear");
+    try {
+      await customFetch(`/api/leads/${lead.id}/sale`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: null }),
+      });
+      setServerStatus(null);
+      qc.invalidateQueries({ queryKey: ["lead-activity", lead.id] });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Failed to clear status.";
+      Alert.alert("Status error", msg);
+    } finally {
+      setStatusPending(null);
+    }
+  };
+
+  const confirmSale = async () => {
+    if (!lead || !saleModal) return;
+    const n = Number(salePremium);
+    if (!Number.isFinite(n) || n < 0) {
+      Alert.alert("Invalid amount", "Enter a valid premium amount.");
+      return;
+    }
+    const annual = salePremiumType === "monthly" ? n * 12 : n;
+    setSaleSaving(true);
+    try {
+      await customFetch(`/api/leads/${lead.id}/sale`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: saleModal.status, annualPremium: annual }),
+      });
+      setServerStatus(saleModal.status);
+      qc.invalidateQueries({ queryKey: ["lead-activity", lead.id] });
+      setSaleModal(null);
+      setSalePremium("");
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Failed to update.";
+      Alert.alert("Sale error", msg);
+    } finally {
+      setSaleSaving(false);
     }
   };
 
@@ -489,15 +548,13 @@ export default function LeadDetailScreen() {
           />
         </View>
 
-        {/* Quick status pills — color-coded outcomes (Issued / Denied /
-            Sold / Cancelled / Pending). Tap the active one again to
-            clear. Mirrors the web's status row. */}
+        {/* Quick status pills — mirror the web's lead status row
+            (Delivered / In Progress / Dead / Cancelled). */}
         <View style={[styles.statusRow]}>
           {[
-            { value: "issued", label: "Issued", color: "#10B981" },
-            { value: "pending", label: "Pending", color: "#F59E0B" },
-            { value: "denied", label: "Denied", color: "#EF4444" },
-            { value: "sold", label: "Sold", color: "#06B6D4" },
+            { value: "sold", label: "Delivered", color: "#10B981" },
+            { value: "in_progress", label: "In Progress", color: "#F59E0B" },
+            { value: "dead", label: "Dead", color: "#EF4444" },
             { value: "cancelled", label: "Cancelled", color: "#6B7280" },
           ].map((s) => {
             const active = currentStatus === s.value;
@@ -505,7 +562,14 @@ export default function LeadDetailScreen() {
             return (
               <TouchableOpacity
                 key={s.value}
-                onPress={() => setStatus(active ? null : s.value)}
+                onPress={() => {
+                  if (active) {
+                    if (s.value === "sold" || s.value === "cancelled") clearSaleStatus();
+                    else setStatus(null);
+                  } else {
+                    setStatus(s.value);
+                  }
+                }}
                 disabled={!!statusPending}
                 style={[
                   styles.statusPill,
@@ -826,6 +890,89 @@ export default function LeadDetailScreen() {
           </KeyboardAwareScrollView>
         </TouchableOpacity>
       </Modal>
+
+      {/* Sale outcome modal — captures the annual premium so the
+          dashboard can attribute the sale (mirrors the web Sale dialog). */}
+      <Modal visible={!!saleModal} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.saleCard, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius }]}>
+            <Text style={[styles.modalTitle, { color: colors.foreground }]}>
+              {saleModal?.status === "sold" ? "Mark as Delivered" : "Mark as Cancelled"}
+            </Text>
+            <Text style={[styles.modalSubtitle, { color: colors.mutedForeground }]}>
+              Enter the premium amount so the dashboard can track this {saleModal?.status === "sold" ? "sale" : "cancellation"}.
+            </Text>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              {(["monthly", "annual"] as const).map((t) => {
+                const on = salePremiumType === t;
+                return (
+                  <TouchableOpacity
+                    key={t}
+                    onPress={() => setSalePremiumType(t)}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 8,
+                      borderWidth: 1,
+                      borderColor: on ? colors.primary : colors.border,
+                      backgroundColor: on ? colors.primary + "22" : "transparent",
+                      borderRadius: colors.radius / 2,
+                    }}
+                  >
+                    <Text style={{ color: on ? colors.primary : colors.foreground, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>
+                      {t === "monthly" ? "Monthly $" : "Annual $"}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <TextInput
+              value={salePremium}
+              onChangeText={setSalePremium}
+              keyboardType="decimal-pad"
+              placeholder="0.00"
+              placeholderTextColor={colors.mutedForeground}
+              style={{
+                color: colors.foreground,
+                backgroundColor: colors.secondary,
+                borderRadius: colors.radius / 2,
+                padding: 12,
+                fontSize: 16,
+                fontFamily: "Inter_400Regular",
+              }}
+              testID="sale-premium-input"
+            />
+            <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
+              <TouchableOpacity
+                onPress={() => setSaleModal(null)}
+                disabled={saleSaving}
+                style={{ paddingHorizontal: 14, paddingVertical: 10 }}
+              >
+                <Text style={{ color: colors.mutedForeground, fontFamily: "Inter_600SemiBold" }}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={confirmSale}
+                disabled={saleSaving || !salePremium.trim()}
+                style={{
+                  paddingHorizontal: 16,
+                  paddingVertical: 10,
+                  backgroundColor: colors.primary,
+                  borderRadius: colors.radius,
+                  opacity: saleSaving || !salePremium.trim() ? 0.6 : 1,
+                }}
+                testID="sale-confirm"
+              >
+                {saleSaving ? (
+                  <ActivityIndicator size="small" color={colors.primaryForeground} />
+                ) : (
+                  <Text style={{ color: colors.primaryForeground, fontFamily: "Inter_600SemiBold" }}>
+                    {saleModal?.status === "sold" ? "Mark Delivered" : "Mark Cancelled"}
+                  </Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -943,6 +1090,13 @@ const styles = StyleSheet.create({
   },
   modalTitle: { fontSize: 18, fontFamily: "Inter_700Bold" },
   modalSubtitle: { fontSize: 14, fontFamily: "Inter_400Regular", marginTop: -4 },
+  saleCard: {
+    width: "92%",
+    maxWidth: 420,
+    borderWidth: 1,
+    padding: 18,
+    gap: 12,
+  },
   apptForm: { gap: 12 },
   apptRow: { flexDirection: "row", gap: 12 },
   apptField: { flex: 1, gap: 6 },

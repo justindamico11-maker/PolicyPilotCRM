@@ -14,6 +14,8 @@ export const leadInsurancePolicies = pgTable("lead_insurance_policies", {
     .references(() => leads.id, { onDelete: "cascade" }),
   companyName: text("company_name").default("").notNull(),
   policyType: text("policy_type").default("").notNull(),
+  policyNumber: text("policy_number").default("").notNull(),
+  policyStatus: text("policy_status").default("").notNull(),
   monthlyPayment: text("monthly_payment").default("").notNull(),
   annualPremium: text("annual_premium").default("").notNull(),
   dateIssued: text("date_issued").default("").notNull(),
