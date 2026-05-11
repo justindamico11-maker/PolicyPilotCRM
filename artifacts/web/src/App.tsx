@@ -22,7 +22,6 @@ import EmailPage from "@/pages/Email";
 import ExportPage from "@/pages/Export";
 import HistoryPage from "@/pages/History";
 import NotFound from "@/pages/not-found";
-import LandingPage from "@/pages/Landing";
 import CompleteProfile from "@/pages/CompleteProfile";
 import { fetchMyProfile, isProfileComplete, type UserProfile } from "@/lib/api-users";
 import { useQuery } from "@tanstack/react-query";
@@ -279,6 +278,17 @@ function AuthTokenBridge({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+function RedirectToMarketing() {
+  useEffect(() => {
+    window.location.replace("/welcome/sign-up");
+  }, []);
+  return (
+    <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">
+      Redirecting...
+    </div>
+  );
+}
+
 function AuthenticatedApp() {
   return (
     <AuthTokenBridge>
@@ -286,7 +296,7 @@ function AuthenticatedApp() {
         <ProfileGate />
       </Show>
       <Show when="signed-out">
-        <LandingPage />
+        <RedirectToMarketing />
       </Show>
     </AuthTokenBridge>
   );
