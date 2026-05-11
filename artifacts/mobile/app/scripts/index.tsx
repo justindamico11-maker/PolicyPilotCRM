@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import React, { useMemo, useState } from "react";
 import {
@@ -18,15 +18,24 @@ import {
 } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  getGetLeadQueryKey,
+  useGetLead,
+} from "@workspace/api-client-react";
 import { useColors } from "@/hooks/useColors";
 import {
   createScript,
   deleteScript,
+  getCategoryOrder,
   listScripts,
+  reorderScripts,
+  setCategoryOrder,
   setScriptPrimary,
   updateScript,
   type CallScript,
 } from "@/lib/api-scripts";
+import { applyScriptMerge, buildScriptMergeMap } from "@/lib/script-merge";
+import { fetchMyProfile, type UserProfile } from "@/lib/api-users";
 
 type EditorState = {
   open: boolean;
@@ -52,6 +61,34 @@ export default function ScriptsScreen() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [editor, setEditor] = useState<EditorState>(EMPTY);
+  // Tap "Rearrange" to reveal up/down arrows on each script row and on
+  // each category header. We use arrow buttons instead of drag-and-drop
+  // because gesture-based DnD inside a scrollable list is fiddly on
+  // Expo and the up/down model is just as fast on phones.
+  const [rearranging, setRearranging] = useState(false);
+
+  // When the screen is opened from a lead profile (router.push with
+  // ?leadId=…) we render each script's body with merge tags substituted
+  // against that lead, mirroring the web Scripts → Lead picker.
+  const { leadId } = useLocalSearchParams<{ leadId?: string }>();
+  const leadIdStr = typeof leadId === "string" ? leadId : "";
+  const { data: lead } = useGetLead(leadIdStr, {
+    query: {
+      queryKey: getGetLeadQueryKey(leadIdStr),
+      enabled: !!leadIdStr,
+      staleTime: 60_000,
+    },
+  });
+  const { data: profile } = useQuery<UserProfile>({
+    queryKey: ["me"],
+    queryFn: fetchMyProfile,
+    enabled: !!leadIdStr,
+    staleTime: 60_000,
+  });
+  const mergeMap = useMemo(
+    () => (lead ? buildScriptMergeMap(lead, profile ?? null) : null),
+    [lead, profile],
+  );
 
   const { data: scripts = [], isLoading, refetch, isRefetching } = useQuery<
     CallScript[]
@@ -59,6 +96,12 @@ export default function ScriptsScreen() {
     queryKey: ["scripts"],
     queryFn: listScripts,
     staleTime: 30_000,
+  });
+
+  const { data: savedCategoryOrder = [] } = useQuery<string[]>({
+    queryKey: ["scripts", "category-order"],
+    queryFn: getCategoryOrder,
+    staleTime: 60_000,
   });
 
   const filtered = useMemo(() => {
@@ -73,16 +116,74 @@ export default function ScriptsScreen() {
   }, [scripts, search]);
 
   const grouped = useMemo(() => {
+    // Group by category, preserving each script's sortOrder within its
+    // group, and order the groups themselves by the user's saved
+    // category-order (unknown categories fall back to insertion order).
     const out = new Map<string, CallScript[]>();
-    for (const s of filtered) {
+    const sorted = [...filtered].sort(
+      (a, b) =>
+        (a.sortOrder ?? 0) - (b.sortOrder ?? 0) ||
+        a.name.localeCompare(b.name),
+    );
+    for (const s of sorted) {
       const arr = out.get(s.category) ?? [];
       arr.push(s);
       out.set(s.category, arr);
     }
-    return Array.from(out.entries());
-  }, [filtered]);
+    const entries = Array.from(out.entries());
+    if (savedCategoryOrder.length === 0) return entries;
+    const idx = new Map<string, number>();
+    savedCategoryOrder.forEach((c, i) => idx.set(c, i));
+    return entries.sort(([a], [b]) => {
+      const ai = idx.has(a) ? idx.get(a)! : Number.MAX_SAFE_INTEGER;
+      const bi = idx.has(b) ? idx.get(b)! : Number.MAX_SAFE_INTEGER;
+      return ai - bi;
+    });
+  }, [filtered, savedCategoryOrder]);
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["scripts"] });
+  const invalidateCategoryOrder = () =>
+    qc.invalidateQueries({ queryKey: ["scripts", "category-order"] });
+
+  const reorderMut = useMutation({
+    mutationFn: (ids: string[]) => reorderScripts(ids),
+    onSuccess: () => invalidate(),
+    onError: (e: unknown) => {
+      Alert.alert("Reorder failed", e instanceof Error ? e.message : "Try again.");
+      invalidate();
+    },
+  });
+  const categoryOrderMut = useMutation({
+    mutationFn: (categories: string[]) => setCategoryOrder(categories),
+    onSuccess: () => invalidateCategoryOrder(),
+    onError: (e: unknown) => {
+      Alert.alert(
+        "Couldn't save tab order",
+        e instanceof Error ? e.message : "Try again.",
+      );
+      invalidateCategoryOrder();
+    },
+  });
+
+  const moveScript = (groupKey: string, items: CallScript[], id: string, dir: -1 | 1) => {
+    const idx = items.findIndex((s) => s.id === id);
+    const j = idx + dir;
+    if (idx < 0 || j < 0 || j >= items.length) return;
+    const next = items.slice();
+    [next[idx], next[j]] = [next[j]!, next[idx]!];
+    reorderMut.mutate(next.map((s) => s.id));
+    void groupKey;
+  };
+
+  const moveCategory = (cat: string, dir: -1 | 1) => {
+    const order = grouped.map(([c]) => c);
+    const idx = order.indexOf(cat);
+    const j = idx + dir;
+    if (idx < 0 || j < 0 || j >= order.length) return;
+    const next = order.slice();
+    [next[idx], next[j]] = [next[j]!, next[idx]!];
+    categoryOrderMut.mutate(next);
+  };
 
   const saveMut = useMutation({
     mutationFn: async (e: EditorState) => {
@@ -159,6 +260,31 @@ export default function ScriptsScreen() {
           </Text>
         </View>
         <TouchableOpacity
+          onPress={() => setRearranging((v) => !v)}
+          style={[
+            styles.addBtn,
+            {
+              backgroundColor: rearranging ? colors.primary : colors.secondary,
+              marginRight: 6,
+            },
+          ]}
+          testID="rearrange-toggle"
+        >
+          <Ionicons
+            name={rearranging ? "checkmark" : "swap-vertical"}
+            size={14}
+            color={rearranging ? "#fff" : colors.foreground}
+          />
+          <Text
+            style={[
+              styles.addBtnText,
+              { color: rearranging ? "#fff" : colors.foreground },
+            ]}
+          >
+            {rearranging ? "Done" : "Reorder"}
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
           onPress={() => setEditor({ ...EMPTY, open: true })}
           style={[styles.addBtn, { backgroundColor: colors.primary }]}
           testID="new-script"
@@ -167,6 +293,19 @@ export default function ScriptsScreen() {
           <Text style={styles.addBtnText}>New</Text>
         </TouchableOpacity>
       </View>
+      {leadIdStr && lead ? (
+        <View
+          style={[
+            styles.leadBanner,
+            { backgroundColor: colors.primary + "14", borderBottomColor: colors.border },
+          ]}
+        >
+          <Ionicons name="person-circle-outline" size={16} color={colors.primary} />
+          <Text style={[styles.leadBannerText, { color: colors.foreground }]} numberOfLines={1}>
+            Previewing scripts for {lead.name}. Merge tags filled in below.
+          </Text>
+        </View>
+      ) : null}
 
       <View style={[styles.searchWrap, { borderBottomColor: colors.border }]}>
         <View style={[styles.searchBox, { backgroundColor: colors.secondary }]}>
@@ -201,12 +340,37 @@ export default function ScriptsScreen() {
               tintColor={colors.primary}
             />
           }
-          renderItem={({ item: [cat, list] }) => (
+          renderItem={({ item: [cat, list], index: catIdx }) => (
             <View style={{ gap: 8 }}>
-              <Text style={[styles.catLabel, { color: colors.mutedForeground }]}>
-                {cat.toUpperCase()}
-              </Text>
-              {list.map((s) => (
+              <View style={styles.catHeaderRow}>
+                <Text style={[styles.catLabel, { color: colors.mutedForeground, flex: 1 }]}>
+                  {cat.toUpperCase()}
+                </Text>
+                {rearranging ? (
+                  <View style={styles.catArrowRow}>
+                    <TouchableOpacity
+                      onPress={() => moveCategory(cat, -1)}
+                      disabled={catIdx === 0}
+                      style={[styles.arrowBtn, { opacity: catIdx === 0 ? 0.3 : 1 }]}
+                      testID={`cat-up-${cat}`}
+                    >
+                      <Ionicons name="chevron-up" size={16} color={colors.foreground} />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => moveCategory(cat, 1)}
+                      disabled={catIdx === grouped.length - 1}
+                      style={[
+                        styles.arrowBtn,
+                        { opacity: catIdx === grouped.length - 1 ? 0.3 : 1 },
+                      ]}
+                      testID={`cat-down-${cat}`}
+                    >
+                      <Ionicons name="chevron-down" size={16} color={colors.foreground} />
+                    </TouchableOpacity>
+                  </View>
+                ) : null}
+              </View>
+              {list.map((s, sIdx) => (
                 <View
                   key={s.id}
                   style={[
@@ -244,10 +408,42 @@ export default function ScriptsScreen() {
                   </View>
                   <Text
                     style={[styles.scriptBody, { color: colors.mutedForeground }]}
-                    numberOfLines={3}
+                    numberOfLines={mergeMap ? 6 : 3}
                   >
-                    {s.content || "(empty)"}
+                    {mergeMap
+                      ? applyScriptMerge(s.content, mergeMap).merged ||
+                        "(empty)"
+                      : s.content || "(empty)"}
                   </Text>
+                  {rearranging ? (
+                    <View style={[styles.scriptActions, { borderTopColor: colors.border }]}>
+                      <TouchableOpacity
+                        onPress={() => moveScript(cat, list, s.id, -1)}
+                        disabled={sIdx === 0 || reorderMut.isPending}
+                        style={[styles.actionBtn, { opacity: sIdx === 0 ? 0.3 : 1 }]}
+                        testID={`up-${s.id}`}
+                      >
+                        <Ionicons name="arrow-up" size={14} color={colors.foreground} />
+                        <Text style={[styles.actionText, { color: colors.foreground }]}>
+                          Up
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => moveScript(cat, list, s.id, 1)}
+                        disabled={sIdx === list.length - 1 || reorderMut.isPending}
+                        style={[
+                          styles.actionBtn,
+                          { opacity: sIdx === list.length - 1 ? 0.3 : 1 },
+                        ]}
+                        testID={`down-${s.id}`}
+                      >
+                        <Ionicons name="arrow-down" size={14} color={colors.foreground} />
+                        <Text style={[styles.actionText, { color: colors.foreground }]}>
+                          Down
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
                   <View style={[styles.scriptActions, { borderTopColor: colors.border }]}>
                     <TouchableOpacity
                       onPress={() =>
@@ -300,6 +496,7 @@ export default function ScriptsScreen() {
                       </Text>
                     </TouchableOpacity>
                   </View>
+                  )}
                 </View>
               ))}
             </View>
@@ -540,6 +737,25 @@ const styles = StyleSheet.create({
   },
   tagText: { fontSize: 10, fontFamily: "Inter_600SemiBold" },
   scriptBody: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 18 },
+  catHeaderRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  catArrowRow: { flexDirection: "row", gap: 4 },
+  arrowBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(127,127,127,0.12)",
+  },
+  leadBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  leadBannerText: { flex: 1, fontSize: 12, fontFamily: "Inter_500Medium" },
   scriptActions: {
     flexDirection: "row",
     paddingTop: 8,

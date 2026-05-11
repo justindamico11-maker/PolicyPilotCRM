@@ -1,9 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as WebBrowser from "expo-web-browser";
 import * as Linking from "expo-linking";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -22,7 +22,11 @@ import {
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
-import { customFetch } from "@workspace/api-client-react";
+import {
+  customFetch,
+  getGetLeadQueryKey,
+  useGetLead,
+} from "@workspace/api-client-react";
 
 type GmailStatus = { configured: boolean; connected: boolean; email: string | null };
 type GmailMessage = {
@@ -74,6 +78,45 @@ export default function EmailScreen() {
   const [sending, setSending] = useState(false);
   const [connecting, setConnecting] = useState(false);
 
+  // Lead-scoped mode: when opened from a lead profile (router.push with
+  // ?leadId=… or also ?to=…&subject=…), we filter the inbox to threads
+  // involving that lead and pre-fill the compose dialog so the agent
+  // stays in context.
+  const params = useLocalSearchParams<{
+    leadId?: string;
+    to?: string;
+    subject?: string;
+  }>();
+  const leadIdStr = typeof params.leadId === "string" ? params.leadId : "";
+  const { data: lead } = useGetLead(leadIdStr, {
+    query: {
+      queryKey: getGetLeadQueryKey(leadIdStr),
+      enabled: !!leadIdStr,
+      staleTime: 60_000,
+    },
+  });
+  const composeTo = typeof params.to === "string" ? params.to : "";
+  const composeSubject = typeof params.subject === "string" ? params.subject : "";
+  const [scoped, setScoped] = useState(true);
+  // The Lead schema has no email column today, so lead-scoping uses the
+  // explicit `?to=` deep-link query param the lead profile passes (same
+  // contract as web). When that's present we filter the inbox to threads
+  // involving that address and pre-fill the compose dialog.
+  const leadEmailFilter = composeTo.trim().toLowerCase();
+
+  // Open the compose dialog automatically when the URL carries to/subject,
+  // matching the web Email page's deep-link contract.
+  useEffect(() => {
+    if (composeTo || composeSubject) {
+      setDraft((d) => ({
+        to: composeTo || d.to,
+        subject: composeSubject || d.subject,
+        body: d.body,
+      }));
+      setComposeOpen(true);
+    }
+  }, [composeTo, composeSubject]);
+
   const status = useQuery<GmailStatus>({
     queryKey: ["gmail", "status"],
     queryFn: () => customFetch<GmailStatus>("/api/gmail/status"),
@@ -110,14 +153,20 @@ export default function EmailScreen() {
     [list.data?.pages],
   );
   const q = search.trim().toLowerCase();
+  const leadFiltered = useMemo(() => {
+    if (!leadIdStr || !scoped || !leadEmailFilter) return allMessages;
+    return allMessages.filter((m) =>
+      m.from.toLowerCase().includes(leadEmailFilter),
+    );
+  }, [allMessages, leadIdStr, scoped, leadEmailFilter]);
   const messages = q
-    ? allMessages.filter(
+    ? leadFiltered.filter(
         (m) =>
           m.subject.toLowerCase().includes(q) ||
           m.from.toLowerCase().includes(q) ||
           m.snippet.toLowerCase().includes(q),
       )
-    : allMessages;
+    : leadFiltered;
 
   async function startConnect() {
     setConnecting(true);
@@ -205,7 +254,7 @@ export default function EmailScreen() {
       </TouchableOpacity>
       <View style={styles.headerCenter}>
         <Text style={[styles.headerTitle, { color: colors.foreground }]}>
-          Gmail
+          {leadIdStr && lead ? `Email · ${lead.name}` : "Gmail"}
         </Text>
         {status.data?.email ? (
           <Text style={[styles.headerSub, { color: colors.mutedForeground }]} numberOfLines={1}>
@@ -363,6 +412,35 @@ export default function EmailScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {Header}
+
+      {leadIdStr && lead ? (
+        <View
+          style={[
+            styles.leadBanner,
+            { backgroundColor: colors.primary + "14", borderBottomColor: colors.border },
+          ]}
+        >
+          <Ionicons name="person-circle-outline" size={16} color={colors.primary} />
+          <Text style={[styles.leadBannerText, { color: colors.foreground }]} numberOfLines={1}>
+            {scoped && leadEmailFilter
+              ? `Showing emails with ${lead.name}`
+              : leadEmailFilter
+                ? `Showing all emails`
+                : `Email context: ${lead.name}`}
+          </Text>
+          {leadEmailFilter ? (
+            <TouchableOpacity
+              onPress={() => setScoped((v) => !v)}
+              style={styles.leadBannerBtn}
+              testID="lead-scope-toggle"
+            >
+              <Text style={[styles.leadBannerBtnText, { color: colors.primary }]}>
+                {scoped ? "Show all" : "Filter to lead"}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ) : null}
 
       <View style={[styles.toolbar, { borderBottomColor: colors.border }]}>
         <View style={[styles.searchBox, { backgroundColor: colors.secondary }]}>
@@ -587,6 +665,17 @@ const styles = StyleSheet.create({
   headerCenter: { flex: 1, minWidth: 0 },
   headerTitle: { fontSize: 18, fontFamily: "Inter_700Bold" },
   headerSub: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  leadBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  leadBannerText: { flex: 1, fontSize: 12, fontFamily: "Inter_500Medium" },
+  leadBannerBtn: { paddingHorizontal: 8, paddingVertical: 4 },
+  leadBannerBtnText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
   bigIcon: {
     width: 64,
     height: 64,

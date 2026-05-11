@@ -58,3 +58,28 @@ export function setScriptPrimary(id: string, primary: boolean): Promise<CallScri
     body: JSON.stringify({ primary }),
   });
 }
+
+// Persist an explicit ordering of scripts within a single category. The
+// server requires every id passed to share the same category, mirroring
+// the web Scripts page contract.
+export function reorderScripts(ids: string[]): Promise<{ success: boolean }> {
+  return customFetch(`/api/scripts/reorder`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids }),
+  });
+}
+
+// Per-user ordering of the top-level category groups. Returned (and
+// accepted) as a string[] of category keys in the user's preferred order.
+export function getCategoryOrder(): Promise<string[]> {
+  return customFetch(`/api/scripts/category-order`);
+}
+
+export function setCategoryOrder(categories: string[]): Promise<{ success: boolean }> {
+  return customFetch(`/api/scripts/category-order`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ categories }),
+  });
+}
