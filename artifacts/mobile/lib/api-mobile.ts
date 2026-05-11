@@ -245,3 +245,102 @@ export async function requestUploadUrl(input: {
     body: JSON.stringify(input),
   });
 }
+
+// ─── Templates (with agentPhone / caller ID) ─────────────────────────────
+
+export type TemplatesPayload = {
+  agentPhone: string;
+  initialOutreach: string;
+  followUp: string;
+  appointmentReminder: string;
+  appointmentConfirmation: string;
+};
+
+export function fetchTemplatesPayload(): Promise<TemplatesPayload> {
+  return customFetch("/api/templates");
+}
+export function updateTemplatesPayload(
+  body: Partial<TemplatesPayload>,
+): Promise<TemplatesPayload> {
+  return customFetch("/api/templates", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+// ─── Recent activity (global feed) ───────────────────────────────────────
+
+export type RecentActivityType =
+  | "call"
+  | "sms"
+  | "email"
+  | "note"
+  | "appointment"
+  | "stage_change"
+  | string;
+
+export type RecentActivityItem = {
+  activityId: string;
+  leadId: string;
+  leadName: string;
+  type: RecentActivityType;
+  content: string;
+  outcome: string | null;
+  ownerId: string;
+  isMine: boolean;
+  createdAt: string;
+};
+
+export type RecentActivityResponse = {
+  items: RecentActivityItem[];
+};
+
+export function fetchRecentActivity(limit: number): Promise<RecentActivityResponse> {
+  const qs = new URLSearchParams({ limit: String(limit) });
+  return customFetch(`/api/dashboard/recent-activity?${qs.toString()}`);
+}
+
+// ─── Sales dashboard (with overrides per teammate) ───────────────────────
+
+export type OverrideEntry = {
+  sellerUserId: string;
+  sellerEmail: string;
+  teamId: string;
+  premium: number;
+  override: number;
+  overridePercent: number;
+  soldAt: string;
+  cancelledAt: string | null;
+  leadId: string;
+};
+
+export type SalesDashboard = {
+  period: "day" | "week" | "month" | "custom";
+  periodStart: string;
+  periodEnd: string;
+  soldCount: number;
+  cancelledCount: number;
+  soldPremium: number;
+  cancelledPremium: number;
+  netPremium: number;
+  commissionPercent: number;
+  yourCut: number;
+  overrideEarned: number;
+  overrideSold: number;
+  overrideCancelled: number;
+  overridesByTeammate: OverrideEntry[];
+};
+
+export function fetchSalesDashboard(params?: {
+  period?: "day" | "week" | "month";
+  start?: string;
+  end?: string;
+}): Promise<SalesDashboard> {
+  const qs = new URLSearchParams();
+  if (params?.period) qs.set("period", params.period);
+  if (params?.start) qs.set("start", params.start);
+  if (params?.end) qs.set("end", params.end);
+  const q = qs.toString();
+  return customFetch(`/api/dashboard/sales${q ? `?${q}` : ""}`);
+}

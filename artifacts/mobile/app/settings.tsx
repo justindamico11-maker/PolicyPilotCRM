@@ -1,11 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
-import {
-  getGetTemplatesQueryKey,
-  useGetTemplates,
-  useUpdateTemplates,
-} from "@workspace/api-client-react";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -28,7 +23,12 @@ import {
   updateMediaUrls,
   type UserProfile,
 } from "@/lib/api-users";
-import { requestUploadUrl } from "@/lib/api-mobile";
+import {
+  fetchTemplatesPayload,
+  requestUploadUrl,
+  updateTemplatesPayload,
+  type TemplatesPayload,
+} from "@/lib/api-mobile";
 
 const TEMPLATE_KEYS = [
   {
@@ -60,10 +60,14 @@ export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
 
-  const { data: saved, isLoading } = useGetTemplates({
-    query: { queryKey: getGetTemplatesQueryKey() },
+  const TEMPLATES_KEY = ["templates"] as const;
+  const { data: saved, isLoading } = useQuery<TemplatesPayload>({
+    queryKey: TEMPLATES_KEY,
+    queryFn: fetchTemplatesPayload,
   });
-  const updateMut = useUpdateTemplates();
+  const updateMut = useMutation({
+    mutationFn: (body: Partial<TemplatesPayload>) => updateTemplatesPayload(body),
+  });
   const { data: profile } = useQuery<UserProfile>({
     queryKey: ["me"],
     queryFn: fetchMyProfile,
@@ -91,7 +95,7 @@ export default function SettingsScreen() {
 
   useEffect(() => {
     if (!saved) return;
-    setAgentPhone(((saved as unknown as Record<string, unknown>).agentPhone as string) ?? "");
+    setAgentPhone(saved.agentPhone ?? "");
     setTemplates({
       initialOutreach: saved.initialOutreach,
       followUp: saved.followUp,
@@ -108,15 +112,10 @@ export default function SettingsScreen() {
 
   const save = () => {
     updateMut.mutate(
-      {
-        data: {
-          agentPhone,
-          ...templates,
-        } as never,
-      },
+      { agentPhone, ...templates },
       {
         onSuccess: () => {
-          qc.invalidateQueries({ queryKey: getGetTemplatesQueryKey() });
+          qc.invalidateQueries({ queryKey: TEMPLATES_KEY });
           setDirty(false);
           Alert.alert("Saved", "Your settings have been updated.");
         },
@@ -128,7 +127,7 @@ export default function SettingsScreen() {
 
   const reset = () => {
     if (!saved) return;
-    setAgentPhone(((saved as unknown as Record<string, unknown>).agentPhone as string) ?? "");
+    setAgentPhone(saved.agentPhone ?? "");
     setTemplates({
       initialOutreach: saved.initialOutreach,
       followUp: saved.followUp,
@@ -179,14 +178,14 @@ export default function SettingsScreen() {
         body: blob,
       });
       if (!put.ok) throw new Error(`Upload failed (${put.status})`);
-      mediaMut.mutate({ [field]: objectPath } as never);
+      mediaMut.mutate({ [field]: objectPath });
     } catch (e) {
       Alert.alert("Upload failed", (e as Error).message);
     }
   };
 
   const clearMedia = (field: "businessCardUrl" | "insuranceLicenseUrl") =>
-    mediaMut.mutate({ [field]: "" } as never);
+    mediaMut.mutate({ [field]: "" });
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -272,11 +271,11 @@ export default function SettingsScreen() {
           />
         </Section>
 
-        {/* Phone */}
+        {/* Caller ID / Bridge number */}
         <Section
-          title="Your Phone Number"
+          title="Caller ID Number"
           icon="call-outline"
-          subtitle="Twilio rings this number first then bridges you to the lead. Also used for appointment reminders."
+          subtitle="Twilio rings this number first then bridges you to the lead. This is also the number that shows on outbound caller ID and is used for appointment reminders."
         >
           <TextInput
             value={agentPhone}

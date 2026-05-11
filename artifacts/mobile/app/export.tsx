@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -8,6 +8,7 @@ import {
   Share,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -53,7 +54,77 @@ const ITEMS: Item[] = [
     icon: "stats-chart-outline",
     tint: "#10B981",
   },
+  {
+    key: "dashboard",
+    label: "Sales Dashboard",
+    description: "KPIs and per-lead breakdown for the selected window",
+    icon: "trending-up-outline",
+    tint: "#3B82F6",
+  },
 ];
+
+type WindowKey = "all" | "today" | "7d" | "30d" | "mtd" | "ytd" | "custom";
+
+const WINDOW_OPTIONS: { key: WindowKey; label: string }[] = [
+  { key: "all", label: "All time" },
+  { key: "today", label: "Today" },
+  { key: "7d", label: "Last 7 days" },
+  { key: "30d", label: "Last 30 days" },
+  { key: "mtd", label: "Month to date" },
+  { key: "ytd", label: "Year to date" },
+  { key: "custom", label: "Custom" },
+];
+
+function startOfDay(d: Date): Date {
+  const x = new Date(d);
+  x.setHours(0, 0, 0, 0);
+  return x;
+}
+
+function resolveWindow(
+  key: WindowKey,
+  customStart: string,
+  customEnd: string,
+): { start?: string; end?: string; label?: string } {
+  if (key === "all") return {};
+  const now = new Date();
+  const today = startOfDay(now);
+  if (key === "today") {
+    const end = new Date(today);
+    end.setDate(end.getDate() + 1);
+    return { start: today.toISOString(), end: end.toISOString(), label: "Today" };
+  }
+  if (key === "7d") {
+    const start = new Date(today);
+    start.setDate(start.getDate() - 6);
+    return { start: start.toISOString(), end: now.toISOString(), label: "Last 7 days" };
+  }
+  if (key === "30d") {
+    const start = new Date(today);
+    start.setDate(start.getDate() - 29);
+    return { start: start.toISOString(), end: now.toISOString(), label: "Last 30 days" };
+  }
+  if (key === "mtd") {
+    const start = new Date(today.getFullYear(), today.getMonth(), 1);
+    return { start: start.toISOString(), end: now.toISOString(), label: "Month to date" };
+  }
+  if (key === "ytd") {
+    const start = new Date(today.getFullYear(), 0, 1);
+    return { start: start.toISOString(), end: now.toISOString(), label: "Year to date" };
+  }
+  if (key === "custom") {
+    if (!customStart || !customEnd) return {};
+    const s = new Date(customStart);
+    const e = new Date(customEnd);
+    if (Number.isNaN(s.valueOf()) || Number.isNaN(e.valueOf())) return {};
+    return {
+      start: s.toISOString(),
+      end: e.toISOString(),
+      label: `${customStart} – ${customEnd}`,
+    };
+  }
+  return {};
+}
 
 function downloadOnWeb(filename: string, csv: string) {
   if (typeof document === "undefined") return;
@@ -72,11 +143,23 @@ export default function ExportScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState<ExportKey | null>(null);
+  const [windowKey, setWindowKey] = useState<WindowKey>("all");
+  const [customStart, setCustomStart] = useState("");
+  const [customEnd, setCustomEnd] = useState("");
+
+  const resolved = useMemo(
+    () => resolveWindow(windowKey, customStart, customEnd),
+    [windowKey, customStart, customEnd],
+  );
 
   const run = async (item: Item) => {
     setBusy(item.key);
     try {
-      const csv = await fetchExportCsv(item.key);
+      const csv = await fetchExportCsv(item.key, {
+        start: resolved.start,
+        end: resolved.end,
+        windowLabel: resolved.label,
+      });
       const ts = new Date().toISOString().slice(0, 10);
       const filename = `policypilot-${item.key}-${ts}.csv`;
 
@@ -112,6 +195,102 @@ export default function ExportScreen() {
             ? " The file will download to your device."
             : " The system share sheet will open so you can save the file or send it."}
         </Text>
+
+        {/* Window picker */}
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              borderRadius: colors.radius,
+              flexDirection: "column",
+              alignItems: "stretch",
+              gap: 10,
+            },
+          ]}
+        >
+          <Text style={[styles.label, { color: colors.foreground }]}>Date range</Text>
+          <View style={styles.chipsRow}>
+            {WINDOW_OPTIONS.map((opt) => {
+              const active = windowKey === opt.key;
+              return (
+                <TouchableOpacity
+                  key={opt.key}
+                  onPress={() => setWindowKey(opt.key)}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: active ? colors.primary : colors.secondary,
+                      borderRadius: colors.radius,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: active ? colors.primaryForeground : colors.foreground,
+                      fontSize: 12,
+                      fontFamily: active ? "Inter_700Bold" : "Inter_500Medium",
+                    }}
+                  >
+                    {opt.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {windowKey === "custom" && (
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={[styles.subLabel, { color: colors.mutedForeground }]}>
+                  Start (YYYY-MM-DD)
+                </Text>
+                <TextInput
+                  value={customStart}
+                  onChangeText={setCustomStart}
+                  placeholder="2026-01-01"
+                  placeholderTextColor={colors.mutedForeground}
+                  autoCapitalize="none"
+                  style={[
+                    styles.input,
+                    {
+                      color: colors.foreground,
+                      backgroundColor: colors.secondary,
+                      borderRadius: colors.radius,
+                    },
+                  ]}
+                />
+              </View>
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={[styles.subLabel, { color: colors.mutedForeground }]}>
+                  End (YYYY-MM-DD)
+                </Text>
+                <TextInput
+                  value={customEnd}
+                  onChangeText={setCustomEnd}
+                  placeholder="2026-12-31"
+                  placeholderTextColor={colors.mutedForeground}
+                  autoCapitalize="none"
+                  style={[
+                    styles.input,
+                    {
+                      color: colors.foreground,
+                      backgroundColor: colors.secondary,
+                      borderRadius: colors.radius,
+                    },
+                  ]}
+                />
+              </View>
+            </View>
+          )}
+
+          <Text style={[styles.subLabel, { color: colors.mutedForeground }]}>
+            {resolved.label
+              ? `Window: ${resolved.label}`
+              : "No window — exports include all available rows. The Sales Dashboard export honors the selected window."}
+          </Text>
+        </View>
 
         {ITEMS.map((item) => (
           <View
@@ -186,7 +365,16 @@ const styles = StyleSheet.create({
   },
   icon: { width: 38, height: 38, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   label: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  subLabel: { fontSize: 11, fontFamily: "Inter_500Medium" },
   desc: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
+  chipsRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  chip: { paddingHorizontal: 10, paddingVertical: 6 },
+  input: {
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+  },
   btn: {
     flexDirection: "row",
     alignItems: "center",

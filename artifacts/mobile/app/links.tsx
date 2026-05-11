@@ -11,6 +11,7 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -120,6 +121,40 @@ export default function LinksScreen() {
       }
     } catch (e) {
       Alert.alert("Could not open link", (e as Error).message);
+    }
+  };
+
+  const copy = async (l: SavedLink) => {
+    try {
+      if (Platform.OS === "web" && typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(l.url);
+        Alert.alert("Copied", `${l.title} URL copied to your clipboard.`);
+        return;
+      }
+      // Native: open the share sheet with the URL so the user can pick "Copy".
+      await Share.share({ message: l.url, title: l.title });
+    } catch (e) {
+      Alert.alert("Could not copy", (e as Error).message);
+    }
+  };
+
+  const share = async (l: SavedLink) => {
+    try {
+      if (Platform.OS === "web" && typeof navigator !== "undefined" && "share" in navigator) {
+        await (navigator as Navigator & {
+          share: (data: { title?: string; url?: string; text?: string }) => Promise<void>;
+        }).share({ title: l.title, url: l.url, text: l.description || l.title });
+        return;
+      }
+      await Share.share({
+        title: l.title,
+        message: l.description ? `${l.title}\n${l.url}\n${l.description}` : `${l.title}\n${l.url}`,
+        url: l.url,
+      });
+    } catch (e) {
+      // User-cancelled share throws on some platforms — swallow silently.
+      if ((e as Error).message?.toLowerCase().includes("cancel")) return;
+      Alert.alert("Could not share", (e as Error).message);
     }
   };
 
@@ -245,8 +280,23 @@ export default function LinksScreen() {
             </TouchableOpacity>
             <View style={styles.linkActions}>
               <TouchableOpacity
+                onPress={() => copy(l)}
+                style={[styles.iconBtn, { backgroundColor: colors.secondary }]}
+                accessibilityLabel="Copy link"
+              >
+                <Ionicons name="copy-outline" size={14} color={colors.foreground} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => share(l)}
+                style={[styles.iconBtn, { backgroundColor: colors.secondary }]}
+                accessibilityLabel="Share link"
+              >
+                <Ionicons name="share-outline" size={14} color={colors.foreground} />
+              </TouchableOpacity>
+              <TouchableOpacity
                 onPress={() => openEdit(l)}
                 style={[styles.iconBtn, { backgroundColor: colors.secondary }]}
+                accessibilityLabel="Edit link"
               >
                 <Ionicons name="create-outline" size={14} color={colors.foreground} />
               </TouchableOpacity>
@@ -262,6 +312,7 @@ export default function LinksScreen() {
                   ])
                 }
                 style={[styles.iconBtn, { backgroundColor: "#EF444422" }]}
+                accessibilityLabel="Delete link"
               >
                 <Ionicons name="trash-outline" size={14} color="#EF4444" />
               </TouchableOpacity>

@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { router } from "expo-router";
 import React, { useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -22,10 +23,13 @@ import {
   createTeam,
   declineInvitation,
   deleteTeam,
+  fetchSalesDashboard,
   fetchTeamData,
   inviteTeamMember,
   removeTeamMember,
   updateTeam,
+  type OverrideEntry,
+  type SalesDashboard,
   type TeamData,
 } from "@/lib/api-mobile";
 
@@ -38,6 +42,61 @@ export default function TeamScreen() {
     queryKey: ["teams"],
     queryFn: fetchTeamData,
   });
+
+  const [perfPeriod, setPerfPeriod] = useState<"day" | "week" | "month">("week");
+  const perfQ = useQuery<SalesDashboard>({
+    queryKey: ["dashboard", "sales", perfPeriod],
+    queryFn: () => fetchSalesDashboard({ period: perfPeriod }),
+  });
+  const [drillFor, setDrillFor] = useState<string | null>(null); // sellerUserId
+
+  const teammateRollup = useMemo(() => {
+    const entries = perfQ.data?.overridesByTeammate ?? [];
+    const map = new Map<
+      string,
+      {
+        sellerUserId: string;
+        sellerEmail: string;
+        soldCount: number;
+        cancelledCount: number;
+        soldPremium: number;
+        cancelledPremium: number;
+        overrideEarned: number;
+        rows: OverrideEntry[];
+      }
+    >();
+    for (const e of entries) {
+      const existing = map.get(e.sellerUserId) ?? {
+        sellerUserId: e.sellerUserId,
+        sellerEmail: e.sellerEmail,
+        soldCount: 0,
+        cancelledCount: 0,
+        soldPremium: 0,
+        cancelledPremium: 0,
+        overrideEarned: 0,
+        rows: [] as OverrideEntry[],
+      };
+      if (e.cancelledAt) {
+        existing.cancelledCount += 1;
+        existing.cancelledPremium += e.premium;
+        existing.overrideEarned -= e.override;
+      } else {
+        existing.soldCount += 1;
+        existing.soldPremium += e.premium;
+        existing.overrideEarned += e.override;
+      }
+      existing.rows.push(e);
+      map.set(e.sellerUserId, existing);
+    }
+    return Array.from(map.values()).sort(
+      (a, b) => b.overrideEarned - a.overrideEarned,
+    );
+  }, [perfQ.data]);
+
+  const drillEntry = useMemo(
+    () => teammateRollup.find((t) => t.sellerUserId === drillFor) ?? null,
+    [teammateRollup, drillFor],
+  );
 
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
@@ -198,6 +257,117 @@ export default function TeamScreen() {
             ))}
           </View>
         )}
+
+        {/* Team Performance KPIs */}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius },
+          ]}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
+              Team Performance
+            </Text>
+            <View
+              style={[
+                styles.periodTabs,
+                { backgroundColor: colors.secondary, borderRadius: colors.radius },
+              ]}
+            >
+              {(["day", "week", "month"] as const).map((p) => {
+                const active = perfPeriod === p;
+                return (
+                  <TouchableOpacity
+                    key={p}
+                    onPress={() => setPerfPeriod(p)}
+                    style={[
+                      styles.periodTabBtn,
+                      active && { backgroundColor: colors.background, borderRadius: colors.radius - 2 },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        color: active ? colors.foreground : colors.mutedForeground,
+                        fontSize: 11,
+                        fontFamily: active ? "Inter_700Bold" : "Inter_500Medium",
+                      }}
+                    >
+                      {p === "day" ? "Day" : p === "week" ? "Week" : "Month"}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+
+          {perfQ.isLoading ? (
+            <View style={{ padding: 16, alignItems: "center" }}>
+              <ActivityIndicator color={colors.primary} />
+            </View>
+          ) : (
+            <>
+              <View style={styles.kpiGrid}>
+                <KpiCell
+                  label="My sold"
+                  value={String(perfQ.data?.soldCount ?? 0)}
+                  sub={fmtMoney0(perfQ.data?.soldPremium ?? 0)}
+                  colors={colors}
+                />
+                <KpiCell
+                  label="My cut"
+                  value={fmtMoney0(perfQ.data?.yourCut ?? 0)}
+                  sub={`${(perfQ.data?.commissionPercent ?? 0).toFixed(1)}%`}
+                  colors={colors}
+                />
+                <KpiCell
+                  label="Override earned"
+                  value={fmtMoney0(perfQ.data?.overrideEarned ?? 0)}
+                  sub={`${teammateRollup.length} ${teammateRollup.length === 1 ? "teammate" : "teammates"}`}
+                  colors={colors}
+                />
+              </View>
+
+              {teammateRollup.length === 0 ? (
+                <Text style={[styles.empty, { color: colors.mutedForeground }]}>
+                  No teammate sales in this window yet.
+                </Text>
+              ) : (
+                teammateRollup.map((t) => (
+                  <TouchableOpacity
+                    key={t.sellerUserId}
+                    onPress={() => setDrillFor(t.sellerUserId)}
+                    style={[
+                      styles.teammateRow,
+                      { borderTopColor: colors.border },
+                    ]}
+                  >
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text
+                        style={[styles.memberEmail, { color: colors.foreground }]}
+                        numberOfLines={1}
+                      >
+                        {t.sellerEmail || "Teammate"}
+                      </Text>
+                      <Text style={[styles.memberRole, { color: colors.mutedForeground }]}>
+                        {t.soldCount} sold · {t.cancelledCount} cancelled ·{" "}
+                        {fmtMoney0(t.soldPremium - t.cancelledPremium)} net premium
+                      </Text>
+                    </View>
+                    <View style={{ alignItems: "flex-end" }}>
+                      <Text style={[styles.teamName, { color: colors.primary, fontSize: 14 }]}>
+                        {fmtMoney0(t.overrideEarned)}
+                      </Text>
+                      <Text style={[styles.memberRole, { color: colors.mutedForeground }]}>
+                        Tap to view leads
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                ))
+              )}
+            </>
+          )}
+        </View>
 
         <View style={styles.headerRow}>
           <Text style={[styles.h1, { color: colors.foreground }]}>Your Teams</Text>
@@ -390,6 +560,143 @@ export default function TeamScreen() {
           keyboardType="decimal-pad"
         />
       </Sheet>
+
+      {/* Teammate drill-in */}
+      {drillEntry && (
+        <Pressable style={fieldStyles.backdrop} onPress={() => setDrillFor(null)}>
+          <Pressable
+            onPress={(e) => e.stopPropagation()}
+            style={[
+              fieldStyles.sheet,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                borderRadius: colors.radius,
+                maxHeight: "85%",
+              },
+            ]}
+          >
+            <Text style={[fieldStyles.title, { color: colors.foreground }]}>
+              {drillEntry.sellerEmail || "Teammate"}
+            </Text>
+            <Text style={{ color: colors.mutedForeground, fontSize: 12, fontFamily: "Inter_400Regular" }}>
+              {drillEntry.soldCount} sold · {drillEntry.cancelledCount} cancelled ·{" "}
+              {fmtMoney0(drillEntry.overrideEarned)} override
+            </Text>
+            <ScrollView style={{ maxHeight: 360 }} contentContainerStyle={{ gap: 8 }}>
+              {drillEntry.rows.map((r, idx) => (
+                <TouchableOpacity
+                  key={`${r.leadId}-${idx}`}
+                  onPress={() => {
+                    setDrillFor(null);
+                    router.push(`/lead/${r.leadId}`);
+                  }}
+                  style={[
+                    styles.drillRow,
+                    {
+                      backgroundColor: colors.secondary,
+                      borderRadius: colors.radius,
+                    },
+                  ]}
+                >
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text
+                      style={{ color: colors.foreground, fontSize: 13, fontFamily: "Inter_600SemiBold" }}
+                      numberOfLines={1}
+                    >
+                      Lead {r.leadId.slice(0, 8)}
+                    </Text>
+                    <Text
+                      style={{
+                        color: colors.mutedForeground,
+                        fontSize: 11,
+                        fontFamily: "Inter_400Regular",
+                        marginTop: 2,
+                      }}
+                    >
+                      {r.cancelledAt ? "Cancelled" : "Sold"} ·{" "}
+                      {new Date(r.cancelledAt ?? r.soldAt).toLocaleDateString(undefined, {
+                        month: "short",
+                        day: "numeric",
+                      })}
+                      {" · "}
+                      {fmtMoney0(r.premium)} premium
+                    </Text>
+                  </View>
+                  <Text
+                    style={{
+                      color: r.cancelledAt ? "#EF4444" : colors.primary,
+                      fontSize: 13,
+                      fontFamily: "Inter_700Bold",
+                    }}
+                  >
+                    {r.cancelledAt ? "-" : "+"}
+                    {fmtMoney0(r.override)}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+            <View style={fieldStyles.actions}>
+              <TouchableOpacity
+                onPress={() => setDrillFor(null)}
+                style={[
+                  fieldStyles.btn,
+                  { backgroundColor: colors.secondary, borderRadius: colors.radius },
+                ]}
+              >
+                <Text style={[fieldStyles.btnText, { color: colors.foreground }]}>Close</Text>
+              </TouchableOpacity>
+            </View>
+          </Pressable>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+function fmtMoney0(n: number): string {
+  return n.toLocaleString(undefined, {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0,
+  });
+}
+
+function KpiCell({
+  label,
+  value,
+  sub,
+  colors,
+}: {
+  label: string;
+  value: string;
+  sub: string;
+  colors: ReturnType<typeof useColors>;
+}) {
+  return (
+    <View
+      style={[
+        styles.kpiCell,
+        { backgroundColor: colors.secondary, borderRadius: colors.radius },
+      ]}
+    >
+      <Text
+        style={{
+          color: colors.mutedForeground,
+          fontSize: 10,
+          fontFamily: "Inter_500Medium",
+          textTransform: "uppercase",
+          letterSpacing: 0.5,
+        }}
+      >
+        {label}
+      </Text>
+      <Text style={{ color: colors.foreground, fontSize: 16, fontFamily: "Inter_700Bold" }}>
+        {value}
+      </Text>
+      <Text style={{ color: colors.mutedForeground, fontSize: 11, fontFamily: "Inter_400Regular" }}>
+        {sub}
+      </Text>
     </View>
   );
 }
@@ -557,6 +864,23 @@ const styles = StyleSheet.create({
   },
   memberEmail: { fontSize: 13, fontFamily: "Inter_500Medium" },
   memberRole: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 1 },
+  periodTabs: { flexDirection: "row", padding: 2 },
+  periodTabBtn: { paddingHorizontal: 10, paddingVertical: 6, alignItems: "center" },
+  kpiGrid: { flexDirection: "row", gap: 8, marginTop: 4 },
+  kpiCell: { flex: 1, padding: 10, gap: 2 },
+  teammateRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  drillRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 10,
+  },
 });
 
 const fieldStyles = StyleSheet.create({
