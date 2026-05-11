@@ -1,7 +1,3 @@
-// Mobile follow-up tasks panel: list, check off, add manual tasks.
-// Hits the same /api/leads/:id/tasks endpoints the web uses, so any
-// task added here shows up on the web dashboard immediately.
-
 import React, { useState } from "react";
 import {
   ActivityIndicator,

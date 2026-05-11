@@ -1,8 +1,3 @@
-// Mobile notes feed with @mention autocomplete. Mirrors the web's
-// MentionTextarea + LeadNotesList: type "@" to trigger a teammate
-// search popover, pick a name to insert the @display-name token, and
-// submit. Mentioned users get an in-app notification on the server.
-
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,

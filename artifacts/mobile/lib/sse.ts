@@ -1,9 +1,3 @@
-// Minimal SSE (Server-Sent Events) reader that works on both Expo Web
-// (native EventSource) and React Native (fetch streaming). We only need
-// the message-event payload for the Live Call Coach, so this trims to
-// the bare minimum: connect, parse "data:" lines, fire onMessage, and
-// expose close().
-
 import { Platform } from "react-native";
 import { authHeaders } from "./authToken";
 
@@ -22,10 +16,6 @@ type SseHandlers = {
   onError?: () => void;
 };
 
-/** Connect to a server-sent events endpoint and dispatch each message
- *  to onMessage. Web uses the browser's native EventSource (auto-
- *  reconnect, cookie auth). Native falls back to fetch() with manual
- *  chunk parsing — good enough for the Live Call Coach stream. */
 export function openSse(path: string, handlers: SseHandlers): SseHandle {
   const url = path.startsWith("http") ? path : `${getApiBase()}${path}`;
 

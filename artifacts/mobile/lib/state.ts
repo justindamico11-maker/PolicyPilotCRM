@@ -1,7 +1,3 @@
-// Shared US state extraction + lead helpers used by Pipeline filters
-// and the Lead Detail header. Mirrors artifacts/web/src/pages/Pipeline.tsx
-// so mobile and web extract identical results from the same address strings.
-
 export const US_STATES: Record<string, string> = {
   AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California",
   CO: "Colorado", CT: "Connecticut", DE: "Delaware", DC: "District of Columbia",
@@ -21,8 +17,6 @@ const STATE_NAME_TO_ABBR: Record<string, string> = Object.fromEntries(
   Object.entries(US_STATES).map(([abbr, name]) => [name.toLowerCase(), abbr])
 );
 
-/** Walk the address from the tail forward — that's where the importer
- *  appends the state. Match both abbreviation ("MI") and full name. */
 export function extractState(address: string | null | undefined): string {
   if (!address) return "";
   const parts = address.split(",").map((p) => p.trim()).filter(Boolean);

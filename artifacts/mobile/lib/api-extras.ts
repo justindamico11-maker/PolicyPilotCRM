@@ -1,10 +1,4 @@
-// Mobile API helpers for resources the generated client doesn't cover yet:
-// notes (with @mentions), follow-up tasks, insurance policies, user search.
-// Thin wrappers around customFetch so React Query stays in charge of caching.
-
 import { customFetch } from "@workspace/api-client-react";
-
-// ─── Users (for @mention search) ─────────────────────────────────────────
 
 export type UserMatch = {
   id: string;
@@ -18,8 +12,6 @@ export function searchUsers(q: string): Promise<UserMatch[]> {
   const params = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
   return customFetch(`/api/users/search${params}`);
 }
-
-// ─── Notes ───────────────────────────────────────────────────────────────
 
 export type NoteMention = { userId: string; displayName: string };
 export type LeadNote = {
@@ -119,6 +111,8 @@ export type InsurancePolicy = {
   leadId: string;
   companyName: string;
   policyType: string;
+  policyNumber: string;
+  policyStatus: string;
   monthlyPayment: string;
   annualPremium: string;
   dateIssued: string;
@@ -129,6 +123,8 @@ export type InsurancePolicy = {
 export type InsurancePolicyDraft = {
   companyName: string;
   policyType: string;
+  policyNumber: string;
+  policyStatus: string;
   monthlyPayment: string;
   annualPremium: string;
   dateIssued: string;

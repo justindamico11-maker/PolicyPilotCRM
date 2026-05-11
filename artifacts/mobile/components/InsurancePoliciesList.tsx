@@ -1,7 +1,3 @@
-// Mobile multi-policy editor — mirrors the web's InsurancePoliciesList:
-// list current carriers, add a policy, edit in place, remove.
-// Backed by /api/leads/:id/insurance-policies (same as web).
-
 import React, { useState } from "react";
 import {
   ActivityIndicator,
@@ -38,9 +34,19 @@ const POLICY_TYPES = [
   "Other",
 ];
 
+const POLICY_STATUSES: { value: string; label: string; color: string }[] = [
+  { value: "issued_paid", label: "Issued / Paid", color: "#10B981" },
+  { value: "approved", label: "Approved", color: "#06B6D4" },
+  { value: "underwriting", label: "Underwriting", color: "#F59E0B" },
+  { value: "denied", label: "Denied", color: "#EF4444" },
+  { value: "cancelled", label: "Cancelled", color: "#6B7280" },
+];
+
 const EMPTY: InsurancePolicyDraft = {
   companyName: "",
   policyType: "",
+  policyNumber: "",
+  policyStatus: "",
   monthlyPayment: "",
   annualPremium: "",
   dateIssued: "",
@@ -125,6 +131,51 @@ function PolicyForm({
             ))}
           </View>
         )}
+      </View>
+
+      <View style={styles.field}>
+        <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Policy Number</Text>
+        <TextInput
+          value={values.policyNumber}
+          onChangeText={(v) => onChange("policyNumber", v)}
+          placeholder="e.g., POL-12345678"
+          placeholderTextColor={colors.mutedForeground}
+          autoCapitalize="characters"
+          style={[styles.input, { color: colors.foreground, backgroundColor: colors.secondary, borderRadius: colors.radius / 2 }]}
+        />
+      </View>
+
+      <View style={styles.field}>
+        <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Policy Status</Text>
+        <View style={styles.statusChips}>
+          {POLICY_STATUSES.map((s) => {
+            const active = values.policyStatus === s.value;
+            return (
+              <TouchableOpacity
+                key={s.value}
+                onPress={() => onChange("policyStatus", active ? "" : s.value)}
+                style={[
+                  styles.statusChip,
+                  {
+                    backgroundColor: active ? s.color : s.color + "1A",
+                    borderColor: s.color,
+                    borderRadius: colors.radius / 2,
+                  },
+                ]}
+                testID={`policy-status-${s.value}`}
+              >
+                <Text
+                  style={[
+                    styles.statusChipText,
+                    { color: active ? "#fff" : s.color },
+                  ]}
+                >
+                  {s.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
       </View>
 
       <View style={styles.fieldRow}>
@@ -248,6 +299,8 @@ export default function InsurancePoliciesList({ leadId }: { leadId: string }) {
     setEditDraft({
       companyName: p.companyName,
       policyType: p.policyType,
+      policyNumber: p.policyNumber,
+      policyStatus: p.policyStatus,
       monthlyPayment: p.monthlyPayment,
       annualPremium: p.annualPremium,
       dateIssued: p.dateIssued,
@@ -298,12 +351,30 @@ export default function InsurancePoliciesList({ leadId }: { leadId: string }) {
             >
               <View style={styles.cardTop}>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.cardTitle, { color: colors.foreground }]} numberOfLines={1}>
-                    {p.companyName || "Unnamed carrier"}
-                  </Text>
+                  <View style={styles.titleRow}>
+                    <Text style={[styles.cardTitle, { color: colors.foreground }]} numberOfLines={1}>
+                      {p.companyName || "Unnamed carrier"}
+                    </Text>
+                    {!!p.policyStatus && (() => {
+                      const def = POLICY_STATUSES.find((s) => s.value === p.policyStatus);
+                      const color = def?.color ?? colors.primary;
+                      return (
+                        <View style={[styles.statusBadge, { backgroundColor: color + "22" }]}>
+                          <Text style={[styles.statusBadgeText, { color }]}>
+                            {def?.label ?? p.policyStatus}
+                          </Text>
+                        </View>
+                      );
+                    })()}
+                  </View>
                   {!!p.policyType && (
                     <Text style={[styles.cardSub, { color: colors.mutedForeground }]}>
                       {p.policyType}
+                    </Text>
+                  )}
+                  {!!p.policyNumber && (
+                    <Text style={[styles.cardSub, { color: colors.mutedForeground }]}>
+                      Policy #{p.policyNumber}
                     </Text>
                   )}
                 </View>
@@ -395,6 +466,16 @@ const styles = StyleSheet.create({
   empty: { fontSize: 13, fontFamily: "Inter_400Regular", paddingVertical: 8 },
   card: { borderWidth: 1, padding: 10, gap: 8 },
   cardTop: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
+  statusBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10 },
+  statusBadgeText: { fontSize: 10, fontFamily: "Inter_600SemiBold" },
+  statusChips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  statusChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderWidth: 1,
+  },
+  statusChipText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
   cardTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   cardSub: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
   cardActions: { flexDirection: "row", gap: 4 },

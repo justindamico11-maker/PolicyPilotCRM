@@ -1,8 +1,3 @@
-// Mobile mirror of the web's LiveCallCoach modal: subscribes to the
-// /api/calls/:id/stream SSE feed and renders the running transcript +
-// AI suggestions side-by-side. Works on Expo Web (native EventSource)
-// and React Native (fetch streaming via lib/sse.ts).
-
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,

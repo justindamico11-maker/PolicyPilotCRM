@@ -36,21 +36,12 @@ import {
   useCreateAppointment,
   customFetch,
 } from "@workspace/api-client-react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import LiveCallCoachModal from "@/components/LiveCallCoachModal";
 import LeadFollowUpTasks from "@/components/LeadFollowUpTasks";
-import LeadNotesFeed from "@/components/LeadNotesFeed";
+import LeadActivityFeed from "@/components/LeadActivityFeed";
 import InsurancePoliciesList from "@/components/InsurancePoliciesList";
 import { startCoachedCall } from "@/lib/api-extras";
-
-type ActivityEntry = {
-  id: number;
-  type: "call_out" | "call_in" | "sms_out" | "sms_in";
-  content: string | null;
-  fromPhone: string | null;
-  success: boolean;
-  createdAt: string;
-};
 
 type IoniconsName = ComponentProps<typeof Ionicons>["name"];
 
@@ -115,13 +106,6 @@ export default function LeadDetailScreen() {
 
   const [notes, setNotes] = useState(lead?.notes ?? "");
   const [stageModal, setStageModal] = useState(false);
-
-  const { data: serverActivity = [] } = useQuery<ActivityEntry[]>({
-    queryKey: ["lead-activity", id],
-    queryFn: () => customFetch(`/api/leads/${id}/activity`),
-    enabled: !!id,
-    refetchInterval: 30_000,
-  });
   const [apptModal, setApptModal] = useState(false);
   const [apptDate, setApptDate] = useState("");
   const [apptTime, setApptTime] = useState("");
@@ -140,10 +124,6 @@ export default function LeadDetailScreen() {
   const createApptMutation = useCreateAppointment();
   const qc = useQueryClient();
 
-  // Read-only access to the richer fields the API may have synced down
-  // onto a Lead (status, premium, application date). Mobile's local
-  // type doesn't track them yet, so soft-cast at the read site to stay
-  // scoped to this PR.
   type LeadServerExtras = {
     status?: string | null;
     annualPremiumCents?: number | null;
@@ -151,10 +131,6 @@ export default function LeadDetailScreen() {
   };
   const serverLead = lead as (typeof lead) & LeadServerExtras;
 
-  // Local mirror of the server-side `status` field. The mobile
-  // LeadsContext doesn't track status yet, so we read the initial
-  // value from whatever the API hydrated onto the lead and keep our
-  // own copy in sync as the user toggles pills.
   const [serverStatus, setServerStatus] = useState<string | null>(
     (serverLead.status ?? null) as string | null,
   );
@@ -195,8 +171,6 @@ export default function LeadDetailScreen() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: next }),
       });
-      // Reflect the new status locally so the pills update right away
-      // (LeadsContext doesn't track status yet, so we own this state).
       setServerStatus(next);
       qc.invalidateQueries({ queryKey: ["lead-activity", lead.id] });
     } catch (e) {
@@ -596,104 +570,7 @@ export default function LeadDetailScreen() {
           </View>
         )}
 
-        {/* Activity History */}
-        {serverActivity.length > 0 && (
-          <View style={[styles.section, { borderRadius: colors.radius }]}>
-            <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>ACTIVITY HISTORY</Text>
-            {serverActivity.map((entry) => {
-              const isInbound = entry.type === "call_in" || entry.type === "sms_in";
-              const isCall = entry.type === "call_out" || entry.type === "call_in";
-              const isSms = entry.type === "sms_in" || entry.type === "sms_out";
-
-              if (isSms && entry.content) {
-                const isOut = entry.type === "sms_out";
-                const timeStr = new Date(entry.createdAt).toLocaleString([], {
-                  month: "short",
-                  day: "numeric",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                });
-                return (
-                  <View
-                    key={entry.id}
-                    style={[styles.bubbleRow, { alignItems: isOut ? "flex-end" : "flex-start" }]}
-                  >
-                    <View
-                      style={[
-                        styles.bubble,
-                        isOut
-                          ? { backgroundColor: "#007AFF", borderBottomRightRadius: 6 }
-                          : { backgroundColor: "#E9E9EB", borderBottomLeftRadius: 6 },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.bubbleText,
-                          { color: isOut ? "#FFFFFF" : "#000000" },
-                        ]}
-                      >
-                        {entry.content}
-                      </Text>
-                    </View>
-                    <Text style={[styles.bubbleMeta, { color: colors.mutedForeground }]}>
-                      {isOut ? "Sent" : "Received"} · {timeStr}
-                      {!entry.success ? (
-                        <Text style={{ color: colors.destructive }}> (failed)</Text>
-                      ) : null}
-                    </Text>
-                  </View>
-                );
-              }
-
-              const label =
-                entry.type === "call_out" ? "Call initiated" :
-                entry.type === "call_in" ? "Called back!" :
-                entry.type === "sms_out" ? "SMS sent" : "Replied via SMS";
-              const iconName: IoniconsName =
-                entry.type === "call_in" ? "call-outline" :
-                entry.type === "call_out" ? "call-outline" :
-                "chatbubble-outline";
-              const iconColor = isInbound ? "#10B981" : isCall ? colors.primary : colors.accent;
-              const bgColor = isInbound ? "#10B98120" : isCall ? colors.primary + "20" : colors.accent + "20";
-              return (
-                <View
-                  key={entry.id}
-                  style={[
-                    styles.historyItem,
-                    { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius },
-                  ]}
-                >
-                  <View style={[styles.historyIcon, { backgroundColor: bgColor }]}>
-                    <Ionicons name={iconName} size={14} color={iconColor} />
-                  </View>
-                  <View style={styles.historyBody}>
-                    <Text style={[styles.historyTitle, { color: isInbound ? "#10B981" : colors.foreground }]}>
-                      {label}
-                      {!entry.success && (
-                        <Text style={{ color: colors.destructive }}> (failed)</Text>
-                      )}
-                    </Text>
-                    {entry.content ? (
-                      <Text style={[styles.historyTime, { color: colors.mutedForeground }]} numberOfLines={1}>
-                        "{entry.content}"
-                      </Text>
-                    ) : null}
-                    <Text style={[styles.historyTime, { color: colors.mutedForeground }]}>
-                      {new Date(entry.createdAt).toLocaleString([], {
-                        month: "short",
-                        day: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </Text>
-                  </View>
-                </View>
-              );
-            })}
-          </View>
-        )}
-
-        {/* Quick scratch notes — local-only, persists offline */}
+        {/* Local quick notes (offline-friendly single field) */}
         <View style={[styles.notesCard, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius }]}>
           <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>QUICK NOTES</Text>
           <TextInput
@@ -708,10 +585,10 @@ export default function LeadDetailScreen() {
           />
         </View>
 
-        {/* Team notes feed with @mention autocomplete (synced) */}
-        <LeadNotesFeed leadId={lead.id} />
+        {/* Unified chronological activity feed (calls, texts, status,
+            stage, notes, mentions) grouped by day */}
+        <LeadActivityFeed leadId={lead.id} />
 
-        {/* Follow-up tasks checklist */}
         <LeadFollowUpTasks leadId={lead.id} />
 
         {/* Insurance policies (multi-policy editor) */}
@@ -1037,40 +914,6 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   apptText: { fontSize: 13, fontFamily: "Inter_400Regular" },
-  historyItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    borderWidth: 1,
-    padding: 10,
-  },
-  historyIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  historyBody: { flex: 1, gap: 2 },
-  historyTitle: { fontSize: 13, fontFamily: "Inter_500Medium" },
-  historyTime: { fontSize: 11, fontFamily: "Inter_400Regular" },
-  bubbleRow: { gap: 4, marginVertical: 2 },
-  bubble: {
-    maxWidth: "78%",
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 18,
-  },
-  bubbleText: {
-    fontSize: 15,
-    fontFamily: "Inter_400Regular",
-    lineHeight: 20,
-  },
-  bubbleMeta: {
-    fontSize: 11,
-    fontFamily: "Inter_400Regular",
-    paddingHorizontal: 4,
-  },
   notesCard: { borderWidth: 1, padding: 14, gap: 10 },
   notesInput: {
     fontSize: 14,

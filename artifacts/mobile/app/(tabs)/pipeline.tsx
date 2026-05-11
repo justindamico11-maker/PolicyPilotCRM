@@ -1,10 +1,3 @@
-// Pipeline screen — full feature parity with the web's /pipeline page:
-//   • Stage tab strip (counts per stage) + search
-//   • State filter + sort (Name / Premium / App Date / Created)
-//   • Multi-select mode → bulk Delete and bulk SMS (template chooser)
-// Mirrors artifacts/web/src/pages/Pipeline.tsx so any agent who uses
-// both surfaces sees the same data and the same affordances.
-
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
