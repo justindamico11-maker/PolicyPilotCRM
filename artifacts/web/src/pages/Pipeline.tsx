@@ -416,7 +416,13 @@ export default function Pipeline() {
               )}
             </>
           )}
-          <Button variant="outline" size="sm" onClick={() => setImportOpen(true)} data-tour="import-leads">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setImportOpen(true)}
+            data-tour="import-leads"
+            className="bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-200 border border-blue-300 dark:border-blue-700 transition-colors hover:bg-blue-300 hover:text-blue-900 hover:border-blue-500 dark:hover:bg-blue-700 dark:hover:text-white dark:hover:border-blue-400"
+          >
             <Upload className="w-4 h-4 mr-2" />
             Upload Leads
           </Button>
