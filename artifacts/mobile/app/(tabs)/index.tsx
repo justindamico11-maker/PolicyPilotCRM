@@ -148,7 +148,7 @@ export default function DashboardScreen() {
         </View>
         <View style={styles.tilesRow}>
           <Tile
-            label="Net Premium"
+            label="Annual Premium"
             value={fmtMoney(sales?.netPremium ?? 0)}
             tone={colors.primary}
             colors={colors}

@@ -36,7 +36,7 @@ const TILE_META: Record<
     statusFilter: "cancelled",
   },
   net: {
-    title: "Net Premium",
+    title: "Annual Premium",
     description: "Sold premium minus cancellations.",
     statusFilter: "all",
   },
@@ -73,7 +73,7 @@ export default function SalesBreakdown() {
       : key === "cancelled"
       ? `${data?.cancelledCount ?? 0} cancelled · ${fmtMoney(data?.cancelledPremium ?? 0)}`
       : key === "net"
-      ? `${fmtMoney(data?.netPremium ?? 0)} net premium`
+      ? `${fmtMoney(data?.netPremium ?? 0)} annual premium`
       : `${fmtMoney(data?.yourCut ?? 0)} at ${data?.commissionPercent ?? 0}%`;
 
   return (

@@ -157,7 +157,7 @@ export default function HistoryScreen() {
           sub={fmtMoney(r.cancelledPremium)}
           colors={colors}
         />
-        <Stat label="Net Premium" value={fmtMoney(r.netPremium)} sub="" colors={colors} />
+        <Stat label="Annual Premium" value={fmtMoney(r.netPremium)} sub="" colors={colors} />
       </View>
     </View>
   );
@@ -428,7 +428,7 @@ export default function HistoryScreen() {
             ]}
           >
             <Text style={[styles.intro, { color: colors.mutedForeground }]}>
-              "Your Cut" is calculated from net premium at your commission rate.
+              "Your Cut" is calculated from annual premium at your commission rate.
             </Text>
             <Text style={[styles.commission, { color: colors.foreground }]}>
               {commission.toFixed(2)}% commission
