@@ -172,25 +172,28 @@ export default function UploadScreen() {
 
   if (step === "done") {
     return (
-      <View style={[styles.container, styles.center, { backgroundColor: colors.background }]}>
-        <View style={[styles.successIcon, { backgroundColor: "#10B98118" }]}>
-          <Ionicons name="checkmark-circle" size={56} color="#10B981" />
-        </View>
-        <Text style={[styles.successTitle, { color: colors.foreground }]}>
-          {importedCount} leads imported
-        </Text>
-        <Text style={[styles.successSub, { color: colors.mutedForeground }]}>
-          New leads are ready in your CRM pipeline
-        </Text>
-        <TouchableOpacity
-          onPress={reset}
-          style={[styles.primaryBtn, { backgroundColor: colors.primary, borderRadius: colors.radius }]}
-          testID="import-another"
-        >
-          <Text style={[styles.primaryBtnText, { color: colors.primaryForeground }]}>
-            Import Another File
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <AppHeader title="Import Complete" showBack />
+        <View style={[styles.center, { flex: 1 }]}>
+          <View style={[styles.successIcon, { backgroundColor: "#10B98118" }]}>
+            <Ionicons name="checkmark-circle" size={56} color="#10B981" />
+          </View>
+          <Text style={[styles.successTitle, { color: colors.foreground }]}>
+            {importedCount} leads imported
           </Text>
-        </TouchableOpacity>
+          <Text style={[styles.successSub, { color: colors.mutedForeground }]}>
+            New leads are ready in your CRM pipeline
+          </Text>
+          <TouchableOpacity
+            onPress={reset}
+            style={[styles.primaryBtn, { backgroundColor: colors.primary, borderRadius: colors.radius }]}
+            testID="import-another"
+          >
+            <Text style={[styles.primaryBtnText, { color: colors.primaryForeground }]}>
+              Import Another File
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
     );
   }
@@ -266,7 +269,9 @@ export default function UploadScreen() {
   }
 
   return (
-    <View style={[styles.container, styles.center, { backgroundColor: colors.background }]}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <AppHeader title="Import Leads" showBack />
+      <View style={[styles.center, { flex: 1 }]}>
       <View style={[styles.uploadArea, { borderColor: colors.border, borderRadius: colors.radius * 2 }]}>
         <View style={[styles.uploadIcon, { backgroundColor: colors.primary + "18" }]}>
           <Ionicons name="cloud-upload-outline" size={48} color={colors.primary} />
@@ -303,6 +308,7 @@ export default function UploadScreen() {
             <Text style={[styles.hintText, { color: colors.mutedForeground }]}>{hint}</Text>
           </View>
         ))}
+      </View>
       </View>
     </View>
   );
