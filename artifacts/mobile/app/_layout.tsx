@@ -40,7 +40,7 @@ function RootLayoutNav() {
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="lead/[id]" options={{ headerShown: false }} />
       <Stack.Screen name="search" options={{ headerShown: false, presentation: "modal" }} />
-      <Stack.Screen name="notifications" options={{ headerShown: true }} />
+      <Stack.Screen name="notifications" />
       <Stack.Screen name="settings" options={{ headerShown: false }} />
       <Stack.Screen name="upload" options={{ headerShown: false }} />
       <Stack.Screen name="email" options={{ headerShown: false }} />
