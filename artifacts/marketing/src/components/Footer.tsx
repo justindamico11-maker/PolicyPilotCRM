@@ -1,6 +1,8 @@
 import * as React from "react";
 import { Link } from "wouter";
 
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+
 export function Footer() {
   return (
     <footer className="border-t border-border/40 bg-background pt-16 pb-8">
@@ -8,7 +10,7 @@ export function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-12">
           <div className="col-span-1 md:col-span-2">
             <Link href="/" className="flex items-center gap-2 mb-4">
-              <img src="/logo.svg" alt="PolicyPilot Logo" className="w-8 h-8 grayscale opacity-80" />
+              <img src={`${basePath}/logo.svg`} alt="PolicyPilot Logo" className="w-8 h-8 grayscale opacity-80" />
               <span className="font-semibold text-lg tracking-tight text-foreground/80">PolicyPilot</span>
             </Link>
             <p className="text-muted-foreground text-sm max-w-sm mb-6">
