@@ -36,7 +36,12 @@ import {
   useCreateAppointment,
   customFetch,
 } from "@workspace/api-client-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import LiveCallCoachModal from "@/components/LiveCallCoachModal";
+import LeadFollowUpTasks from "@/components/LeadFollowUpTasks";
+import LeadNotesFeed from "@/components/LeadNotesFeed";
+import InsurancePoliciesList from "@/components/InsurancePoliciesList";
+import { startCoachedCall } from "@/lib/api-extras";
 
 type ActivityEntry = {
   id: number;
@@ -125,10 +130,82 @@ export default function LeadDetailScreen() {
   const [callPending, setCallPending] = useState(false);
   const [contactSaved, setContactSaved] = useState(false);
   const [templateModal, setTemplateModal] = useState(false);
+  const [coachStarting, setCoachStarting] = useState(false);
+  const [coachSession, setCoachSession] = useState<string | null>(null);
+  const [coachOpen, setCoachOpen] = useState(false);
+  const [statusPending, setStatusPending] = useState<string | null>(null);
 
   const sendSmsMutation = useSendSms();
   const callMutation = useInitiateCall();
   const createApptMutation = useCreateAppointment();
+  const qc = useQueryClient();
+
+  // Read-only access to the richer fields the API may have synced down
+  // onto a Lead (status, premium, application date). Mobile's local
+  // type doesn't track them yet, so soft-cast at the read site to stay
+  // scoped to this PR.
+  type LeadServerExtras = {
+    status?: string | null;
+    annualPremiumCents?: number | null;
+    policyStatus?: string | null;
+  };
+  const serverLead = lead as (typeof lead) & LeadServerExtras;
+
+  // Local mirror of the server-side `status` field. The mobile
+  // LeadsContext doesn't track status yet, so we read the initial
+  // value from whatever the API hydrated onto the lead and keep our
+  // own copy in sync as the user toggles pills.
+  const [serverStatus, setServerStatus] = useState<string | null>(
+    (serverLead.status ?? null) as string | null,
+  );
+  useEffect(() => {
+    setServerStatus((serverLead.status ?? null) as string | null);
+  }, [serverLead.status]);
+  const currentStatus = (serverStatus ?? "").toLowerCase();
+
+  const startCoach = async () => {
+    if (!lead || !lead.phone || coachStarting) return;
+    setCoachStarting(true);
+    try {
+      const resp = await startCoachedCall({ to: lead.phone, leadId: lead.id });
+      if (resp.sessionId) {
+        setCoachSession(resp.sessionId);
+        setCoachOpen(true);
+        updateLead(lead.id, {
+          called: true,
+          stage: lead.stage === "new" ? "contacted" : lead.stage,
+        });
+      } else {
+        Alert.alert("Coach unavailable", "The call started but no live coach session was created.");
+      }
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Failed to start coached call.";
+      Alert.alert("Coach error", msg);
+    } finally {
+      setCoachStarting(false);
+    }
+  };
+
+  const setStatus = async (next: string | null) => {
+    if (!lead) return;
+    setStatusPending(next ?? "__clear");
+    try {
+      await customFetch(`/api/leads/${lead.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: next }),
+      });
+      // Reflect the new status locally so the pills update right away
+      // (LeadsContext doesn't track status yet, so we own this state).
+      setServerStatus(next);
+      qc.invalidateQueries({ queryKey: ["lead-activity", lead.id] });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Failed to update status.";
+      Alert.alert("Status error", msg);
+    } finally {
+      setStatusPending(null);
+    }
+  };
 
   if (!lead) {
     return (
@@ -428,6 +505,60 @@ export default function LeadDetailScreen() {
             onPress={() => setApptModal(true)}
             testID="schedule-appt"
           />
+          <ActionButton
+            icon="sparkles-outline"
+            label="Live Coach"
+            color="#A855F7"
+            onPress={startCoach}
+            loading={coachStarting}
+            testID="live-coach"
+          />
+        </View>
+
+        {/* Quick status pills — color-coded outcomes (Issued / Denied /
+            Sold / Cancelled / Pending). Tap the active one again to
+            clear. Mirrors the web's status row. */}
+        <View style={[styles.statusRow]}>
+          {[
+            { value: "issued", label: "Issued", color: "#10B981" },
+            { value: "pending", label: "Pending", color: "#F59E0B" },
+            { value: "denied", label: "Denied", color: "#EF4444" },
+            { value: "sold", label: "Sold", color: "#06B6D4" },
+            { value: "cancelled", label: "Cancelled", color: "#6B7280" },
+          ].map((s) => {
+            const active = currentStatus === s.value;
+            const pending = statusPending === s.value;
+            return (
+              <TouchableOpacity
+                key={s.value}
+                onPress={() => setStatus(active ? null : s.value)}
+                disabled={!!statusPending}
+                style={[
+                  styles.statusPill,
+                  {
+                    backgroundColor: active ? s.color : s.color + "1A",
+                    borderColor: s.color,
+                    borderRadius: colors.radius,
+                    opacity: statusPending && !pending ? 0.5 : 1,
+                  },
+                ]}
+                testID={`status-${s.value}`}
+              >
+                {pending ? (
+                  <ActivityIndicator size="small" color={active ? "#fff" : s.color} />
+                ) : (
+                  <Text
+                    style={[
+                      styles.statusPillText,
+                      { color: active ? "#fff" : s.color },
+                    ]}
+                  >
+                    {s.label}
+                  </Text>
+                )}
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
         {/* Change Stage */}
@@ -562,21 +693,43 @@ export default function LeadDetailScreen() {
           </View>
         )}
 
-        {/* Notes */}
+        {/* Quick scratch notes — local-only, persists offline */}
         <View style={[styles.notesCard, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius }]}>
-          <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>NOTES</Text>
+          <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>QUICK NOTES</Text>
           <TextInput
             value={notes}
             onChangeText={setNotes}
             onBlur={handleSaveNotes}
             multiline
-            placeholder="Add notes about this lead..."
+            placeholder="Quick notes that stay on this device..."
             placeholderTextColor={colors.mutedForeground}
             style={[styles.notesInput, { color: colors.foreground }]}
             testID="notes-input"
           />
         </View>
+
+        {/* Team notes feed with @mention autocomplete (synced) */}
+        <LeadNotesFeed leadId={lead.id} />
+
+        {/* Follow-up tasks checklist */}
+        <LeadFollowUpTasks leadId={lead.id} />
+
+        {/* Insurance policies (multi-policy editor) */}
+        <InsurancePoliciesList leadId={lead.id} />
       </KeyboardAwareScrollView>
+
+      {/* Live Call Coach overlay */}
+      <LiveCallCoachModal
+        visible={coachOpen}
+        sessionId={coachSession}
+        leadName={lead.name}
+        onClose={() => setCoachOpen(false)}
+        onEnded={() => {
+          // Stream-side end fires this. Refresh the activity feed so
+          // the new call shows up immediately.
+          qc.invalidateQueries({ queryKey: ["lead-activity", lead.id] });
+        }}
+      />
 
       {/* Template Picker Modal */}
       <Modal visible={templateModal} transparent animationType="slide">
@@ -852,6 +1005,17 @@ const styles = StyleSheet.create({
     minWidth: "44%",
   },
   actionLabel: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  statusRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  statusPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    minWidth: 78,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderWidth: 1,
+  },
+  statusPillText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
   stageBtn: {
     flexDirection: "row",
     alignItems: "center",
