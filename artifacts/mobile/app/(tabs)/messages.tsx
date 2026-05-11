@@ -61,6 +61,10 @@ export default function MessagesScreen() {
 
   const renderItem = ({ item }: { item: MessageThread }) => {
     const isInbound = item.lastDirection === "sms_in";
+    // We don't have a true per-user "read" flag, so we treat threads whose
+    // most recent message is inbound as "needs reply" and surface the
+    // inbound count as the unread badge — same signal web uses.
+    const unread = isInbound ? Math.max(1, item.inboundCount ?? 1) : 0;
     return (
       <TouchableOpacity
         onPress={() => router.push(`/messages/${item.leadId}` as never)}
@@ -78,14 +82,37 @@ export default function MessagesScreen() {
         </View>
         <View style={styles.rowBody}>
           <View style={styles.rowTop}>
-            <Text style={[styles.rowName, { color: colors.foreground }]} numberOfLines={1}>
+            <Text
+              style={[
+                styles.rowName,
+                { color: colors.foreground },
+                unread > 0 && { fontFamily: "Inter_700Bold" },
+              ]}
+              numberOfLines={1}
+            >
               {item.leadName}
             </Text>
+            {unread > 0 ? (
+              <View
+                style={[styles.unreadBadge, { backgroundColor: colors.primary }]}
+                testID={`unread-${item.leadId}`}
+              >
+                <Text style={styles.unreadBadgeText}>
+                  {unread > 99 ? "99+" : unread}
+                </Text>
+              </View>
+            ) : null}
             <Text style={[styles.rowTime, { color: colors.mutedForeground }]}>
               {formatTimeShort(item.lastAt)}
             </Text>
           </View>
-          <Text style={[styles.rowMsg, { color: colors.mutedForeground }]} numberOfLines={1}>
+          <Text
+            style={[
+              styles.rowMsg,
+              { color: unread > 0 ? colors.foreground : colors.mutedForeground },
+            ]}
+            numberOfLines={1}
+          >
             <Text style={{ color: colors.mutedForeground }}>
               {isInbound ? "← " : "→ "}
             </Text>
@@ -263,7 +290,20 @@ const styles = StyleSheet.create({
   },
   avatarText: { fontSize: 16, fontFamily: "Inter_700Bold" },
   rowBody: { flex: 1, minWidth: 0, gap: 3 },
-  rowTop: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
+  rowTop: { flexDirection: "row", alignItems: "center", gap: 8 },
+  unreadBadge: {
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 5,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  unreadBadgeText: {
+    color: "#fff",
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+  },
   rowName: { flex: 1, fontSize: 14, fontFamily: "Inter_600SemiBold" },
   rowTime: { fontSize: 11, fontFamily: "Inter_400Regular" },
   rowMsg: { fontSize: 13, fontFamily: "Inter_400Regular" },

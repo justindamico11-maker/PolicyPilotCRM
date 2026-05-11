@@ -246,8 +246,12 @@ export default function MessageThreadScreen() {
                     styles.bubble,
                     isOut
                       ? {
-                          backgroundColor:
-                            channel === "sendblue" ? "#007AFF" : "#65C466",
+                          // The thread payload doesn't carry a per-message
+                          // channel today, so historical outbound bubbles use
+                          // a neutral primary color (matches web). The
+                          // composer's channel toggle below previews the
+                          // color of the *next* message you'll send.
+                          backgroundColor: colors.primary,
                           opacity: m.success ? 1 : 0.6,
                         }
                       : { backgroundColor: colors.secondary },

@@ -546,6 +546,20 @@ export default function LeadDetailScreen() {
             loading={coachStarting}
             testID="live-coach"
           />
+          <ActionButton
+            icon="mail-outline"
+            label="Email"
+            color="#3B82F6"
+            onPress={() => router.push(`/email?leadId=${lead.id}` as never)}
+            testID="open-email"
+          />
+          <ActionButton
+            icon="document-text-outline"
+            label="Scripts"
+            color="#0EA5E9"
+            onPress={() => router.push(`/scripts?leadId=${lead.id}` as never)}
+            testID="open-scripts"
+          />
         </View>
 
         {/* Quick status pills — mirror the web's lead status row
