@@ -426,7 +426,12 @@ export default function Pipeline() {
             <Upload className="w-4 h-4 mr-2" />
             Upload Leads
           </Button>
-          <Button size="sm" onClick={() => setAddOpen(true)} data-tour="add-lead">
+          <Button
+            size="sm"
+            onClick={() => setAddOpen(true)}
+            data-tour="add-lead"
+            className="bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700 transition-colors hover:bg-emerald-300 hover:text-emerald-900 hover:border-emerald-500 dark:hover:bg-emerald-700 dark:hover:text-white dark:hover:border-emerald-400"
+          >
             <Plus className="w-4 h-4 mr-2" />
             Add lead
           </Button>
