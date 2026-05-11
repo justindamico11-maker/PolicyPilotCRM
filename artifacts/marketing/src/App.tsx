@@ -1,4 +1,4 @@
-import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
+import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ClerkProvider } from "@clerk/react";
 import { Toaster } from "@/components/ui/toaster";
@@ -28,9 +28,9 @@ function stripBase(path: string): string {
 function Router() {
   return (
     <Switch>
-      <Route path="/sign-up/*?" component={SignUpLanding} />
-      <Route path="/" component={SignInLanding} />
       <Route path="/sign-in/*?" component={SignInLanding} />
+      <Route path="/sign-up/*?" component={SignUpLanding} />
+      <Route path="/"><Redirect to="/sign-up" /></Route>
       <Route component={NotFound} />
     </Switch>
   );
