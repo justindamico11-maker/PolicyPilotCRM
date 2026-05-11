@@ -26,7 +26,7 @@ import {
   useUpdateAppointment,
 } from "@workspace/api-client-react";
 
-type Mode = "create" | "edit";
+type Mode = "create" | "edit" | "reschedule";
 
 type Props = {
   open: boolean;
@@ -79,7 +79,7 @@ export function CreateEventModal({
   // create / edit. Editing pre-fills from the existing appointment.
   useEffect(() => {
     if (!open) return;
-    if (mode === "edit" && editing) {
+    if ((mode === "edit" || mode === "reschedule") && editing) {
       setKind(editing.leadId ? "appointment" : "task");
       setTitle(editing.leadName ?? "");
       setLeadId(editing.leadId ?? "");
@@ -166,19 +166,26 @@ export function CreateEventModal({
       ? settings.agentPhone || " "
       : " ";
 
-    if (mode === "edit" && editing) {
+    if ((mode === "edit" || mode === "reschedule") && editing) {
+      // Reschedule only changes the time; everything else stays as-is
+      // so the user can fix a missed slot in one tap without retyping
+      // address / notes / meeting link.
+      const payload =
+        mode === "reschedule"
+          ? { date: iso }
+          : {
+              date: iso,
+              address: addr,
+              notes,
+              meetingLink,
+              leadName,
+              phone,
+              agentPhone,
+            };
       updateMut.mutate(
         {
           id: editing.id,
-          data: {
-            date: iso,
-            address: addr,
-            notes,
-            meetingLink,
-            leadName,
-            phone,
-            agentPhone,
-          } as never,
+          data: payload,
         },
         {
           onSuccess: () => {
@@ -237,7 +244,11 @@ export function CreateEventModal({
           <View style={styles.handle} />
           <View style={styles.header}>
             <Text style={[styles.title, { color: colors.foreground }]}>
-              {mode === "edit" ? "Edit event" : "New event"}
+              {mode === "edit"
+                ? "Edit event"
+                : mode === "reschedule"
+                  ? "Reschedule event"
+                  : "New event"}
             </Text>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
               <Ionicons name="close" size={22} color={colors.mutedForeground} />
@@ -420,7 +431,11 @@ export function CreateEventModal({
               <ActivityIndicator color="#fff" />
             ) : (
               <Text style={styles.saveBtnText}>
-                {mode === "edit" ? "Save changes" : "Add to calendar"}
+                {mode === "edit"
+                  ? "Save changes"
+                  : mode === "reschedule"
+                    ? "Reschedule"
+                    : "Add to calendar"}
               </Text>
             )}
           </TouchableOpacity>

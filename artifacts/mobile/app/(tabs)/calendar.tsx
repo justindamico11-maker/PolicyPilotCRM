@@ -59,6 +59,7 @@ export default function CalendarScreen() {
   const [creatingFor, setCreatingFor] = useState<Date | null>(null);
   const [editing, setEditing] = useState<AppointmentReminder | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [editMode, setEditMode] = useState<"create" | "edit" | "reschedule">("create");
 
   // Server is the source of truth — same 30s polling cadence as web
   // so events created in Google Calendar reappear here on their own.
@@ -91,12 +92,21 @@ export default function CalendarScreen() {
   const openCreate = (forDay: Date | null) => {
     setEditing(null);
     setCreatingFor(forDay);
+    setEditMode("create");
     setCreateOpen(true);
   };
 
   const openEdit = (a: AppointmentReminder) => {
     setCreatingFor(null);
     setEditing(a);
+    setEditMode("edit");
+    setCreateOpen(true);
+  };
+
+  const openReschedule = (a: AppointmentReminder) => {
+    setCreatingFor(null);
+    setEditing(a);
+    setEditMode("reschedule");
     setCreateOpen(true);
   };
 
@@ -196,16 +206,18 @@ export default function CalendarScreen() {
         appointment={viewing}
         onClose={() => setViewing(null)}
         onEdit={openEdit}
+        onReschedule={openReschedule}
       />
       <CreateEventModal
         open={createOpen}
-        mode={editing ? "edit" : "create"}
+        mode={editMode}
         initialDay={creatingFor}
         editing={editing}
         onClose={() => {
           setCreateOpen(false);
           setEditing(null);
           setCreatingFor(null);
+          setEditMode("create");
         }}
       />
     </View>

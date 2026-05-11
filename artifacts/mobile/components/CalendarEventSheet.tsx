@@ -35,6 +35,7 @@ type Props = {
   appointment: AppointmentReminder | null;
   onClose: () => void;
   onEdit: (a: AppointmentReminder) => void;
+  onReschedule: (a: AppointmentReminder) => void;
 };
 
 /**
@@ -42,7 +43,12 @@ type Props = {
  * lead, open lead, edit, reschedule (opens edit), mark complete,
  * delete. Mirrors the web Appointments dialog actions.
  */
-export function CalendarEventSheet({ appointment, onClose, onEdit }: Props) {
+export function CalendarEventSheet({
+  appointment,
+  onClose,
+  onEdit,
+  onReschedule,
+}: Props) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
@@ -87,7 +93,7 @@ export function CalendarEventSheet({ appointment, onClose, onEdit }: Props) {
   const toggleDone = async () => {
     setToggling(true);
     try {
-      await updateMut.mutateAsync({ id: a.id, data: { completed: !done } as never });
+      await updateMut.mutateAsync({ id: a.id, data: { completed: !done } });
       qc.invalidateQueries({ queryKey: getListAppointmentsQueryKey() });
       close();
     } catch {
@@ -247,6 +253,15 @@ export function CalendarEventSheet({ appointment, onClose, onEdit }: Props) {
               onPress={() => {
                 close();
                 onEdit(a);
+              }}
+            />
+            <ActionBtn
+              icon="time-outline"
+              label="Reschedule"
+              color="#0EA5E9"
+              onPress={() => {
+                close();
+                onReschedule(a);
               }}
             />
             <ActionBtn
