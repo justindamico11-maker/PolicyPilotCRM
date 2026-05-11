@@ -38,8 +38,10 @@ const clerkAppearance = {
     headerTitle: "!text-white !font-bold !text-2xl",
     headerSubtitle: "!text-white/60",
     socialButtonsBlockButton:
-      "!border !border-white/10 !bg-white/[0.03] hover:!bg-white/[0.07] !text-white transition-colors",
+      "!border !border-white/15 !bg-white/[0.04] hover:!bg-white/[0.08] !text-white transition-colors",
     socialButtonsBlockButtonText: "!text-white !font-medium",
+    socialButtonsBlockButtonText__google: "!text-white !font-medium",
+    socialButtonsProviderIcon: "!brightness-100",
     dividerLine: "!bg-white/10",
     dividerText: "!text-white/50",
     formFieldLabel: "!text-white !font-medium",
@@ -90,7 +92,7 @@ export default function SignUpLanding() {
                   appointments, send compliant texts, and close more policies —
                   all from one focused, uncompromising workspace.
                 </p>
-                <ul className="hidden lg:flex flex-col gap-3 text-sm text-muted-foreground">
+                <ul className="flex flex-col gap-3 text-sm text-muted-foreground items-start mx-auto lg:mx-0 max-w-md text-left">
                   {[
                     "Power-dialer + click-to-call",
                     "TCPA-aware texting and templates",
