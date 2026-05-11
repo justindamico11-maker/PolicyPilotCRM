@@ -33,6 +33,10 @@ interface AppHeaderProps {
   subtitle?: string;
   /** Show the time-period picker (Day/Week/Month/Custom). Default: false. */
   showPeriod?: boolean;
+  /** Render a back chevron before the title. Default: false. */
+  showBack?: boolean;
+  /** Custom back handler. Defaults to router.back(). */
+  onBack?: () => void;
   /** Override the right-side actions. Default: search + bell. */
   rightActions?: React.ReactNode;
   /** Hide the default search + bell action cluster. */
@@ -55,6 +59,8 @@ export function AppHeader({
   title,
   subtitle,
   showPeriod = false,
+  showBack = false,
+  onBack,
   rightActions,
   hideDefaultActions = false,
 }: AppHeaderProps) {
@@ -112,6 +118,19 @@ export function AppHeader({
       ]}
     >
       <View style={styles.row}>
+        {showBack && (
+          <TouchableOpacity
+            onPress={() => (onBack ? onBack() : router.back())}
+            style={[
+              styles.backBtn,
+              { backgroundColor: colors.secondary, borderRadius: colors.radius },
+            ]}
+            testID="header-back"
+            accessibilityLabel="Go back"
+          >
+            <Ionicons name="arrow-back" size={18} color={colors.foreground} />
+          </TouchableOpacity>
+        )}
         <View style={styles.left}>
           <Text
             style={[styles.title, { color: colors.foreground }]}
@@ -373,6 +392,12 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   left: { flex: 1, minWidth: 0 },
+  backBtn: {
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   title: { fontSize: 24, fontFamily: "Inter_700Bold" },
   subtitle: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
   right: { flexDirection: "row", alignItems: "center", gap: 6 },

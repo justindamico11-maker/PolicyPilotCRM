@@ -15,6 +15,7 @@ import {
 } from "react-native";
 import * as XLSX from "xlsx";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AppHeader } from "@/components/AppHeader";
 import { useLeads } from "@/context/LeadsContext";
 import { useColors } from "@/hooks/useColors";
 import { Lead } from "@/constants/types";
@@ -51,8 +52,6 @@ export default function UploadScreen() {
   const [rawRows, setRawRows] = useState<Record<string, string>[]>([]);
   const [importing, setImporting] = useState(false);
   const [importedCount, setImportedCount] = useState(0);
-
-  const topPad = Platform.OS === "web" ? 67 : insets.top;
 
   const pickFile = async () => {
     try {
@@ -199,17 +198,12 @@ export default function UploadScreen() {
   if (step === "mapping") {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <View style={[styles.header, { paddingTop: topPad + 12, borderBottomColor: colors.border }]}>
-          <TouchableOpacity onPress={reset} style={styles.backBtn}>
-            <Ionicons name="arrow-back" size={22} color={colors.foreground} />
-          </TouchableOpacity>
-          <View>
-            <Text style={[styles.title, { color: colors.foreground }]}>Map Columns</Text>
-            <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-              {rawRows.length} rows found — match your columns
-            </Text>
-          </View>
-        </View>
+        <AppHeader
+          title="Map Columns"
+          subtitle={`${rawRows.length} rows found — match your columns`}
+          showBack
+          onBack={reset}
+        />
 
         <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
           <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>

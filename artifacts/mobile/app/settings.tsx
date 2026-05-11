@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AppHeader } from "@/components/AppHeader";
 import { useLeads } from "@/context/LeadsContext";
 import { useColors } from "@/hooks/useColors";
 
@@ -135,8 +136,6 @@ export default function SettingsScreen() {
     setAppointmentReminderTemplate(settings.appointmentReminderTemplate);
   }, [settings]);
 
-  const topPad = Platform.OS === "web" ? 67 : insets.top;
-
   const handleSave = async () => {
     if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     await updateSettings({
@@ -152,12 +151,11 @@ export default function SettingsScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { paddingTop: topPad + 12, borderBottomColor: colors.border }]}>
-        <Text style={[styles.title, { color: colors.foreground }]}>Settings</Text>
-        <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-          {leads.length} leads · {appointments.length} appointments
-        </Text>
-      </View>
+      <AppHeader
+        title="Settings"
+        subtitle={`${leads.length} leads · ${appointments.length} appointments`}
+        showBack
+      />
 
       <KeyboardAwareScrollView
         style={styles.scroll}
