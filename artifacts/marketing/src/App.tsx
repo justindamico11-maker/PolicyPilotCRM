@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import SignInLanding from "@/pages/SignInLanding";
 import SignUpLanding from "@/pages/SignUpLanding";
+import Landing from "@/pages/Landing";
 import { ThemeProvider } from "@/lib/theme";
 
 const queryClient = new QueryClient();
@@ -36,7 +37,7 @@ function Router() {
     <Switch>
       <Route path="/sign-in/*?" component={SignInLanding} />
       <Route path="/sign-up/*?" component={SignUpLanding} />
-      <Route path="/"><Redirect to="/sign-up" /></Route>
+      <Route path="/" component={Landing} />
       <Route component={NotFound} />
     </Switch>
   );

@@ -1,9 +1,28 @@
 import * as React from "react";
+import { Link } from "wouter";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
-import { WaitlistForm } from "@/components/WaitlistForm";
 import { AnimatedSection } from "@/components/AnimatedSection";
-import { CheckCircle2, PhoneCall, Zap, Clock, ShieldCheck, BarChart3, Layers } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { CheckCircle2, PhoneCall, Zap, Clock, ShieldCheck, BarChart3, Layers, ArrowRight } from "lucide-react";
+
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+function PrimaryCtas() {
+  return (
+    <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+      <Button asChild size="lg" className="font-semibold text-base h-12 px-6 w-full sm:w-auto" data-testid="cta-create-account">
+        <Link href="/sign-up">
+          Create your account
+          <ArrowRight className="ml-2 h-4 w-4" />
+        </Link>
+      </Button>
+      <Button asChild variant="outline" size="lg" className="font-semibold text-base h-12 px-6 w-full sm:w-auto" data-testid="cta-sign-in">
+        <Link href="/sign-in">Sign in</Link>
+      </Button>
+    </div>
+  );
+}
 
 export default function Landing() {
   return (
@@ -30,15 +49,18 @@ export default function Landing() {
                 Stop juggling six different tools. Dial leads, track appointments, send compliant texts, and close more policies—all from one focused, uncompromising workspace.
               </p>
               
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-4 max-w-md mx-auto mb-16">
-                <WaitlistForm />
+              <div className="flex flex-col items-center justify-center gap-4 max-w-md mx-auto mb-4">
+                <PrimaryCtas />
               </div>
+              <p className="text-sm text-muted-foreground mb-16">
+                Free to try. No credit card required.
+              </p>
             </AnimatedSection>
             
             <AnimatedSection direction="up" delay={0.2} className="relative mx-auto max-w-5xl rounded-xl border border-border/50 bg-card/50 p-2 backdrop-blur-sm shadow-2xl shadow-primary/5">
               <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent z-10 rounded-xl" />
               <img 
-                src="/images/hero-dashboard.png" 
+                src={`${basePath}/images/hero-dashboard.png`} 
                 alt="PolicyPilot Dashboard" 
                 className="rounded-lg w-full h-auto object-cover object-top max-h-[600px] border border-border/50"
               />
@@ -93,7 +115,7 @@ export default function Landing() {
               <AnimatedSection direction="right" className="flex-1 order-2 md:order-1">
                 <div className="relative rounded-2xl border border-border bg-card/30 p-2 shadow-2xl">
                   <div className="absolute -inset-0.5 rounded-2xl bg-gradient-to-br from-primary/20 to-transparent opacity-50 blur-xl"></div>
-                  <img src="/images/feature-pipeline.png" alt="Sales Pipeline" className="rounded-xl relative z-10 w-full" />
+                  <img src={`${basePath}/images/feature-pipeline.png`} alt="Sales Pipeline" className="rounded-xl relative z-10 w-full" />
                 </div>
               </AnimatedSection>
               <AnimatedSection direction="left" className="flex-1 order-1 md:order-2">
@@ -151,7 +173,7 @@ export default function Landing() {
               <AnimatedSection direction="left" className="flex-1">
                 <div className="relative rounded-2xl border border-border bg-card/30 p-2 shadow-2xl">
                   <div className="absolute -inset-0.5 rounded-2xl bg-gradient-to-bl from-primary/20 to-transparent opacity-50 blur-xl"></div>
-                  <img src="/images/feature-comm.png" alt="Communications Interface" className="rounded-xl relative z-10 w-full" />
+                  <img src={`${basePath}/images/feature-comm.png`} alt="Communications Interface" className="rounded-xl relative z-10 w-full" />
                 </div>
               </AnimatedSection>
             </div>
@@ -165,7 +187,7 @@ export default function Landing() {
               <AnimatedSection direction="right" className="flex-1 order-2 md:order-1">
                 <div className="relative rounded-2xl border border-border bg-card/30 p-2 shadow-2xl">
                   <div className="absolute -inset-0.5 rounded-2xl bg-gradient-to-br from-primary/20 to-transparent opacity-50 blur-xl"></div>
-                  <img src="/images/feature-calendar.png" alt="Calendar Schedule" className="rounded-xl relative z-10 w-full" />
+                  <img src={`${basePath}/images/feature-calendar.png`} alt="Calendar Schedule" className="rounded-xl relative z-10 w-full" />
                 </div>
               </AnimatedSection>
               <AnimatedSection direction="left" className="flex-1 order-1 md:order-2">
@@ -203,10 +225,10 @@ export default function Landing() {
             <AnimatedSection className="max-w-3xl mx-auto text-center bg-background/80 backdrop-blur-xl p-8 md:p-16 rounded-3xl border border-border/50 shadow-2xl">
               <h2 className="text-4xl md:text-5xl font-bold tracking-tight mb-6">Ready to upgrade your workflow?</h2>
               <p className="text-xl text-muted-foreground mb-10 max-w-xl mx-auto">
-                Join the exclusive waitlist. We're onboarding agents in batches to ensure a white-glove experience.
+                Create your account in under a minute and start closing more policies today.
               </p>
               <div className="flex justify-center w-full max-w-md mx-auto">
-                <WaitlistForm />
+                <PrimaryCtas />
               </div>
             </AnimatedSection>
           </div>
