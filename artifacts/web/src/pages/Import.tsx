@@ -9,6 +9,7 @@ import {
   useImportLeads,
   getListLeadsQueryKey,
   getGetPipelineStatsQueryKey,
+  customFetch,
 } from "@workspace/api-client-react";
 
 const FIELDS = [
@@ -174,12 +175,14 @@ export default function ImportPage({ embedded = false, onDone }: ImportPageProps
     setAiMapping(true);
     const samples = collectSamples(hdrs, dataRows);
     try {
-      const resp = await fetch("/api/ai/map-columns", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ headers: hdrs, samples }),
-      });
-      const res = await resp.json() as { mappings: { header: string; field: string }[] };
+      const res = await customFetch<{ mappings: { header: string; field: string }[] }>(
+        "/api/ai/map-columns",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ headers: hdrs, samples }),
+        }
+      );
       const m: Record<string, FieldName> = {};
       for (const col of res.mappings ?? []) {
         m[col.header] = (FIELDS.includes(col.field as any) ? col.field : "skip") as FieldName;
@@ -252,22 +255,21 @@ export default function ImportPage({ embedded = false, onDone }: ImportPageProps
     if (!sheetsUrl.trim()) return;
     setSheetsFetching(true);
     try {
-      const resp = await fetch("/api/import/sheets", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: sheetsUrl.trim() }),
-      });
-      const data = await resp.json();
-      if (!resp.ok) {
-        toast({ title: data.error ?? "Failed to fetch sheet", variant: "destructive" });
-        return;
-      }
+      const data = await customFetch<{ headers: string[]; rows: string[][]; total: number }>(
+        "/api/import/sheets",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: sheetsUrl.trim() }),
+        }
+      );
       setHeaders(data.headers);
       setRows(data.rows);
       setTotalRows(data.total);
       runAiMapping(data.headers, data.rows);
-    } catch {
-      toast({ title: "Network error fetching sheet", variant: "destructive" });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to fetch sheet";
+      toast({ title: msg, variant: "destructive" });
     } finally {
       setSheetsFetching(false);
     }
