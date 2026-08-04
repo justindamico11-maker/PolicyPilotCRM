@@ -98,7 +98,7 @@ export default function NotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute z-50 left-0 top-full mt-2 w-80 max-h-96 overflow-hidden bg-popover text-popover-foreground border border-border rounded-lg shadow-xl flex flex-col">
+        <div className="absolute z-50 right-0 sm:right-auto sm:left-0 top-full mt-2 w-[calc(100vw-2rem)] sm:w-80 max-w-sm max-h-96 overflow-hidden bg-popover text-popover-foreground border border-border rounded-lg shadow-xl flex flex-col">
           <div className="flex items-center justify-between px-3 py-2 border-b border-border">
             <span className="text-sm font-semibold">Notifications</span>
             {hasUnread && (

@@ -825,16 +825,16 @@ export default function LeadDetail({
 
   return (
     <div className={cn(
-      "bg-muted/40 dark:bg-background",
+      "bg-muted/40 dark:bg-background h-full sm:h-auto flex flex-col",
       embedded
-        ? "px-4 sm:px-6 py-6"
-        : "min-h-screen -mx-4 -my-4 sm:-mx-6 sm:-my-6 px-4 sm:px-6 py-6",
-    )}><div className="max-w-2xl mx-auto">
+        ? "px-0 py-0 sm:px-6 sm:py-6"
+        : "min-h-screen -mx-4 -my-4 sm:-mx-6 sm:-my-6 px-0 py-0 sm:px-6 sm:py-6",
+    )}><div className="w-full max-w-2xl mx-auto flex-1 flex flex-col">
       {/* Back — hidden when this view is rendered inside the global
           search overlay, since the dialog already provides its own
           dismiss control and there's no underlying route to return to. */}
       {!embedded && (
-        <button onClick={() => navigate("/")} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-5 transition-colors">
+        <button onClick={() => navigate("/")} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-5 px-4 sm:px-0 pt-4 sm:pt-0 transition-colors">
           <ArrowLeft className="w-4 h-4" />
           Back to Pipeline
         </button>
@@ -846,10 +846,10 @@ export default function LeadDetail({
            the page reads as one calm surface against the background.
            Sections are separated by hairline dividers — no colored
            borders or gradients. */}
-      <div className="rounded-2xl bg-card shadow-md overflow-hidden mb-5">
+      <div className="sm:rounded-2xl bg-card shadow-md flex-1 sm:flex-none flex flex-col overflow-hidden sm:mb-5">
 
         {/* Profile header */}
-        <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 px-4 sm:px-5 pt-12 sm:pt-5 pb-4">
         {draft ? (
           <div className="flex-1 space-y-2">
             <Input
@@ -1259,13 +1259,13 @@ export default function LeadDetail({
 
         {/* Edit-mode notice */}
         {draft && (
-          <div className="mx-5 mb-3 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+          <div className="mx-4 sm:mx-5 mb-3 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
             Save your changes to enable Call, SMS, and Schedule actions.
           </div>
         )}
 
         {/* Action buttons */}
-        <div className="px-5 py-3 flex gap-2 border-t border-border">
+        <div className="px-4 sm:px-5 py-3 flex gap-2 border-t border-border">
           {/* Call button matches SMS / Schedule — transparent outline by
               default, only fills blue on hover so it doesn't dominate the
               row as the lone primary CTA. */}
@@ -1354,8 +1354,8 @@ export default function LeadDetail({
         // shouting. Square corners (rounded-sm) per UX request.
         const pillLabel = isAged ? "Aged Script" : "Fresh Script";
         return (
-          <div className="px-5 py-2 flex items-center gap-2 flex-wrap">
-            <Label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide m-0">
+          <div className="px-4 sm:px-5 py-2 flex items-center gap-2 flex-wrap border-t sm:border-t-0 border-border">
+            <Label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide m-0 hidden sm:block">
               Script
             </Label>
             {/* Single Select picker styled to match the Pipeline Stage
@@ -1479,13 +1479,16 @@ export default function LeadDetail({
           indigo→sky gradient header band, and a tinted body so the eye
           lands here first when an agent opens a lead. */}
       <div>
-        <div className="px-5 pt-4 pb-4">
+        <div className="px-4 sm:px-5 pt-4 pb-4 border-t sm:border-t-0 border-border">
 
         {/* Pipeline Stage — small right-aligned selector that sits
             directly above the notes panel. Drives all lifecycle
             behavior (Closed Won routes through the sale dialog, etc.). */}
-        <div className="flex items-center justify-end gap-2 mb-2">
-          <Label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide m-0">
+        <div className="flex items-center justify-between sm:justify-end gap-2 mb-2">
+          <Label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide m-0 sm:hidden">
+            Stage
+          </Label>
+          <Label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide m-0 hidden sm:block">
             Pipeline Stage
           </Label>
           <Select value={lead.stage} onValueChange={changeStage}>

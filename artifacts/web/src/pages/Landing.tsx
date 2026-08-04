@@ -7,7 +7,7 @@ export default function LandingPage() {
   return (
     <div className="min-h-screen bg-background flex flex-col text-foreground">
       {/* Header */}
-      <header className="px-6 py-4 flex items-center gap-3 border-b border-border">
+      <header className="px-4 sm:px-6 py-4 flex flex-wrap sm:flex-nowrap items-center gap-3 border-b border-border">
         <div className="flex items-center gap-2">
           <Logo size={28} />
           <span className="font-display text-base">PolicyPilot</span>
@@ -16,14 +16,14 @@ export default function LandingPage() {
         <div className="flex-1" />
         <ThemeToggle variant="header" className="w-9 h-9" />
         <Link href="/sign-in">
-          <button className="text-sm text-muted-foreground hover:text-foreground transition-colors px-3 py-1.5">
+          <span className="text-sm text-muted-foreground hover:text-foreground transition-colors px-3 py-1.5 cursor-pointer">
             Sign in
-          </button>
+          </span>
         </Link>
         <Link href="/sign-up">
-          <button className="text-sm bg-foreground hover:bg-foreground/90 text-background px-4 py-1.5 rounded-md font-medium transition-colors">
+          <span className="text-sm bg-foreground hover:bg-foreground/90 text-background px-4 py-1.5 rounded-md font-medium transition-colors cursor-pointer inline-block">
             Get started
-          </button>
+          </span>
         </Link>
       </header>
 
@@ -48,16 +48,16 @@ export default function LandingPage() {
             powered by your scripts and your client's profile.
           </p>
 
-          <div className="flex flex-col sm:flex-row gap-2.5 mb-14">
+          <div className="flex flex-col sm:flex-row gap-2.5 mb-14 w-full sm:w-auto items-center">
             <Link href="/sign-up">
-              <button className="bg-primary hover:bg-primary/90 text-primary-foreground h-10 w-40 rounded-md font-medium transition-colors">
+              <div className="flex items-center justify-center bg-primary hover:bg-primary/90 text-primary-foreground h-10 w-48 sm:w-40 rounded-md font-medium transition-colors cursor-pointer">
                 Create account
-              </button>
+              </div>
             </Link>
             <Link href="/sign-in">
-              <button className="border border-border hover:bg-secondary text-foreground h-10 w-40 rounded-md font-medium transition-colors">
+              <div className="flex items-center justify-center border border-border hover:bg-secondary text-foreground h-10 w-48 sm:w-40 rounded-md font-medium transition-colors cursor-pointer">
                 Sign in
-              </button>
+              </div>
             </Link>
           </div>
 

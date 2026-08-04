@@ -379,25 +379,46 @@ export default function Pipeline() {
   return (
     <div className="flex flex-col h-full">
       {/* Header */}
-      <div className="border-b border-border bg-card px-6 py-4 flex items-center gap-4">
-        <div>
-          <h1 className="font-display text-xl text-foreground leading-tight">Leads</h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {leads.length} {leads.length === 1 ? "lead" : "leads"}
-          </p>
+      <div className="border-b border-border bg-card px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center gap-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="font-display text-xl text-foreground leading-tight">Leads</h1>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {leads.length} {leads.length === 1 ? "lead" : "leads"}
+            </p>
+          </div>
+          <div className="flex gap-2 sm:hidden">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 w-8 p-0"
+              onClick={() => setImportOpen(true)}
+              data-tour="import-leads"
+            >
+              <Upload className="w-4 h-4" />
+            </Button>
+            <Button
+              size="sm"
+              className="h-8 w-8 p-0 bg-emerald-100 text-emerald-700 hover:bg-emerald-300 dark:bg-emerald-900/40 dark:text-emerald-200"
+              onClick={() => setAddOpen(true)}
+              data-tour="add-lead"
+            >
+              <Plus className="w-4 h-4" />
+            </Button>
+          </div>
         </div>
-        <div className="flex-1 max-w-sm ml-4">
+        <div className="flex-1 w-full sm:max-w-sm sm:ml-4">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
-              className="pl-9 h-9 bg-background"
+              className="pl-9 h-9 bg-background w-full"
               placeholder="Search leads..."
               value={search}
               onChange={e => setSearch(e.target.value)}
             />
           </div>
         </div>
-        <div className="flex gap-2 ml-auto">
+        <div className="hidden sm:flex gap-2 ml-auto">
           {selected.size > 0 && (
             <>
               <Button
@@ -437,6 +458,29 @@ export default function Pipeline() {
           </Button>
         </div>
       </div>
+
+      {selected.size > 0 && (
+        <div className="sm:hidden border-b border-border bg-muted/30 px-4 py-2 flex items-center justify-between gap-2">
+          <span className="text-xs text-muted-foreground">{selected.size} selected</span>
+          <div className="flex gap-2">
+            <Button
+              variant="destructive"
+              size="sm"
+              className="h-8 text-xs"
+              onClick={() => setBulkDeleteOpen(true)}
+            >
+              <Trash2 className="w-3 h-3 mr-1" />
+              Delete
+            </Button>
+            {!showingDead && (
+              <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setBulkOpen(true)}>
+                <Send className="w-3 h-3 mr-1" />
+                SMS
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Import dialog — same flow that used to live at /import, now
           accessible inline from the Pipeline header next to "Add lead". */}
@@ -611,74 +655,83 @@ export default function Pipeline() {
             {filtered.map((lead: Lead) => (
               <div
                 key={lead.id}
-                className={`flex items-center gap-4 px-6 py-4 transition-colors group ${
+                className={`flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 px-4 sm:px-6 py-4 transition-colors group ${
                   showingDead ? "hover:bg-rose-50/40 opacity-90" : "hover:bg-muted/30"
                 } ${selected.has(lead.id) ? "bg-primary/5" : ""}`}
               >
-                <Checkbox
-                  checked={selected.has(lead.id)}
-                  onCheckedChange={() => toggleSelect(lead.id)}
-                />
-                {/* The whole identity block is a single big tap target so an
-                    agent can open the full lead profile from anywhere on the
-                    name/phone/address area, not just the tiny chevron. */}
-                <button
-                  type="button"
-                  onClick={() => openLead(lead.id)}
-                  className="flex-1 min-w-0 text-left block cursor-pointer rounded-md -mx-1 px-1 py-0.5 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                  data-testid={`lead-open-${lead.id}`}
-                  title="Open lead"
-                >
-                    <div className="flex items-center gap-2 mb-0.5">
-                      <span className="font-medium text-foreground truncate hover:underline">{lead.name}</span>
-                      {lead.isContact && (
-                        <UserCheck className="w-3.5 h-3.5 text-green-600 flex-shrink-0" />
-                      )}
-                    </div>
-                    <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                      <a
-                        href={`tel:${lead.phone.replace(/\D/g, "")}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 hover:underline tabular-nums"
-                      >
-                        <Phone className="w-3 h-3 flex-shrink-0" />
-                        {lead.phone}
-                      </a>
-                      {lead.address && <span className="truncate">· {lead.address}</span>}
-                    </div>
-                    {lead.mortgageCompany && (
-                      <div className="text-xs text-muted-foreground mt-0.5">
-                        {lead.mortgageCompany}{lead.loanAmount ? ` · ${lead.loanAmount}` : ""}
+                <div className="flex items-start sm:items-center gap-3 w-full">
+                  <div className="mt-1 sm:mt-0">
+                    <Checkbox
+                      checked={selected.has(lead.id)}
+                      onCheckedChange={() => toggleSelect(lead.id)}
+                    />
+                  </div>
+                  {/* The whole identity block is a single big tap target so an
+                      agent can open the full lead profile from anywhere on the
+                      name/phone/address area, not just the tiny chevron. */}
+                  <button
+                    type="button"
+                    onClick={() => openLead(lead.id)}
+                    className="flex-1 min-w-0 text-left block cursor-pointer rounded-md -mx-1 px-1 py-0.5 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    data-testid={`lead-open-${lead.id}`}
+                    title="Open lead"
+                  >
+                      <div className="flex items-center gap-2 mb-0.5">
+                        <span className="font-medium text-foreground truncate hover:underline text-base sm:text-sm">{lead.name}</span>
+                        {lead.isContact && (
+                          <UserCheck className="w-3.5 h-3.5 text-green-600 flex-shrink-0" />
+                        )}
                       </div>
-                    )}
-                    {/* Sales metadata strip — only renders when the lead
-                        actually has any of these populated, so non-sale
-                        leads stay clean. */}
-                    {(() => {
-                      const anyLead = lead as any;
-                      const premium = formatPremium(anyLead.annualPremiumCents);
-                      const appDate = anyLead.applicationDate as string | undefined;
-                      const carrier = anyLead.carrier as string | undefined;
-                      const stateAbbr = extractState(lead.address);
-                      if (!premium && !appDate && !carrier && !stateAbbr) return null;
-                      // Plain text meta line — no pill bubbles. Items are
-                      // separated by middots so the row stays scannable.
-                      // App date moved to the end so the most-scanned info
-                      // (state, premium, carrier) reads first. Bumped to
-                      // sm + foreground/90 for readability on dark mode.
-                      const parts: string[] = [];
-                      if (stateAbbr) parts.push(stateAbbr);
-                      if (premium) parts.push(`${premium}/AP`);
-                      if (carrier) parts.push(carrier);
-                      if (appDate) parts.push(appDate);
-                      return (
-                        <div className="text-sm text-foreground/90 mt-1">
-                          {parts.join(" · ")}
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 text-sm text-muted-foreground">
+                        <a
+                          href={`tel:${lead.phone.replace(/\D/g, "")}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 hover:underline tabular-nums"
+                        >
+                          <Phone className="w-3 h-3 flex-shrink-0" />
+                          {lead.phone}
+                        </a>
+                        {lead.address && <span className="truncate hidden sm:inline">· {lead.address}</span>}
+                        {lead.address && <span className="truncate sm:hidden">{lead.address}</span>}
+                      </div>
+                      {lead.mortgageCompany && (
+                        <div className="text-xs text-muted-foreground mt-0.5">
+                          {lead.mortgageCompany}{lead.loanAmount ? ` · ${lead.loanAmount}` : ""}
                         </div>
-                      );
-                    })()}
-                </button>
-                <div className="flex items-center gap-3">
+                      )}
+                      {/* Sales metadata strip — only renders when the lead
+                          actually has any of these populated, so non-sale
+                          leads stay clean. */}
+                      {(() => {
+                        const anyLead = lead as any;
+                        const premium = formatPremium(anyLead.annualPremiumCents);
+                        const appDate = anyLead.applicationDate as string | undefined;
+                        const carrier = anyLead.carrier as string | undefined;
+                        const stateAbbr = extractState(lead.address);
+                        if (!premium && !appDate && !carrier && !stateAbbr) return null;
+                        // Plain text meta line — no pill bubbles. Items are
+                        // separated by middots so the row stays scannable.
+                        // App date moved to the end so the most-scanned info
+                        // (state, premium, carrier) reads first. Bumped to
+                        // sm + foreground/90 for readability on dark mode.
+                        const parts: string[] = [];
+                        if (stateAbbr) parts.push(stateAbbr);
+                        if (premium) parts.push(`${premium}/AP`);
+                        if (carrier) parts.push(carrier);
+                        if (appDate) parts.push(appDate);
+                        return (
+                          <div className="text-sm text-foreground/90 mt-1 flex flex-wrap gap-1 items-center">
+                            {parts.map((p, i) => (
+                              <span key={i} className="whitespace-nowrap">
+                                {p}{i < parts.length - 1 ? <span className="mx-1.5 hidden sm:inline">·</span> : ""}
+                              </span>
+                            ))}
+                          </div>
+                        );
+                      })()}
+                  </button>
+                </div>
+                <div className="flex items-center gap-2 sm:gap-3 pl-7 sm:pl-0 mt-1 sm:mt-0 flex-wrap">
                   {showingDead ? (
                     <span className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-full border border-rose-200 bg-rose-50 text-rose-700 font-medium">
                       <Skull className="w-3 h-3" /> Dead

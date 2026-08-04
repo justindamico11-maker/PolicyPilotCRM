@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MessageCircle, Send, ChevronRight, Search, Inbox, User, Users, Bot, Sparkles, Zap, Settings as SettingsIcon, FileText, CreditCard, ChevronDown, SquarePen } from "lucide-react";
+import { MessageCircle, Send, ChevronRight, Search, Inbox, User, Users, Bot, Sparkles, Zap, Settings as SettingsIcon, FileText, CreditCard, ChevronDown, SquarePen, ArrowLeft } from "lucide-react";
 import {
   customFetch,
   useSendSms,
@@ -59,9 +59,17 @@ export default function MessagesPage() {
     },
   );
 
-  // Auto-select the first thread once loaded so the right pane isn't empty.
+  // On mobile, tapping "Back" must land on the inbox list — so we
+  // suppress the auto-select below after an explicit back action.
+  // Any manual thread selection re-enables it.
+  const suppressAutoSelect = useRef(false);
+  // Auto-select the first thread once loaded so the right pane isn't
+  // empty. Desktop-only: on phones the list IS the landing view, and
+  // auto-selecting would skip straight into a conversation.
+  const isDesktop = () =>
+    typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches;
   useEffect(() => {
-    if (!selectedLeadId && threads.length > 0) {
+    if (!selectedLeadId && threads.length > 0 && !suppressAutoSelect.current && isDesktop()) {
       setSelectedLeadId(threads[0].leadId);
     }
   }, [selectedLeadId, threads]);
@@ -91,7 +99,14 @@ export default function MessagesPage() {
   return (
     <div className="flex h-screen overflow-hidden">
       {/* Inbox list */}
-      <div className="w-80 flex-shrink-0 border-r bg-card flex flex-col">
+      <div
+        className={cn(
+          "flex-shrink-0 border-r bg-card flex-col",
+          (selectedLeadId && tab === "inbox") || tab === "ai"
+            ? "hidden md:flex w-80"
+            : "flex w-full md:w-80"
+        )}
+      >
         <div className="px-4 pt-5 pb-3 border-b space-y-3">
           <div className="flex items-center gap-2">
             <MessageCircle className="w-5 h-5 text-primary" />
@@ -218,10 +233,14 @@ export default function MessagesPage() {
                     key={t.leadId}
                     role="button"
                     tabIndex={0}
-                    onClick={() => setSelectedLeadId(t.leadId)}
+                    onClick={() => {
+                      suppressAutoSelect.current = false;
+                      setSelectedLeadId(t.leadId);
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();
+                        suppressAutoSelect.current = false;
                         setSelectedLeadId(t.leadId);
                       }
                     }}
@@ -288,7 +307,14 @@ export default function MessagesPage() {
       </div>
 
       {/* Right pane */}
-      <div className="flex-1 flex flex-col bg-background min-w-0">
+      <div
+        className={cn(
+          "flex-1 flex-col bg-background min-w-0",
+          (selectedLeadId && tab === "inbox") || tab === "ai"
+            ? "flex"
+            : "hidden md:flex"
+        )}
+      >
         {tab === "inbox" ? (
           selectedLeadId ? (
             <ConversationPane
@@ -297,6 +323,10 @@ export default function MessagesPage() {
                 refresh();
                 toast({ title: "Message sent" });
               }}
+              onBack={() => {
+                suppressAutoSelect.current = true;
+                setSelectedLeadId(null);
+              }}
             />
           ) : (
             <div className="flex-1 flex items-center justify-center text-muted-foreground text-sm">
@@ -304,7 +334,15 @@ export default function MessagesPage() {
             </div>
           )
         ) : (
-          <AiAssistPane />
+          <AiAssistPane
+            onBack={() => {
+              // On mobile, back from AI Assist should land on the inbox
+              // list, not jump into a conversation.
+              suppressAutoSelect.current = true;
+              setSelectedLeadId(null);
+              setTab("inbox");
+            }}
+          />
         )}
       </div>
 
@@ -462,7 +500,7 @@ const TEMPLATE_LABEL: Record<string, string> = {
   appointmentConfirmation: "Appt Confirmation",
 };
 
-function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => void }) {
+function ConversationPane({ leadId, onSent, onBack }: { leadId: string; onSent: () => void; onBack: () => void }) {
   const { toast } = useToast();
   const smsMut = useSendSms();
   const [draft, setDraft] = useState("");
@@ -596,6 +634,9 @@ function ConversationPane({ leadId, onSent }: { leadId: string; onSent: () => vo
           strip so the agent can see all the context at a glance. */}
       <div className="px-6 py-3 border-b bg-card">
         <div className="flex items-center gap-2">
+          <Button variant="ghost" size="icon" className="md:hidden -ml-2 mr-1 flex-shrink-0" onClick={onBack}>
+            <ArrowLeft className="w-5 h-5" />
+          </Button>
           {data ? (
             <Link
               href={`/leads/${data.lead.id}`}
@@ -894,7 +935,7 @@ function LeadInfoStrip({
  * - Toggle: AI auto-reply (uses existing `aiAutoReplyEnabled` user setting).
  * - Action: blast the first AI text to every "New Lead" the agent owns.
  */
-function AiAssistPane() {
+function AiAssistPane({ onBack }: { onBack: () => void }) {
   const { toast } = useToast();
   const qc = useQueryClient();
 
@@ -944,7 +985,10 @@ function AiAssistPane() {
   return (
     <div className="max-w-2xl w-full mx-auto p-6 space-y-4">
       <div className="flex items-center gap-2 mb-1">
-        <Bot className="w-5 h-5 text-primary" />
+        <Button variant="ghost" size="icon" className="md:hidden -ml-2 mr-1 flex-shrink-0" onClick={onBack}>
+          <ArrowLeft className="w-5 h-5" />
+        </Button>
+        <Bot className="w-5 h-5 text-primary flex-shrink-0" />
         <h2 className="text-xl font-bold text-foreground">AI Assist</h2>
       </div>
       <p className="text-sm text-muted-foreground">

@@ -130,14 +130,14 @@ export default function ScriptsPage() {
 
   return (
     <div className="p-6 max-w-5xl mx-auto">
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-bold text-foreground">Call Scripts</h1>
           <p className="text-sm text-muted-foreground">
             Scripts your AI coach uses to suggest responses during live calls.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => setImporting(true)}>
             <Sparkles className="w-4 h-4 mr-2" /> Upload Doc (AI Split)
           </Button>
@@ -566,15 +566,17 @@ function CategoryGroup({
             <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />
           )}
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 flex-wrap items-start">
               <h3 className="font-semibold text-foreground">{title}</h3>
-              <Badge variant="secondary" className="text-[10px]">{count}</Badge>
-              <Badge
-                variant="outline"
-                className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-              >
-                <Phone className="w-2.5 h-2.5 mr-1" /> Live-call ready
-              </Badge>
+              <div className="flex items-center gap-2">
+                <Badge variant="secondary" className="text-[10px]">{count}</Badge>
+                <Badge
+                  variant="outline"
+                  className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                >
+                  <Phone className="w-2.5 h-2.5 mr-1" /> Live-call ready
+                </Badge>
+              </div>
             </div>
             {!open && (
               <p className="text-xs text-muted-foreground mt-1">{subtitle}</p>
@@ -739,37 +741,39 @@ function ScriptRow({
             <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />
           )}
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 flex-wrap items-start">
               <h3 className="font-semibold text-foreground truncate">{script.name}</h3>
-              <Badge
-                variant={script.scope === "team" ? "default" : "secondary"}
-                className="text-[10px]"
-              >
-                {script.scope === "team" ? (
-                  <><Users className="w-3 h-3 mr-1" /> Team</>
-                ) : (
-                  <><UserIcon className="w-3 h-3 mr-1" /> Personal</>
-                )}
-              </Badge>
-              {script.category && script.category !== "general" && (
-                <Badge variant="outline" className="text-[10px]">
-                  {CATEGORY_LABELS[script.category] ?? script.category}
+              <div className="flex items-center gap-2 flex-wrap">
+                <Badge
+                  variant={script.scope === "team" ? "default" : "secondary"}
+                  className="text-[10px]"
+                >
+                  {script.scope === "team" ? (
+                    <><Users className="w-3 h-3 mr-1" /> Team</>
+                  ) : (
+                    <><UserIcon className="w-3 h-3 mr-1" /> Personal</>
+                  )}
                 </Badge>
-              )}
-              <Badge
-                variant="outline"
-                className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-              >
-                <Phone className="w-2.5 h-2.5 mr-1" /> Live-call ready
-              </Badge>
-              {script.isPrimary && (
+                {script.category && script.category !== "general" && (
+                  <Badge variant="outline" className="text-[10px]">
+                    {CATEGORY_LABELS[script.category] ?? script.category}
+                  </Badge>
+                )}
                 <Badge
                   variant="outline"
-                  className="text-[10px] bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
+                  className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
                 >
-                  <Star className="w-2.5 h-2.5 mr-1 fill-current" /> Primary
+                  <Phone className="w-2.5 h-2.5 mr-1" /> Live-call ready
                 </Badge>
-              )}
+                {script.isPrimary && (
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
+                  >
+                    <Star className="w-2.5 h-2.5 mr-1 fill-current" /> Primary
+                  </Badge>
+                )}
+              </div>
             </div>
             {!open && (
               <p className="text-xs text-muted-foreground mt-1 truncate">

@@ -17,6 +17,7 @@ import {
   Clock,
   Download,
   History as HistoryIcon,
+  Menu,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
@@ -97,12 +98,12 @@ function LeadOverlayDialog() {
           data-testid="lead-overlay-dialog"
           className={cn(
             "fixed left-[50%] top-[50%] z-50 translate-x-[-50%] translate-y-[-50%]",
-            "w-[95vw] max-w-3xl max-h-[90vh] overflow-y-auto scrollbar-hide [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]",
-            "bg-muted/40 dark:bg-background border border-border rounded-lg shadow-2xl p-0 gap-0",
+            "w-full h-[100dvh] sm:w-[95vw] max-w-3xl sm:max-h-[90vh] overflow-y-auto scrollbar-hide [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]",
+            "bg-muted/40 dark:bg-background border border-border sm:rounded-lg shadow-2xl p-0 gap-0",
             "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
           )}
         >
-          <DialogPrimitive.Close className="absolute right-3 top-3 z-10 rounded-sm bg-background/80 p-1 opacity-80 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring">
+          <DialogPrimitive.Close className="fixed sm:absolute right-3 top-3 z-10 rounded-sm bg-background/80 p-1 opacity-80 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring">
             <X className="h-4 w-4" />
             <span className="sr-only">Close</span>
           </DialogPrimitive.Close>
@@ -123,6 +124,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const { data: stats } = useGetPipelineStats();
   const { user } = useUser();
   const { signOut } = useClerk();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Reuses the cached profile from <ProfileGate>.
   const { data: profile } = useQuery<UserProfile>({
@@ -247,7 +249,126 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
-      <aside className="w-60 flex-shrink-0 bg-sidebar flex flex-col">
+      {/* Mobile Nav Drawer */}
+      {mobileMenuOpen && (
+        <div className="md:hidden fixed inset-0 z-50 flex">
+          <div className="fixed inset-0 bg-black/50" onClick={() => setMobileMenuOpen(false)} />
+          <div className="relative w-64 max-w-sm bg-sidebar h-full shadow-xl flex flex-col animate-in slide-in-from-left-full duration-200">
+            <button
+              onClick={() => setMobileMenuOpen(false)}
+              className="absolute right-4 top-5 p-1 text-sidebar-foreground/50 hover:text-sidebar-foreground"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <div className="flex-1 overflow-y-auto pb-4">
+              {/* PolicyPilot brand header */}
+              <Link
+                href="/"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-3 px-4 pt-5 pb-3 hover:opacity-80 transition-opacity"
+              >
+                <Logo size={36} />
+                <span className="text-2xl font-bold tracking-tight text-sidebar-foreground">
+                  PolicyPilot
+                </span>
+              </Link>
+              
+              <div className="px-2 pb-2 border-b border-sidebar-border/60">
+                <ThemeToggle variant="sidebar" />
+              </div>
+
+              <nav className="flex-1 px-2 pt-2 space-y-0.5">
+                {[PINNED_TOP, PINNED, ...orderedNav].map(({ href, label, icon: Icon }) => {
+                  const active = href === "/" ? location === "/" : location.startsWith(href);
+                  return (
+                    <Link
+                      key={href}
+                      href={href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      data-testid={`mobile-nav-item-${href.replace(/\//g, "") || "home"}`}
+                      data-tour={`nav-${href.replace(/\//g, "") || "dashboard"}`}
+                      className={cn(
+                        "group flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors",
+                        active
+                          ? "bg-sidebar-primary/15 text-sidebar-foreground font-medium"
+                          : "text-sidebar-foreground/65 hover:text-sidebar-foreground hover:bg-sidebar-accent/60"
+                      )}
+                    >
+                      <Icon className={cn("w-4 h-4 flex-shrink-0 transition-colors", ICON_COLOR[href] ?? "text-sidebar-foreground/50")} />
+                      <span className="flex-1">{label}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
+
+              <div className="px-2 pb-2 mt-4 space-y-0.5 border-t border-sidebar-border/60 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTutorialOpen(true);
+                    setMobileMenuOpen(false);
+                  }}
+                  data-testid="mobile-tutorial-button"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors text-sidebar-foreground/65 hover:text-sidebar-foreground hover:bg-sidebar-accent/60"
+                >
+                  <PlayCircle className="w-4 h-4 flex-shrink-0 text-pink-500" />
+                  Tutorial
+                </button>
+                {[
+                  { href: "/history", label: "History", icon: HistoryIcon },
+                  { href: "/export", label: "Export Data", icon: Download },
+                  { href: "/settings", label: "Settings", icon: Settings },
+                ].map(({ href, label, icon: Icon }) => {
+                  const active = location === href;
+                  return (
+                    <Link
+                      key={href}
+                      href={href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      data-testid={`mobile-nav-item-${href.replace(/\//g, "")}`}
+                      data-tour={`nav-${href.replace(/\//g, "")}`}
+                      className={cn(
+                        "group w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors",
+                        active
+                          ? "bg-sidebar-primary/15 text-sidebar-foreground font-medium"
+                          : "text-sidebar-foreground/65 hover:text-sidebar-foreground hover:bg-sidebar-accent/60"
+                      )}
+                    >
+                      <Icon className={cn("w-4 h-4 flex-shrink-0", ICON_COLOR[href] ?? "text-sidebar-foreground/50")} />
+                      {label}
+                    </Link>
+                  );
+                })}
+              </div>
+
+              {/* User */}
+              <div className="px-3 pt-3 mt-2 border-t border-sidebar-border space-y-1">
+                {user && (
+                  <div className="mb-1 flex items-center gap-2.5 px-1">
+                    <div className="w-7 h-7 rounded-md bg-sidebar-primary/20 flex items-center justify-center text-xs font-semibold text-sidebar-primary flex-shrink-0">
+                      {(user.primaryEmailAddress?.emailAddress?.[0] ?? "A").toUpperCase()}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-medium text-sidebar-foreground truncate">
+                        {user.primaryEmailAddress?.emailAddress ?? "Agent"}
+                      </p>
+                    </div>
+                  </div>
+                )}
+                <button
+                  onClick={() => signOut()}
+                  className="flex items-center gap-2 text-xs text-sidebar-foreground/50 hover:text-sidebar-foreground transition-colors w-full px-3 py-2"
+                >
+                  <LogOut className="w-3 h-3" />
+                  Sign out
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <aside className="hidden md:flex w-60 flex-shrink-0 bg-sidebar flex-col">
         {/* PolicyPilot brand header — sits at the very top of the
             sidebar, above the Time Clock tab. Used to live in the main
             dashboard header. */}
@@ -456,13 +577,20 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           {/* Sticky top bar — global lead search lives here so the
               agent can jump to any lead from every tab without
               navigating away from their current page. */}
-          <div className="sticky top-0 z-30 flex items-center gap-3 px-6 py-2 border-b border-violet-900 bg-violet-800 dark:bg-transparent dark:border-violet-500/20 dark:bg-gradient-to-r dark:from-violet-500/15 dark:via-indigo-500/15 dark:to-blue-500/15 dark:backdrop-blur" data-tour="topbar">
-            <div data-tour="state-licenses">
+          <div className="sticky top-0 z-30 flex items-center gap-2 md:gap-3 px-3 md:px-6 py-2 border-b border-violet-900 bg-violet-800 dark:bg-transparent dark:border-violet-500/20 dark:bg-gradient-to-r dark:from-violet-500/15 dark:via-indigo-500/15 dark:to-blue-500/15 dark:backdrop-blur" data-tour="topbar">
+            <button
+              className="md:hidden p-1.5 text-white/80 hover:text-white"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div data-tour="state-licenses" className="hidden sm:block">
               <StateLicenseSelector />
             </div>
             <div className="flex-1" />
             <NotificationBell />
-            <div className="w-80 max-w-[40%]">
+            <div className="w-auto md:w-80 md:max-w-[40%]">
               <GlobalLeadSearch />
             </div>
           </div>

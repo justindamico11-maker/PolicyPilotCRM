@@ -246,7 +246,7 @@ export default function CallsBreakdownPage() {
                     className="block -mx-2 px-2 py-2 rounded-md hover:bg-muted/50"
                     data-testid={`calls-breakdown-row-${c.activityId}`}
                   >
-                    <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-medium text-sm text-foreground truncate">
@@ -299,7 +299,7 @@ export default function CallsBreakdownPage() {
                         </div>
                       </div>
 
-                      <div className="text-right flex-shrink-0">
+                      <div className="text-left sm:text-right flex-shrink-0 mt-1 sm:mt-0">
                         <div className="text-[10px] text-primary mt-1 inline-flex items-center gap-1">
                           Open profile <ExternalLink className="w-3 h-3" />
                         </div>

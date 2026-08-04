@@ -132,10 +132,8 @@ export default function HistoryPage() {
   return (
     <div className="max-w-5xl mx-auto p-4 sm:p-6 space-y-6">
       <div>
-        <Link href="/">
-          <Button variant="ghost" size="sm" className="-ml-2" data-testid="history-back">
-            <ArrowLeft className="w-4 h-4 mr-1" /> Back to dashboard
-          </Button>
+        <Link href="/" className="-ml-2 inline-flex h-9 items-center justify-center rounded-md px-3 hover:bg-accent hover:text-accent-foreground text-sm font-medium transition-colors" data-testid="history-back">
+          <ArrowLeft className="w-4 h-4 mr-1" /> Back to dashboard
         </Link>
       </div>
 
@@ -277,7 +275,7 @@ function HistoryTable({
         <div className="p-6 text-sm text-muted-foreground">{emptyMsg}</div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-sm whitespace-nowrap min-w-full">
             <thead className="text-[11px] uppercase tracking-wide text-muted-foreground bg-muted/40">
               <tr>
                 <th className="text-left font-medium px-4 py-2">{labelHeader}</th>

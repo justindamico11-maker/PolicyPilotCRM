@@ -410,11 +410,11 @@ export default function ImportPage({ embedded = false, onDone }: ImportPageProps
               <div className="bg-card border rounded-xl p-5 space-y-4">
                 <div>
                   <label className="text-sm font-medium text-foreground block mb-1.5">Google Sheets URL</label>
-                  <div className="flex gap-2">
+                  <div className="flex flex-col sm:flex-row gap-2">
                     <div className="relative flex-1">
                       <LinkIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                       <Input
-                        className="pl-9"
+                        className="pl-9 w-full"
                         placeholder="https://docs.google.com/spreadsheets/d/..."
                         value={sheetsUrl}
                         onChange={e => setSheetsUrl(e.target.value)}
@@ -424,6 +424,7 @@ export default function ImportPage({ embedded = false, onDone }: ImportPageProps
                     <Button
                       onClick={handleSheetsImport}
                       disabled={sheetsFetching || aiMapping || !sheetsUrl.trim()}
+                      className="w-full sm:w-auto"
                     >
                       {sheetsFetching || aiMapping ? (
                         <><Wand2 className="w-4 h-4 mr-2 animate-pulse" />{sheetsFetching ? "Fetching..." : "Mapping..."}</>
@@ -514,7 +515,7 @@ export default function ImportPage({ embedded = false, onDone }: ImportPageProps
             );
             return (
               <div className="bg-card border rounded-xl overflow-hidden mb-4 overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="w-full text-sm whitespace-nowrap min-w-full">
                   <thead className="bg-muted/50">
                     <tr>
                       <th className="text-left px-3 py-2 text-xs text-muted-foreground font-medium">Name</th>
@@ -561,7 +562,7 @@ export default function ImportPage({ embedded = false, onDone }: ImportPageProps
                 </p>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setBatchFreshness("fresh")}

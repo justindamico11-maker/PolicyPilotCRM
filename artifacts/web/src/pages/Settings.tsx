@@ -293,19 +293,19 @@ export default function SettingsPage() {
 
   return (
     <div className="max-w-2xl mx-auto px-6 py-6">
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 gap-4 sm:gap-0">
         <div>
           <h1 className="text-xl font-bold text-foreground">Settings</h1>
           <p className="text-sm text-muted-foreground">Your phone number and SMS message templates</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2 w-full sm:w-auto">
           {dirty && (
-            <Button variant="outline" size="sm" onClick={reset}>
+            <Button variant="outline" size="sm" onClick={reset} className="flex-1 sm:flex-none">
               <RotateCcw className="w-4 h-4 mr-1.5" />
               Reset
             </Button>
           )}
-          <Button size="sm" onClick={save} disabled={updateMut.isPending || !dirty}>
+          <Button size="sm" onClick={save} disabled={updateMut.isPending || !dirty} className="flex-1 sm:flex-none">
             <Save className="w-4 h-4 mr-1.5" />
             {updateMut.isPending ? "Saving..." : "Save"}
           </Button>
@@ -347,7 +347,7 @@ export default function SettingsPage() {
               Pick which service you want to use for outbound texts by default. You can override this per-message
               from any lead's SMS dialog. SendBlue auto-falls back to Twilio if the recipient isn't on iMessage.
             </p>
-            <div className="flex items-center gap-1 rounded-lg bg-muted p-1 text-xs">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1 rounded-lg bg-muted p-1 text-xs">
               <button
                 type="button"
                 disabled={!profile || aiMut.isPending}

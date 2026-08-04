@@ -279,7 +279,7 @@ export default function SalesBreakdownPage() {
               ? Math.round((dashboard.soldCount / appointmentsSet) * 100)
               : 0;
           return (
-            <div className="mt-5 pt-4 border-t grid grid-cols-2 gap-4 text-sm">
+            <div className="mt-5 pt-4 border-t grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
               <div>
                 <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
                   Close rate
@@ -317,7 +317,7 @@ export default function SalesBreakdownPage() {
               : 0;
           const showCancelled = dashboard.cancelledPremium > 0;
           return (
-            <div className="mt-5 pt-4 border-t grid grid-cols-2 gap-4 text-sm">
+            <div className="mt-5 pt-4 border-t grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
               <div>
                 <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
                   Avg policy
@@ -372,7 +372,7 @@ export default function SalesBreakdownPage() {
                   className="block -mx-2 px-2 py-2 rounded-md hover:bg-muted/50"
                   data-testid={`sales-breakdown-row-${e.leadId}`}
                 >
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-medium text-sm text-foreground truncate">
@@ -424,7 +424,7 @@ export default function SalesBreakdownPage() {
                       </div>
                     </div>
 
-                    <div className="text-right flex-shrink-0">
+                    <div className="text-left sm:text-right flex-shrink-0 mt-1 sm:mt-0">
                       <div
                         className={cn(
                           "text-sm font-semibold tabular-nums",

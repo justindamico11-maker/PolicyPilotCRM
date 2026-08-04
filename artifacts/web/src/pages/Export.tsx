@@ -325,7 +325,7 @@ export default function ExportPage() {
         {EXPORTS.map(({ key, icon: Icon, title, description, accent }) => (
           <div
             key={key}
-            className="bg-card border rounded-xl p-5 flex items-start gap-4"
+            className="bg-card border rounded-xl p-5 flex flex-col sm:flex-row sm:items-start gap-4"
           >
             {/* Icon */}
             <div
@@ -346,7 +346,7 @@ export default function ExportPage() {
             </div>
 
             {/* Controls */}
-            <div className="flex items-center gap-2 flex-shrink-0 flex-wrap justify-end">
+            <div className="flex items-center gap-2 flex-shrink-0 flex-wrap justify-start sm:justify-end w-full sm:w-auto mt-2 sm:mt-0">
               {/* Dashboard snapshot gets a window picker so the agent can
                   export "this week", "this month", "this year", etc. */}
               {key === "dashboard" && (
@@ -361,7 +361,7 @@ export default function ExportPage() {
               />
               <Button
                 size="sm"
-                className="gap-1.5"
+                className="gap-1.5 w-full sm:w-auto"
                 onClick={() => download(key)}
                 disabled={loading[key]}
               >

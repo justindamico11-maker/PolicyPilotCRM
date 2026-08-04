@@ -181,7 +181,7 @@ export default function TeamPage() {
           {invitations.map((inv) => (
             <div
               key={inv.id}
-              className="flex items-center justify-between bg-card rounded-lg p-3 border border-border mb-2 last:mb-0"
+              className="flex flex-col sm:flex-row sm:items-center justify-between bg-card rounded-lg p-3 border border-border mb-2 last:mb-0 gap-3 sm:gap-0"
             >
               <div>
                 <p className="text-sm font-medium">{inv.teamName || "A team"}</p>
@@ -189,11 +189,12 @@ export default function TeamPage() {
                   Invited {new Date(inv.createdAt).toLocaleDateString()}
                 </p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap sm:flex-nowrap gap-2 mt-2 sm:mt-0">
                 <Button
                   size="sm"
                   onClick={() => acceptInvite.mutate(inv.id)}
                   disabled={acceptInvite.isPending}
+                  className="flex-1 sm:flex-none"
                 >
                   <Check className="w-3 h-3 mr-1" />
                   Accept
@@ -203,6 +204,7 @@ export default function TeamPage() {
                   variant="outline"
                   onClick={() => declineInvite.mutate(inv.id)}
                   disabled={declineInvite.isPending}
+                  className="flex-1 sm:flex-none"
                 >
                   <X className="w-3 h-3 mr-1" />
                   Decline
@@ -220,7 +222,7 @@ export default function TeamPage() {
           <p className="text-xs text-muted-foreground mb-3">
             Give your team a name. You can invite teammates after.
           </p>
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <Input
               placeholder="e.g. The A-Team"
               value={newTeamName}
@@ -230,6 +232,7 @@ export default function TeamPage() {
                   createTeam.mutate(newTeamName.trim());
                 }
               }}
+              className="w-full"
             />
             <Button
               onClick={() => createTeam.mutate(newTeamName.trim())}
@@ -325,8 +328,8 @@ export default function TeamPage() {
                 <Label className="text-xs text-muted-foreground mb-1 block">
                   Invite a teammate by email
                 </Label>
-                <div className="flex gap-2">
-                  <div className="relative flex-1">
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="relative flex-1 w-full">
                     <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
                     <Input
                       type="email"
@@ -429,7 +432,7 @@ function OverrideEditor({
 
   return (
     <div className="mb-4 bg-violet-50/60 border border-violet-200 rounded-lg p-3">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-semibold text-violet-900 uppercase tracking-wide">
             Owner override

@@ -71,7 +71,7 @@ export default function CompleteProfile({
             if (canSubmit) save.mutate();
           }}
         >
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <Label htmlFor="firstName" className="text-xs text-muted-foreground mb-1 block">
                 First name

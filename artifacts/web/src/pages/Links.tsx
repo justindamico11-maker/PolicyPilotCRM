@@ -224,7 +224,7 @@ function LinkCard({
           href={link.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex flex-col flex-1 p-5 gap-3"
+          className="flex flex-col flex-1 p-4 sm:p-5 gap-3"
         >
           <div className="flex items-center justify-between">
             <div className="w-10 h-10 rounded-lg bg-muted flex items-center justify-center overflow-hidden shrink-0">

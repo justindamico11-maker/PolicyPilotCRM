@@ -189,7 +189,7 @@ export default function Email() {
 
   if (status.data && !status.data.configured) {
     return (
-      <div className="max-w-xl mx-auto p-8">
+      <div className="max-w-xl mx-auto p-4 sm:p-8">
         <div className="bg-card border rounded-xl p-8 text-center">
           <AlertCircle className="w-8 h-8 mx-auto text-amber-500 mb-3" />
           <h1 className="font-display text-xl text-foreground mb-2">
@@ -206,7 +206,7 @@ export default function Email() {
 
   if (!status.data?.connected) {
     return (
-      <div className="max-w-xl mx-auto p-8">
+      <div className="max-w-xl mx-auto p-4 sm:p-8">
         <div className="bg-card border rounded-xl p-8 text-center">
           <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 mx-auto flex items-center justify-center mb-4">
             <Mail className="w-6 h-6" />
@@ -283,21 +283,38 @@ export default function Email() {
     <div className="flex flex-col h-full bg-background">
       {/* Gmail-style top bar: brand on the left, fat search in the
           middle, account/actions on the right. */}
-      <div className="border-b border-border bg-background px-4 py-3 flex items-center gap-3">
-        <div className="flex items-center gap-2 w-56 flex-shrink-0">
-          {openId ? (
-            <Button variant="ghost" size="icon" className="h-9 w-9" onClick={() => setOpenId(null)}>
-              <ArrowLeft className="w-5 h-5" />
+      <div className="border-b border-border bg-background px-4 py-3 flex flex-col md:flex-row md:items-center gap-3">
+        <div className="flex items-center justify-between w-full md:w-auto md:w-56 flex-shrink-0">
+          <div className="flex items-center gap-2">
+            {openId ? (
+              <Button variant="ghost" size="icon" className="h-9 w-9" onClick={() => setOpenId(null)}>
+                <ArrowLeft className="w-5 h-5" />
+              </Button>
+            ) : (
+              <div className="w-9 h-9 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center">
+                <Mail className="w-5 h-5" />
+              </div>
+            )}
+            <span className="font-display text-xl text-foreground">Gmail</span>
+          </div>
+          <div className="md:hidden flex items-center gap-1">
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-9 w-9"
+              onClick={() => list.refetch()}
+              disabled={list.isFetching}
+              title="Refresh"
+            >
+              <RefreshCw className={cn("w-4 h-4", list.isFetching && "animate-spin")} />
             </Button>
-          ) : (
-            <div className="w-9 h-9 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center">
-              <Mail className="w-5 h-5" />
-            </div>
-          )}
-          <span className="font-display text-xl text-foreground">Gmail</span>
+            <Button variant="ghost" size="icon" className="h-9 w-9" onClick={disconnect} title="Disconnect Gmail">
+              <LogOut className="w-4 h-4" />
+            </Button>
+          </div>
         </div>
 
-        <div className="flex-1 max-w-2xl">
+        <div className="flex-1 max-w-2xl w-full">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
@@ -320,7 +337,7 @@ export default function Email() {
           </div>
         </div>
 
-        <div className="flex-1 flex items-center justify-end gap-2 min-w-0">
+        <div className="hidden md:flex flex-1 items-center justify-end gap-2 min-w-0">
           <span className="hidden md:inline text-xs text-muted-foreground truncate max-w-[180px]">
             {status.data.email ?? "Connected"}
           </span>
@@ -427,7 +444,7 @@ export default function Email() {
               <AlertCircle className="w-4 h-4" /> Failed to load message.
             </div>
           ) : openMessage ? (
-            <div className="max-w-3xl mx-auto bg-card border rounded-xl p-6">
+            <div className="max-w-3xl mx-auto bg-card border rounded-xl p-4 md:p-6 break-words">
               <h2 className="font-display text-lg text-foreground mb-2">{openMessage.subject}</h2>
               <div className="text-xs text-muted-foreground mb-1">
                 <span className="font-medium text-foreground">{fromName(openMessage.from)}</span>
@@ -485,7 +502,7 @@ export default function Email() {
                   type="button"
                   onClick={() => setOpenId(m.id)}
                   className={cn(
-                    "w-full flex items-start gap-4 px-6 py-4 text-left bg-background transition-colors hover:bg-violet-100 dark:hover:bg-violet-900/40",
+                    "w-full flex flex-col md:flex-row md:items-start gap-2 md:gap-4 px-4 md:px-6 py-4 text-left bg-background transition-colors hover:bg-violet-100 dark:hover:bg-violet-900/40",
                     m.unread && "bg-blue-50/40 dark:bg-background",
                   )}
                   data-testid={`gmail-message-${m.id}`}
@@ -514,7 +531,7 @@ export default function Email() {
                     </div>
                     <div className="text-xs text-muted-foreground truncate mt-0.5">{m.snippet}</div>
                   </div>
-                  <div className="text-[11px] text-muted-foreground whitespace-nowrap pt-1">
+                  <div className="text-[11px] text-muted-foreground whitespace-nowrap md:pt-1 self-end md:self-auto">
                     {formatDate(m.date)}
                   </div>
                 </button>

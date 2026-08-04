@@ -222,7 +222,7 @@ export default function TimeClockPage() {
         </div>
 
         {/* ── Hours summary bar ── */}
-        <div className="flex gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <StatCard label="Today" value={todayDisplay} />
           <StatCard label="This Week" value={weekDisplay} />
           <StatCard label="This Month" value={monthDisplay} />
@@ -345,7 +345,7 @@ export default function TimeClockPage() {
                     >
                       {isEditing ? (
                         <div className="space-y-3">
-                          <div className="grid grid-cols-2 gap-3">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                               <label className="block mb-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wide">
                                 Clock In
@@ -392,7 +392,7 @@ export default function TimeClockPage() {
                           </div>
                         </div>
                       ) : (
-                        <div className="flex items-center gap-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-4">
                           {/* Left: date + time range */}
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-0.5">
@@ -414,7 +414,7 @@ export default function TimeClockPage() {
 
                           {/* Center: duration pill */}
                           <div
-                            className={`text-sm font-semibold tabular-nums px-3 py-1 rounded-full min-w-[5rem] text-center ${
+                            className={`text-sm font-semibold tabular-nums px-3 py-1 rounded-full min-w-[5rem] text-center self-start sm:self-auto ${
                               isOpen
                                 ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
                                 : "bg-muted text-foreground border border-border"
