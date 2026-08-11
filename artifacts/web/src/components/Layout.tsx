@@ -252,7 +252,20 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       {/* Mobile Nav Drawer */}
       {mobileMenuOpen && (
         <div className="md:hidden fixed inset-0 z-50 flex">
-          <div className="fixed inset-0 bg-black/50" onClick={() => setMobileMenuOpen(false)} />
+          <div
+            role="button"
+            aria-label="Close menu"
+            tabIndex={-1}
+            className="fixed inset-0 bg-black/50 cursor-pointer"
+            onClick={() => setMobileMenuOpen(false)}
+            onTouchEnd={(e) => {
+              // iOS Safari doesn't reliably fire click on non-interactive
+              // overlays; close on touchend as well.
+              e.preventDefault();
+              setMobileMenuOpen(false);
+            }}
+            data-testid="mobile-nav-backdrop"
+          />
           <div className="relative w-64 max-w-sm bg-sidebar h-full shadow-xl flex flex-col animate-in slide-in-from-left-full duration-200">
             <button
               onClick={() => setMobileMenuOpen(false)}
