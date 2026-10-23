@@ -79,7 +79,7 @@ function AuthenticatedApp() {
   }
 
   return (
-    <LeadsProvider>
+    <LeadsProvider getToken={getToken}>
       <TimePeriodProvider>
         <RootLayoutNav />
       </TimePeriodProvider>

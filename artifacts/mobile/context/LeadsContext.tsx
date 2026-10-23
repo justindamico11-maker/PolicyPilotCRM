@@ -20,7 +20,7 @@ const LEADS_KEY = "@mortgageshield/leads";
 const APPOINTMENTS_KEY = "@mortgageshield/appointments";
 const SETTINGS_KEY = "@mortgageshield/settings";
 
-// ─── Stage mapping (mobile → backend) ────────────────────────────────────────
+// ─── Stage mapping (mobile ↔ backend) ────────────────────────────────────────
 
 const MOBILE_TO_API_STAGE: Record<LeadStage, string> = {
   new: "New Lead",
@@ -31,11 +31,41 @@ const MOBILE_TO_API_STAGE: Record<LeadStage, string> = {
   not_interested: "Not Interested",
 };
 
-// ─── API sync helpers (fire-and-forget, never throw) ─────────────────────────
+const API_TO_MOBILE_STAGE: Record<string, LeadStage> = {
+  "New Lead": "new",
+  "Contacted": "contacted",
+  "Appt Set": "appointment_set",
+  "Presented": "presentation_done",
+  "Closed Won": "closed",
+  "Not Interested": "not_interested",
+};
+
+// ─── API helpers ──────────────────────────────────────────────────────────────
 
 function getApiBase(): string {
   const domain = process.env.EXPO_PUBLIC_DOMAIN;
   return domain ? `https://${domain}` : "";
+}
+
+/** Convert an API lead record to the mobile Lead shape. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function apiLeadToMobile(raw: Record<string, any>): Lead {
+  return {
+    id: raw.id,
+    name: raw.name ?? "",
+    phone: raw.phone ?? "",
+    address: raw.address ?? "",
+    mortgageCompany: raw.mortgageCompany ?? "",
+    loanAmount: raw.loanAmount ?? "",
+    stage: API_TO_MOBILE_STAGE[raw.stage] ?? "new",
+    notes: raw.notes ?? "",
+    smsSent: Boolean(raw.smsSent),
+    called: Boolean(raw.called),
+    savedToContacts: Boolean(raw.isContact),
+    history: [],            // activity is tracked server-side; not carried here
+    createdAt: raw.createdAt ?? new Date().toISOString(),
+    updatedAt: raw.updatedAt ?? new Date().toISOString(),
+  };
 }
 
 function leadToApiBody(lead: Lead): Record<string, unknown> {
@@ -88,6 +118,13 @@ async function apiDelete(path: string): Promise<void> {
 
 // ─── Context types ────────────────────────────────────────────────────────────
 
+interface LeadsProviderProps {
+  children: React.ReactNode;
+  /** Pass Clerk's getToken directly so the initial load doesn't race the
+   *  module-level token cache (children effects run before parent effects). */
+  getToken?: () => Promise<string | null>;
+}
+
 interface LeadsContextValue {
   leads: Lead[];
   appointments: Appointment[];
@@ -110,14 +147,53 @@ const LeadsContext = createContext<LeadsContextValue | null>(null);
 
 // ─── Provider ─────────────────────────────────────────────────────────────────
 
-export function LeadsProvider({ children }: { children: React.ReactNode }) {
+export function LeadsProvider({ children, getToken }: LeadsProviderProps) {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [isLoaded, setIsLoaded] = useState(false);
 
+  // Load leads: API is the primary source; AsyncStorage is the offline fallback.
   useEffect(() => {
     (async () => {
+      try {
+        const base = getApiBase();
+        if (base) {
+          // Fetch a fresh token directly — authHeaders() relies on a module-level
+          // cache that may not be populated yet when this effect runs (child effects
+          // fire before parent effects, so the Clerk token getter registered by
+          // AuthenticatedApp's useEffect might not have run yet).
+          const token = getToken ? await getToken() : null;
+          const authHeader: Record<string, string> = token
+            ? { Authorization: `Bearer ${token}` }
+            : authHeaders(); // fallback to cached value in case getToken wasn't passed
+          const resp = await fetch(`${base}/api/leads`, {
+            headers: authHeader,
+          });
+          if (resp.ok) {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const rows: Record<string, any>[] = await resp.json();
+            const mobileLeads = rows.map(apiLeadToMobile);
+            setLeads(mobileLeads);
+            // Persist to AsyncStorage so the app works offline after first load.
+            AsyncStorage.setItem(LEADS_KEY, JSON.stringify(mobileLeads)).catch(() => {});
+
+            // Load appointments & settings in parallel.
+            const [apptsJson, settingsJson] = await Promise.all([
+              AsyncStorage.getItem(APPOINTMENTS_KEY),
+              AsyncStorage.getItem(SETTINGS_KEY),
+            ]);
+            if (apptsJson) setAppointments(JSON.parse(apptsJson));
+            if (settingsJson)
+              setSettings({ ...DEFAULT_SETTINGS, ...JSON.parse(settingsJson) });
+            return; // successfully loaded from API
+          }
+        }
+      } catch {
+        // Fall through to AsyncStorage if the API is unreachable.
+      }
+
+      // Offline fallback: load everything from AsyncStorage.
       try {
         const [leadsJson, apptsJson, settingsJson] = await Promise.all([
           AsyncStorage.getItem(LEADS_KEY),
@@ -128,12 +204,10 @@ export function LeadsProvider({ children }: { children: React.ReactNode }) {
         if (apptsJson) setAppointments(JSON.parse(apptsJson));
         if (settingsJson)
           setSettings({ ...DEFAULT_SETTINGS, ...JSON.parse(settingsJson) });
-      } catch (_) {
+      } catch {
         // ignore
-      } finally {
-        setIsLoaded(true);
       }
-    })();
+    })().finally(() => setIsLoaded(true));
   }, []);
 
   const saveLeads = useCallback(async (next: Lead[]) => {
@@ -155,7 +229,7 @@ export function LeadsProvider({ children }: { children: React.ReactNode }) {
         (l) => !existing.has(l.phone.replace(/\D/g, ""))
       );
       saveLeads([...leads, ...deduped]);
-      // Sync each new lead to the backend (fire and forget)
+      // Persist each new lead to the backend (fire-and-forget).
       for (const lead of deduped) {
         apiPost("/api/leads", leadToApiBody(lead));
       }
@@ -169,7 +243,7 @@ export function LeadsProvider({ children }: { children: React.ReactNode }) {
         l.id === id ? { ...l, ...updates, updatedAt: new Date().toISOString() } : l
       );
       saveLeads(next);
-      // Sync the updated lead to the backend
+      // Sync the updated lead to the backend.
       const updated = next.find((l) => l.id === id);
       if (updated) {
         apiPut(`/api/leads/${id}`, {
@@ -181,6 +255,8 @@ export function LeadsProvider({ children }: { children: React.ReactNode }) {
           address: updated.address,
           mortgageCompany: updated.mortgageCompany,
           loanAmount: updated.loanAmount,
+          smsSent: updated.smsSent,
+          called: updated.called,
         });
       }
     },
